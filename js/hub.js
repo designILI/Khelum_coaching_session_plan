@@ -286,9 +286,9 @@ function nameScreen() {
 function sessionRow(s, showGroup = true) {
   const g = group(s.group_id) || {}, { n, of } = numberOf(s), ps = playersOf(s.group_id).length;
   const [ki, kc] = KIND_ICO[s.kind] || KIND_ICO.training;
-  return `<a class="srow ${s.status}" href="#/s/${s.id}"><span class="kic" style="--c:${kc}" title="${KINDS[s.kind]}">${ico(ki)}</span>
-    <span class="when"><b>${esc(when(s.date))}</b><small>${esc(s.start_time || "")}</small></span>
-    <span class="what"><b>${showGroup ? esc(g.name) : `Session ${n} of ${of}`}</b><small>${showGroup ? `Session ${s.status === "cancelled" ? "–" : n} of ${of} · ` : ""}${KINDS[s.kind]}${s.status === "done" ? ` · ${present(s)}/${ps} here` : hasPlan(s) && s.status !== "cancelled" ? " · plan ready" : ""}</small></span>
+  const d = pd(s.date), rel = when(s.date), named = /^(Today|Tomorrow|Yesterday)$/.test(rel), time = [named && rel, s.start_time].filter(Boolean).map(esc).join(" · ");
+  return `<a class="srow ${s.status}" href="#/s/${s.id}"><span class="dt${s.date === today() ? " today" : ""}" aria-hidden="true"><small>${DN[d.getDay()]}</small><b>${d.getDate()}</b><small>${MN[d.getMonth()]}</small></span><span class="sr">${esc(nice(s.date))}</span>
+    <span class="what"><b>${showGroup ? esc(g.name) : `Session ${n} of ${of}`}</b>${time ? `<small class="when"><b>${time}</b></small>` : ""}<small>${showGroup ? `Session ${s.status === "cancelled" ? "–" : n} of ${of} · ` : ""}<span class="kind" style="--c:${kc}">${ico(ki)}${KINDS[s.kind]}</span>${s.status === "done" ? ` · ${present(s)}/${ps} here` : hasPlan(s) && s.status !== "cancelled" ? " · plan ready" : ""}</small></span>
     <span class="st ${s.status}">${ico(STATUS_ICO[s.status])}<span>${STATUS[s.status]}</span></span></a>`;
 }
 
@@ -1497,8 +1497,8 @@ const roleBadge = (r, cls = "") => `<span class="rolebadge ${cls}" style="--c:${
 function roleCard() {
   const r = myRole(), progs = myPrograms();
   const lines = r === "admin" ? [] : progs.map(pr => `<li>${roleBadge(roleIn(pr.id), "sm")}<a href="#/p/${pr.id}">${esc(pr.name)}</a></li>`);
-  return `<section class="rolecard" style="--c:${ROLE_LOOK[r][1]}"><span class="badge">${ico(ROLE_LOOK[r][0])}</span><div class="grow"><small>You are signed in as</small>
-    <h2>${r === "none" ? "Not in a programme yet" : r === "admin" ? "Admin" : r === "driver" ? "Driver" : "Grid coach"}</h2>
+  return `<section class="rolecard" style="--c:${ROLE_LOOK[r][1]}"><span class="badge">${ico(ROLE_LOOK[r][0])}</span><div class="grow">
+    <h2>${r === "none" ? "Not in a programme yet" : `You're ${r === "admin" ? "an <em>Admin</em>" : r === "driver" ? "the <em>Driver</em>" : "a <em>Grid coach</em>"}`}</h2>
     <p>${r === "none" ? "Ask your driver or admin to add your email." : esc(ROLE_INFO[r])}</p>${lines.length > 1 ? `<ul>${lines.join("")}</ul>` : ""}</div></section>`;
 }
 function syncWho() {
