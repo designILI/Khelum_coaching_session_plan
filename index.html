@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Khelum session planner</title>
-<meta name="claude:search" content="A football coaching session planner. Coaches pick an age group, a life-skill topic and a football theme, and the app builds a session in four parts: warm-up, core activity, reflection and closing takeaway, using drills and fun games with set-up diagrams. Plans can be edited, saved on the device, copied as text or shared with other coaches as a link, and the app can be installed on a phone. Looks like a coach's clipboard on a green pitch.">
+<meta name="claude:search" content="A football coaching session planner. Coaches pick an age group, a life-skill topic and a football theme, and the app builds a session in four parts: warm-up, core activity, reflection and closing takeaway, using drills and fun games with set-up diagrams. Each coach makes a profile, adds the groups they coach with a term plan of topics, and gets a weekly schedule of sessions to plan in full or activity by activity, with attendance and notes. A head coach dashboard tracks sessions done over time. Works offline on a phone and syncs to a shared Google Sheet. Looks like a coach's clipboard on a green pitch.">
 <meta name="theme-color" content="#1d7a3e">
 <meta name="description" content="Plan age-based Khelum football sessions: warm-up, core activity, reflection and takeaway.">
 <link rel="manifest" href="manifest.webmanifest">
@@ -120,71 +120,144 @@ dialog::backdrop{background:rgba(5,20,10,.6)}
 .toast.on{opacity:1}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 @media print{header nav,.acts,.cbtns,.mins button,#settings,.tally{display:none}.grid{grid-template-columns:1fr}body{background:#fff}}
+
+/* app shell */
+header{padding:14px 0 16px}
+.top{align-items:center}
+h1{font-size:clamp(28px,4vw,40px)}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:14px;background:rgba(0,0,0,.22);border-radius:999px;padding:4px 12px;margin-top:6px;border:0;color:#fff;cursor:pointer;min-height:32px}
+.pill i{width:9px;height:9px;border-radius:50%;background:#8fe3a8;display:inline-block}
+.pill.wait i{background:var(--bib)}
+.pill.err i,.pill.off i{background:#ff9a7a}
+.pband{background:var(--pitch);color:#fff;border-radius:12px;padding:16px 18px;margin-bottom:20px}
+.pband .strip{margin-top:12px}
+.pband h2{font-size:clamp(26px,4vw,34px)}
+.pband .meta{color:#e3f2e7;margin:4px 0 0}
+.pband select{max-width:220px;background:#fff;color:#122017}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.weekbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:16px}
+.weekbar h2{flex:1 1 auto;font-size:28px}
+.day{margin-bottom:14px}
+.day h3{font-size:20px;margin:0 0 6px;color:var(--mute)}
+.day.today h3{color:var(--pitch)}
+.day.today h3::after{content:" · Today";color:var(--coneInk)}
+.sess{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);border-left:6px solid var(--line);border-radius:10px;padding:12px;margin-bottom:8px;cursor:pointer;min-height:64px}
+.sess.planned{border-left-color:var(--bib)}
+.sess.done{border-left-color:var(--pitch)}
+.sess.cancelled{opacity:.6}
+.sess time{font:700 20px "Barlow Condensed",sans-serif;white-space:nowrap}
+.sess b{display:block;font-size:17px}
+.sess span{color:var(--mute);font-size:14px}
+.st{font-size:13px;font-weight:600;border-radius:999px;padding:3px 10px;white-space:nowrap;background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.st.planned{background:color-mix(in srgb,var(--bib) 45%,transparent)}
+.st.done{background:var(--pitch);color:#fff}
+.nodays{color:var(--mute);font-size:14px;padding:2px 0 8px}
+.gcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.gcard{background:var(--panel);border:1px solid var(--line);border-top:6px solid var(--pitch);border-radius:10px;padding:14px;text-align:left;cursor:pointer}
+.gcard h3{font-size:22px}
+.choice{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.choice button{text-align:left;background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:18px;cursor:pointer;min-height:120px}
+.choice button:hover{border-color:var(--pitch)}
+.choice b{font:700 24px/1.1 "Barlow Condensed",sans-serif;display:block;margin-bottom:6px}
+.att{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-top:8px}
+.att label{display:flex;gap:8px;align-items:center;min-height:40px;border:1px solid var(--line);border-radius:8px;padding:4px 10px;cursor:pointer}
+.att input{width:20px;height:20px;min-height:0}
+.weeks{width:100%;border-collapse:collapse;font-size:15px}
+.weeks td,.weeks th{padding:4px;text-align:left;border-bottom:1px solid var(--line)}
+.weeks select{min-height:40px;padding:6px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:12px;margin:14px 0}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.kpi b{display:block;font:700 clamp(30px,5vw,40px)/1 "Barlow Condensed",sans-serif}
+.kpi span{color:var(--mute);font-size:14px}
+.bars .br{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 3em;gap:8px;align-items:center;margin:6px 0;font-size:15px}
+.bars .tr{background:color-mix(in srgb,var(--pitch) 12%,transparent);border-radius:4px;height:16px}
+.bars .fl{background:var(--pitch);height:100%;border-radius:4px}
+.bars em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+table.t{width:100%;border-collapse:collapse;font-size:15px}
+table.t th,table.t td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+table.t th{font-weight:600;color:var(--mute)}
+table.t th.n{text-align:right}
+@media(max-width:860px){#sideCol{order:2}}
+@media(max-width:600px){.weekbar h2{flex-basis:100%}}
+table.t td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+table.t tr[data-sid]{cursor:pointer}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
+.note{background:color-mix(in srgb,var(--bib) 22%,var(--panel));border-radius:10px;padding:12px 14px;margin-bottom:14px}
+.warn{color:var(--coneInk);font-weight:600}
+@media(max-width:600px){table.t{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--mute);text-align:left}}
+@media print{header,.pband .strip,.acts,.cbtns,.mins button,#sideCol{display:none}}
 </style>
 </head>
 <body>
 <header>
-  <div class="wrap">
-    <div class="top">
-      <div>
-        <h1>Khelum session planner</h1>
-        <p id="sub">Pick an age group, a life-skill topic and a football theme. The session plans itself.</p>
-      </div>
-      <nav aria-label="Sections">
-        <a href="#plan" data-v="plan">Plan</a>
-        <a href="#library" data-v="library">Activities</a>
-        <a href="#saved" data-v="saved">Saved</a>
-        <a href="#guide" data-v="guide">Guide</a>
-        <button type="button" class="navb" id="bShareApp">Share app</button>
-      </nav>
+  <div class="wrap top">
+    <div>
+      <h1>Khelum session planner</h1>
+      <button type="button" class="pill" id="syncPill" data-go="profile"><i></i><span>Saved on this phone</span></button>
     </div>
-    <div class="strip" id="strip" aria-label="Session timeline"></div>
-    <div class="tally" id="tally"></div>
+    <nav aria-label="Sections" id="nav">
+      <a href="#schedule" data-v="schedule">Schedule</a>
+      <a href="#groups" data-v="groups">Groups</a>
+      <a href="#library" data-v="library">Activities</a>
+      <a href="#dashboard" data-v="dashboard">Dashboard</a>
+      <a href="#profile" data-v="profile">Profile</a>
+      <a href="#guide" data-v="guide">Guide</a>
+    </nav>
   </div>
 </header>
 
 <main class="wrap">
-  <section class="view" id="v-plan">
+  <section class="view" id="v-start">
     <div class="grid">
-      <div>
-        <div class="panel" id="settings">
-          <label class="l">Age group</label>
-          <div class="chips" id="ageChips"></div>
-          <label class="l">Life-skill topic</label>
-          <div class="chips" id="topicChips"></div>
-          <label class="l">Football theme</label>
-          <div class="chips" id="themeChips"></div>
-          <label class="l">Session length</label>
-          <div class="chips" id="lenChips"></div>
-          <div class="row2">
-            <div><label class="l" for="fDate">Date</label><input type="date" id="fDate"></div>
-            <div><label class="l" for="fPlayers">Players</label><input type="number" id="fPlayers" min="1" max="60" inputmode="numeric" placeholder="20"></div>
-          </div>
-          <label class="l" for="fCoach">Coach</label><input id="fCoach" autocomplete="name">
-          <label class="l" for="fGroup">School or group</label><input id="fGroup">
-          <div class="acts">
-            <button class="btn go" id="bBuild" type="button">New session ideas</button>
-          </div>
-        </div>
-        <div class="panel focus" id="ageFocus"></div>
+      <div class="panel">
+        <h2>Welcome, coach</h2>
+        <p>Make your profile to start planning. It is saved on this phone; you can work without internet.</p>
+        <form id="startForm">
+          <label class="l" for="sName">Your name</label><input id="sName" required autocomplete="name">
+          <label class="l">Role</label>
+          <div class="chips" id="sRole"><button type="button" class="chip" data-role="coach" aria-pressed="true">Coach</button><button type="button" class="chip" data-role="head" aria-pressed="false">Head coach</button></div>
+          <label class="l" for="sCentre">Programme or centre</label><input id="sCentre" placeholder="e.g. Khelum Gangtok">
+          <label class="l" for="sPhone">Phone (optional)</label><input id="sPhone" type="tel" autocomplete="tel">
+          <div class="acts"><button class="btn go" type="submit">Create my profile</button></div>
+        </form>
       </div>
-      <div>
-        <div id="blocks"></div>
-        <div class="panel">
-          <label class="l" for="fNotes">Notes after the session</label>
-          <textarea id="fNotes" placeholder="What went well? Who stood out for effort or kindness? What to change next time?"></textarea>
-          <div class="acts">
-            <button class="btn go" id="bSave" type="button">Save plan</button>
-            <button class="btn" id="bSharePlan" type="button">Share plan</button>
-            <button class="btn" id="bCopy" type="button">Copy as text</button>
-            <button class="btn" id="bPrint" type="button">Print</button>
-          </div>
-        </div>
+      <div class="panel">
+        <h3>Already using it on another phone?</h3>
+        <p class="meta">Ask your head coach for the sync link and team code, then enter your coach code (shown on your Profile page on the old phone).</p>
+        <label class="l" for="rUrl">Sync link</label><input id="rUrl" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec">
+        <label class="l" for="rTeam">Team code</label><input id="rTeam" autocapitalize="characters">
+        <label class="l" for="rCoach">Your coach code</label><input id="rCoach">
+        <div class="acts"><button class="btn" type="button" id="bRestore">Restore my profile</button></div>
+        <p class="meta" id="rMsg"></p>
       </div>
     </div>
   </section>
 
+  <section class="view" id="v-schedule">
+    <div class="weekbar">
+      <h2 id="weekTitle">This week</h2>
+      <button class="btn" type="button" data-week="-1" aria-label="Previous week">‹ Prev</button>
+      <button class="btn" type="button" data-week="0">Today</button>
+      <button class="btn" type="button" data-week="1" aria-label="Next week">Next ›</button>
+      <button class="btn go" type="button" id="bAddSession">+ Session</button>
+    </div>
+    <div id="days"></div>
+  </section>
+
+  <section class="view" id="v-session">
+    <div class="pband" id="sessBand"></div>
+    <div id="sessBody"></div>
+  </section>
+
+  <section class="view" id="v-groups">
+    <div class="row" style="margin-bottom:14px"><h2>My groups</h2><button class="btn go" type="button" id="bAddGroup">+ Add a group</button></div>
+    <div class="gcards" id="groupList"></div>
+  </section>
+
   <section class="view" id="v-library">
+    <p class="note" id="libNote" hidden></p>
     <div class="libbar">
       <input type="search" id="lQ" placeholder="Search drills and games" aria-label="Search activities">
       <select id="lAge" aria-label="Age group"></select>
@@ -195,11 +268,9 @@ dialog::backdrop{background:rgba(5,20,10,.6)}
     <div class="libgrid" id="libGrid"></div>
   </section>
 
-  <section class="view" id="v-saved">
-    <h2>Saved plans</h2>
-    <p class="meta">Plans are saved in this browser on this device.</p>
-    <div class="saved" id="savedList"></div>
-  </section>
+  <section class="view" id="v-dashboard"><div id="dash"></div></section>
+
+  <section class="view" id="v-profile"><div id="prof"></div></section>
 
   <section class="view" id="v-guide">
     <div class="grid">
@@ -208,6 +279,7 @@ dialog::backdrop{background:rgba(5,20,10,.6)}
         <ol id="flowList"></ol>
         <p>Players grow as individuals first, athletes second. The coach is not just teaching a skill; the coach is shaping behaviour, mindset, and character.</p>
         <p class="meta">Adapt expectations to each player's maturity, not just age. Development is not linear.</p>
+        <div id="ageGuide"></div>
       </div>
       <div class="panel">
         <h2>Laws of the game</h2>
@@ -222,6 +294,7 @@ dialog::backdrop{background:rgba(5,20,10,.6)}
 
 <script src="data/khelum.js"></script>
 <script src="data/activities.js"></script>
+<script src="store.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
