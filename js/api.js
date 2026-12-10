@@ -127,7 +127,7 @@ function demoBackend() {
       const all = jget(chatKey, window.HubSeedChat ? window.HubSeedChat(db) : []);
       const m = { id: uid(), created_at: now(), user_id: me(), ...msg }; all.push(m); jset(chatKey, all); emit({ chat: m }); return m;
     },
-    async chatRemove(id) { jset(chatKey, jget(chatKey, []).filter(m => m.id !== id)); },
+    async chatRemove(id) { jset(chatKey, jget(chatKey, window.HubSeedChat ? window.HubSeedChat(db) : []).filter(m => m.id !== id)); },
     chatSubscribe() { return () => {}; },
     async aiPlan() { const e = new Error("The AI helper needs the live app. Showing suggestions from the Khelum library."); e.code = "off"; throw e; },
     reset() { localStorage.removeItem(KEY); localStorage.removeItem(chatKey); localStorage.removeItem(WHO); },

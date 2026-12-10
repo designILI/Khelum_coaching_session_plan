@@ -172,7 +172,17 @@ const planMinutes = p => [...(p.warm || []), ...(p.core || [])].reduce((t, x) =>
 const hasPlan = s => !!(s.plan && ((s.plan.warm || []).length + (s.plan.core || []).length)) || (s.attachments || []).length > 0;
 
 // ---------- small UI helpers ----------
-function toast(msg, long) { const t = $("#toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("on"), long || msg.length > 50 ? 4500 : 2000); }
+// a short message; with an undo function it carries an Undo button for a few seconds instead of asking "Are you sure?" first
+// chat deletes wait out the undo window; leaving the page sends them at once
+const PENDING_DEL = {};
+addEventListener("pagehide", () => Object.values(PENDING_DEL).forEach(t => { clearTimeout(t); t.run(); }));
+function undoToast(msg, undo) {
+  const t = $("#toast"); t.innerHTML = `<span>${esc(msg)}</span><button type="button" class="undo">Undo</button>`; t.classList.add("on", "act");
+  clearTimeout(toast.h); const hide = () => t.classList.remove("on", "act");
+  t.querySelector(".undo").onclick = async () => { clearTimeout(toast.h); hide(); try { await undo(); toast("Undone"); } catch (e) { toast(e.message || String(e)); } };
+  toast.h = setTimeout(hide, 7000);
+}
+function toast(msg, long) { const t = $("#toast"); t.classList.remove("act"); t.textContent = msg; t.classList.add("on"); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("on"), long || msg.length > 50 ? 4500 : 2000); }
 function modal(html, mount) {
   const d = $("#dlg"); d.innerHTML = `<div class="dlg">${html}</div>`;
   if (!d.open) d.showModal(); d.scrollTop = 0;
@@ -581,8 +591,8 @@ const PA2 = {
   },
   async archive(el) {
     const pr = program(el.dataset.pid);
-    if (!confirmAsk(`Archive ${pr.name}? It will be hidden from Home, Grids and Chat for everyone. Nothing is deleted, and you can restore it any time.`)) return;
-    await save("programs", pr.id, { archived: true }); toast(`${pr.name} archived`); render();
+    await save("programs", pr.id, { archived: true }); render();
+    undoToast(`${pr.name} archived. It is hidden for everyone; nothing is deleted.`, async () => { await save("programs", pr.id, { archived: false }); render(); });
   },
   async unarchive(el) { const pr = program(el.dataset.pid); await save("programs", pr.id, { archived: false }); toast(`${pr.name} restored`); render(); },
   newProgram() {
@@ -630,7 +640,7 @@ const PA2 = {
       };
     });
   },
-  async roleDel(el) { if (!confirmAsk("Delete this role?")) return; await del("program_roles", el.dataset.id); closeModal(); render(); },
+  async roleDel(el) { const r = DB.program_roles.find(x => x.id === el.dataset.id); await del("program_roles", r.id); closeModal(); render(); undoToast(`${r.title} deleted`, async () => { await add("program_roles", r); render(); }); },
   invite(el) {
     const pid = el.dataset.pid, gs = DB.groups.filter(g => g.program_id === pid);
     modal(`<form id="if">${dhead("Add a person", esc(program(pid).name))}
@@ -1244,7 +1254,7 @@ async function chatScreen(pid) {
     box.scrollTop = box.scrollHeight;
     fillFiles(box).then(() => $$("img,video", box).forEach(m => m.addEventListener(m.tagName === "IMG" ? "load" : "loadedmetadata", () => { box.scrollTop = box.scrollHeight; }, { once: true })));
   };
-  try { msgs = await API.chatList(pid); } catch (e) { box.innerHTML = `<p class="warn">${esc(e.message || "Chat needs a connection.")}</p>`; }
+  try { msgs = (await API.chatList(pid)).filter(m => !PENDING_DEL[m.id]); } catch (e) { box.innerHTML = `<p class="warn">${esc(e.message || "Chat needs a connection.")}</p>`; }
   if (ROUTE[0] !== "chat") return;
   draw();
   if (chatOff) chatOff();
@@ -1317,7 +1327,8 @@ const A = {
   async assign(el) { await add("group_coaches", { group_id: el.dataset.gid, user_id: $("#addC").value }); render(); },
   async unassign(el) {
     const c = DB.group_coaches.find(x => x.group_id === el.dataset.gid && x.user_id === el.dataset.uid);
-    if (c && confirmAsk(`Remove ${nameOf(c.user_id)} from this grid?`)) { await del("group_coaches", c.id); render(); }
+    if (!c) return; await del("group_coaches", c.id); render();
+    undoToast(`${nameOf(c.user_id)} removed from this grid`, async () => { await add("group_coaches", c); render(); });
   },
 
   newGroup(el) {
@@ -1368,16 +1379,16 @@ const A = {
   async kind(el) { await save("sessions", ROUTE[1], { kind: el.dataset.v }); render(); },
   async status(el) {
     const s = DB.sessions.find(x => x.id === el.dataset.sid), v = el.dataset.v;
-    if (v === "cancelled" && !confirmAsk("Cancel this session?")) return;
-    if (v === "done" && !present(s) && playersOf(s.group_id).length && !confirmAsk("No attendance marked. Mark as done anyway?")) return;
-    await save("sessions", s.id, { status: v }); toast(v === "done" ? "Session done. Well coached!" : STATUS[v]); render();
+    const was = s.status; await save("sessions", s.id, { status: v }); render();
+    const msg = v === "cancelled" ? "Session cancelled" : v === "done" ? (!present(s) && playersOf(s.group_id).length ? "Marked done, with no attendance" : "Session done. Well coached!") : STATUS[v];
+    if (v === "cancelled" || v === "done") undoToast(msg, async () => { await save("sessions", s.id, { status: was }); render(); }); else toast(msg);
   },
-  async delSession(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid); if (!confirmAsk("Delete this session?")) return; await del("sessions", s.id); go(`#/g/${s.group_id}`); },
+  async delSession(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid); await del("sessions", s.id); go(`#/g/${s.group_id}`); undoToast(`Session on ${nice(s.date)} deleted`, async () => { await add("sessions", s); go(`#/s/${s.id}`); }); },
   showAct(el) { const a = act(el.dataset.id); if (!a) return toast("This drill is no longer in the library"); modal(actDetail(a), fillFiles); },
   async rmFile(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid), a = (s.attachments || []).slice(); a.splice(+el.dataset.i, 1); await save("sessions", s.id, { attachments: a }); render(); },
   async mark(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid), a = { ...(s.attendance || {}) }; if (el.checked) a[el.dataset.pid] = true; else delete a[el.dataset.pid]; await save("sessions", s.id, { attendance: a }); const big = $(".big"); if (big) big.innerHTML = `${present(DB.sessions.find(x => x.id === s.id))}<small>/${playersOf(s.group_id).length}</small>`; },
   async allHere(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid); await save("sessions", s.id, { attendance: Object.fromEntries(playersOf(s.group_id).map(p => [p.id, true])) }); render(); toast("All marked here. Untick anyone who is missing."); },
-  async noneHere(el) { if (!confirm("Untick every player for this session?")) return; await save("sessions", el.dataset.sid, { attendance: {} }); render(); },
+  async noneHere(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid), was = s.attendance || {}; await save("sessions", s.id, { attendance: {} }); render(); undoToast("Attendance cleared", async () => { await save("sessions", s.id, { attendance: was }); render(); }); },
   pnote(el) {
     const s = DB.sessions.find(x => x.id === el.dataset.sid), pl = DB.players.find(x => x.id === el.dataset.pid);
     const n = DB.player_notes.find(x => x.player_id === pl.id && x.date === s.date);
@@ -1388,7 +1399,7 @@ const A = {
       closeModal(); toast("Note saved"); render();
     });
   },
-  async delNote(el) { if (!confirmAsk("Delete this note?")) return; await del("player_notes", el.dataset.id); closeModal(); render(); },
+  async delNote(el) { const n = DB.player_notes.find(x => x.id === el.dataset.id); await del("player_notes", n.id); closeModal(); render(); undoToast("Note deleted", async () => { await add("player_notes", n); render(); }); },
   sharePlan(el) {
     const s = DB.sessions.find(x => x.id === el.dataset.sid), g = group(s.group_id), p = s.plan;
     const lines = [`Khelum Huddle · ${g.name} · ${nice(s.date)} ${s.start_time} · ${KINDS[s.kind]}`];
@@ -1442,7 +1453,7 @@ const A = {
       e.preventDefault(); await save("players", p.id, { full_name: $("#epn", d).value.trim(), gender: chipVal(d, "pg") || "other" }); closeModal(); render();
     });
   },
-  async rmPlayer(el) { const p = DB.players.find(x => x.id === el.dataset.id); if (!confirmAsk(`Remove ${p.full_name}? Their notes are kept with past sessions.`)) return; await save("players", p.id, { active: false }); closeModal(); go(`#/g/${p.group_id}/players`); },
+  async rmPlayer(el) { const p = DB.players.find(x => x.id === el.dataset.id); await save("players", p.id, { active: false }); closeModal(); go(`#/g/${p.group_id}/players`); undoToast(`${p.full_name} removed`, async () => { await save("players", p.id, { active: true }); render(); }); },
   csvTemplate() { download("khelum-players-template.csv", CSV_TEMPLATE); },
   csv(el) {
     const g = group(el.dataset.gid);
@@ -1476,8 +1487,13 @@ const A = {
       };
     });
   },
-  async delLib(el) { if (!confirmAsk("Remove this from the library? Plans that use it keep its name.")) return; await del("library_items", el.dataset.id); closeModal(); render(); },
-  async delMsg(el) { if (!confirmAsk("Delete this message?")) return; try { await API.chatRemove(el.dataset.id); chatScreen.del(el.dataset.id); } catch (e) { toast(e.message); } },
+  async delLib(el) { const it = DB.library_items.find(x => x.id === el.dataset.id); await del("library_items", it.id); closeModal(); render(); undoToast(`${it.title || "Drill"} removed from the library`, async () => { await add("library_items", it); render(); }); },
+  async delMsg(el) {
+    const id = el.dataset.id; chatScreen.del(id);
+    const go_ = async () => { delete PENDING_DEL[id]; try { await API.chatRemove(id); } catch (e) { toast(e.message); } };
+    PENDING_DEL[id] = setTimeout(go_, 7000); PENDING_DEL[id].run = go_;
+    undoToast("Message deleted", async () => { clearTimeout(PENDING_DEL[id]); delete PENDING_DEL[id]; render(); });
+  },
 };
 
 document.addEventListener("click", e => {

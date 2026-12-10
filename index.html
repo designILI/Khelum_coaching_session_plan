@@ -325,6 +325,7 @@ dialog::backdrop{background:rgba(23,35,58,.45)}
 code{background:var(--soft);padding:1px 5px;border-radius:6px}
 .toast{position:fixed;left:50%;bottom:calc(var(--tabh) + 18px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20;max-width:calc(100% - 32px);font-weight:600}
 .toast.on{opacity:1}
+.toast.act{pointer-events:auto;display:flex;align-items:center;gap:14px;padding:6px 6px 6px 16px}.toast .undo{flex:none;border:0;background:var(--amber);color:var(--navy);font-weight:800;border-radius:10px;padding:0 14px;min-height:40px;cursor:pointer}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}.mic.on,.thinking .i{animation:none}}
 @media(max-width:430px){.kpi b{font-size:26px}.choice{grid-template-columns:1fr}.tiles.three .tile{padding:10px}.tiles.three .tile b{font-size:18px}.steps li{font-size:11px}}
 @media print{.top,.tabs,.acts,.acts0,.btn,.lnk,.wfoot{display:none}body{padding:0;background:#fff}.panel{box-shadow:none}}
