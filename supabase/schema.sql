@@ -174,6 +174,7 @@ create table if not exists public.program_roles (
 -- ---------- changes for databases made with an earlier version of this file ----------
 -- programme details: { logo: {path,name,type,size}, venue, schedule, goals: [], principles: [], musts: [] }
 alter table public.programs add column if not exists details jsonb not null default '{}';
+alter table public.programs add column if not exists archived boolean not null default false;   -- past programmes, hidden from day-to-day screens
 alter table public.invites add column if not exists full_name text default '';
 alter table public.invites add column if not exists phone text default '';
 alter table public.groups add column if not exists grade text default '';
@@ -249,6 +250,14 @@ begin
   end if;
   return new;
 end $$;
+-- only an admin archives or restores a programme
+create or replace function public.guard_archive() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is not null and not is_admin() then new.archived = old.archived; end if;
+  return new;
+end $$;
+drop trigger if exists guard_archive on public.programs;
+create trigger guard_archive before update on public.programs for each row execute function public.guard_archive();
 drop trigger if exists guard_role on public.program_roles;
 create trigger guard_role before update on public.program_roles for each row execute function public.guard_role();
 

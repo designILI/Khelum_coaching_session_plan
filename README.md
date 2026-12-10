@@ -14,7 +14,7 @@ Khelum Huddle is a phone-first app for Khelum football programmes. Coaches plan 
 
 ## Roles
 
-- **Admin**: the whole organisation. Creates programmes (for example *Winter MCFC Program TNA*) and assigns each one a driver (name, email, phone) while creating it.
+- **Admin**: the whole organisation. Runs several programmes at once from **Programmes** (running now, coming up, finished, archived), archives finished ones and restores them. Creates programmes (for example *Winter MCFC Program TNA*) and assigns each one a driver (name, email, phone) while creating it.
 - **Driver**: lead of a programme. Fills in its details (logo, venue, days and time, about), sets its **goals**, **coaching principles** and **non-negotiables**, gives people **roles with a deadline** and a one-line expectation, adds coaches one by one or from a CSV (`full_name,email,phone,role,grid`), creates grids, builds calendars, assigns and releases coaches.
 - **Grid coach**: runs one or more grids and the kids in them. Sees the programme's goals, principles and roles, ticks off their own roles, and can create their own team.
 

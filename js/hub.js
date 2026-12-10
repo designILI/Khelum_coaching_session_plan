@@ -101,13 +101,17 @@ const myProfile = () => DB.profiles.find(p => p.id === ME.id) || { id: ME.id, em
 const isAdmin = () => !!myProfile().is_admin;
 const roleIn = pid => isAdmin() ? "admin" : ((DB.program_members.find(m => m.program_id === pid && m.user_id === ME.id) || {}).role || null);
 const isDriver = pid => isAdmin() || roleIn(pid) === "driver";
-const myPrograms = () => DB.programs.filter(p => isAdmin() || roleIn(p.id)).sort((a, b) => (b.start_date || "").localeCompare(a.start_date || ""));
+const myPrograms = all => DB.programs.filter(p => (isAdmin() || roleIn(p.id)) && (all || !p.archived)).sort((a, b) => (b.start_date || "").localeCompare(a.start_date || ""));
 const group = id => DB.groups.find(g => g.id === id);
 const program = id => DB.programs.find(p => p.id === id);
+const liveGroup = gid => { const g = group(gid), pr = g && program(g.program_id); return !!pr && !pr.archived; };
+const progStatus = p => p.archived ? "archived" : p.start_date && p.start_date > today() ? "upcoming" : p.end_date && p.end_date < today() ? "past" : "running";
+const PSTAT = { running: ["Running now", "var(--pitch)", "sun"], upcoming: ["Coming up", "var(--sky)", "cal"], past: ["Finished", "var(--amber)", "flag"], archived: ["Archived", "#8a93a3", "file"] };
+const statusTag = p => { const [l, c, i] = PSTAT[progStatus(p)]; return `<span class="rolebadge sm" style="--c:${c}">${ico(i)}${l}</span>`; };
 const coachesOf = gid => DB.group_coaches.filter(c => c.group_id === gid).map(c => c.user_id);
 const iCoach = gid => coachesOf(gid).includes(ME.id);
 const canEdit = gid => { const g = group(gid); return !!g && (isDriver(g.program_id) || iCoach(gid)); };
-const myGroups = () => DB.groups.filter(g => iCoach(g.id));
+const myGroups = () => DB.groups.filter(g => iCoach(g.id) && liveGroup(g.id));
 const playersOf = gid => DB.players.filter(p => p.group_id === gid && p.active !== false).sort((a, b) => a.full_name.localeCompare(b.full_name));
 const sessionsOf = gid => DB.sessions.filter(s => s.group_id === gid).sort((a, b) => (a.date + a.start_time).localeCompare(b.date + b.start_time));
 const numberOf = s => { const list = sessionsOf(s.group_id).filter(x => x.status !== "cancelled"); return { n: list.findIndex(x => x.id === s.id) + 1, of: list.length }; };
@@ -290,7 +294,7 @@ function sessionRow(s, showGroup = true) {
 
 function homeScreen() {
   const p = myProfile(), progs = myPrograms(), t = today();
-  const mine = DB.sessions.filter(s => iCoach(s.group_id));
+  const mine = DB.sessions.filter(s => iCoach(s.group_id) && liveGroup(s.group_id));
   const todays = mine.filter(s => s.date === t).sort((a, b) => a.start_time.localeCompare(b.start_time));
   const next = mine.filter(s => s.date > t && s.status !== "cancelled").sort((a, b) => (a.date + a.start_time).localeCompare(b.date + b.start_time)).slice(0, 4);
   const toClose = mine.filter(s => s.date < t && s.date >= addDays(t, -14) && ["unplanned", "planned"].includes(s.status));
@@ -299,6 +303,10 @@ function homeScreen() {
     h += isAdmin() ? empty("No programmes yet. Start with one, for example a winter camp.", `<button class="btn go" data-act="newProgram">${ico("plus")}New programme</button>`)
       : empty(`You are not in a programme yet. Ask your driver or admin to invite <b>${esc(ME.email)}</b>, then tap below.`, `<button class="btn" data-act="reload">${ico("refresh")}Check again</button>`);
     view.innerHTML = h; return;
+  }
+  if (isAdmin() || myPrograms(true).length > 1) {
+    const all = myPrograms(true), n = k => all.filter(x => progStatus(x) === k).length;
+    h += `<a class="pstrip" href="#/progs">${ico("flag")}<b>Programmes</b>${["running", "upcoming", "past", "archived"].filter(n).map(k => `<span style="--c:${PSTAT[k][1]}">${n(k)} ${PSTAT[k][0].toLowerCase()}</span>`).join("") || `<span style="--c:var(--mute)">none yet</span>`}<span class="chev">›</span></a>`;
   }
   const myRoles = (DB.program_roles || []).filter(r => r.user_id === ME.id && !r.done).sort((a, b) => (a.due || "9").localeCompare(b.due || "9"));
   if (myRoles.length) h += `${hd("flag", "My roles", "var(--berry)", "h2", "sh")}<ul class="plist roles card">${myRoles.map(r => roleRow(r, true)).join("")}</ul>`;
@@ -338,7 +346,7 @@ function trackPanel(pr) {
 
 function groupsScreen() {
   const progs = myPrograms();
-  let h = `<div class="row">${hd("users", "Grids", "var(--pitch)", "h1")}${isAdmin() ? `<button class="btn" data-act="newProgram">${ico("plus")}Programme</button>` : ""}</div>`;
+  let h = `<div class="row">${hd("users", "Grids", "var(--pitch)", "h1")}<a class="btn" href="#/progs">${ico("flag")}Programmes</a></div>`;
   if (!progs.length) h += empty(isAdmin() ? "Create a programme first." : `You are not in a programme yet. Ask your driver or admin to invite ${esc(ME.email)}.`);
   for (const pr of progs) {
     const role = roleIn(pr.id), gs = DB.groups.filter(g => g.program_id === pr.id && (isDriver(pr.id) || iCoach(g.id)));
@@ -372,6 +380,33 @@ function groupForm(g, pid) {
 function readGroup(d) { return { name: $("#gn", d).value.trim(), age_group: chipVal(d, "age").join(","), grade: $("#ggr", d).value.trim(), gender: chipVal(d, "gender"), level: chipVal(d, "level"), max_players: +$("#gm", d).value, venue: $("#gv", d).value.trim() }; }
 
 // ---------- programme ----------
+// ---------- all programmes: running, coming up, finished, archived ----------
+function progCard(pr) {
+  const gs = DB.groups.filter(g => g.program_id === pr.id), gids = gs.map(g => g.id), d = detailsOf(pr);
+  const ses = DB.sessions.filter(x => gids.includes(x.group_id) && x.status !== "cancelled"), done = ses.filter(x => x.status === "done").length;
+  const drivers = DB.program_members.filter(m => m.program_id === pr.id && m.role === "driver").map(m => nameOf(m.user_id));
+  const dInv = DB.invites.filter(i => i.program_id === pr.id && i.role === "driver" && !i.accepted_at).map(i => (i.full_name || i.email) + " (invited)");
+  const coaches = DB.program_members.filter(m => m.program_id === pr.id && m.role === "coach").length, kids = DB.players.filter(x => gids.includes(x.group_id) && x.active !== false).length;
+  return `<div class="pcard" style="--c:${PSTAT[progStatus(pr)][1]}"><div class="row0">${d.logo ? `<img class="plogo sm" data-file="${esc(d.logo.path)}" alt="">` : `<span class="plogo sm none">${ico("flag")}</span>`}
+    <div class="grow">${statusTag(pr)}<h3><a href="#/p/${pr.id}">${esc(pr.name)}</a></h3><p class="small mute">${ico("cal")} ${pr.start_date ? `${esc(niceY(pr.start_date))} – ${esc(niceY(pr.end_date))}` : "No dates"}${d.venue ? ` · ${esc(d.venue)}` : ""}</p></div></div>
+    <div class="pstats"><span>${ico("users")}<b>${gs.length}</b> grids</span><span>${ico("cone")}<b>${coaches}</b> coaches</span><span>${ico("user")}<b>${kids}</b> players</span><span>${ico("check")}<b>${done}/${ses.length}</b> sessions</span></div>
+    <p class="small">${ico("flag")} Driver: ${[...drivers, ...dInv].map(esc).join(", ") || `<span class="warn">none yet</span>`}</p>
+    <div class="acts0"><a class="btn sm go" href="#/p/${pr.id}">${ico("next")}Open</a>${isAdmin() ? (pr.archived ? `<button class="btn sm" data-act="unarchive" data-pid="${pr.id}">${ico("refresh")}Restore</button>` : `<button class="btn sm" data-act="archive" data-pid="${pr.id}">${ico("file")}Archive</button>`) : ""}</div></div>`;
+}
+function programsScreen() {
+  const all = myPrograms(true);
+  let h = `${back("#/home", "Home")}<div class="row">${hd("flag", "Programmes", "var(--grape)", "h1")}${isAdmin() ? `<button class="btn go" data-act="newProgram">${ico("plus")}New programme</button>` : ""}</div>
+    <p class="mute">${isAdmin() ? "Run several programmes at once. Archive finished ones to keep Home, Grids and Chat tidy; nothing is deleted." : "Programmes you are part of."}</p>`;
+  if (!all.length) h += empty(isAdmin() ? "No programmes yet." : "You are not in a programme yet.");
+  for (const k of ["running", "upcoming", "past"]) {
+    const list = all.filter(p => progStatus(p) === k).sort((a, b) => (k === "upcoming" ? 1 : -1) * (a.start_date || "").localeCompare(b.start_date || ""));
+    if (list.length) h += `${hd(PSTAT[k][2], `${PSTAT[k][0]} <span class="mute">${list.length}</span>`, PSTAT[k][1], "h2", "sh")}${k === "past" && isAdmin() ? `<p class="mute small">Finished programmes stay on Home and Grids until you archive them.</p>` : ""}${list.map(progCard).join("")}`;
+  }
+  const arch = all.filter(p => p.archived);
+  if (arch.length) h += `<details class="archived"><summary>${hd("file", `Archived <span class="mute">${arch.length}</span>`, PSTAT.archived[1], "h2", "sh")}</summary>${arch.map(progCard).join("")}</details>`;
+  view.innerHTML = h;
+}
+
 const ROLE_INFO = { admin: "Sets up programmes and assigns their driver. Sees everything.", driver: "Leads one programme: details, goals, grids, calendar, coaches and roles.", coach: "Runs their own grids: players, attendance, session plans and notes." };
 const GUIDE = { goals: ["Goals", "target", "var(--pitch)", "e.g. Every child plays at least 30 minutes a week"], principles: ["Coaching principles", "bulb", "var(--sky)", "e.g. Ask, don't tell: players find the answer"], musts: ["Non-negotiables", "shield", "var(--cone)", "e.g. Start on time, every time"] };
 const ROLE_IDEAS = [["Grid coach", "Plans every session a day before and takes attendance"], ["Kit lead", "Bibs, balls and cones ready before every session"], ["First aid and safety", "First-aid kit at every session; reports any injury the same day"], ["Parent contact", "Sends families a short update every week"], ["Photos and stories", "Shares three photos and one player story each week"], ["Game day lead", "Fixtures, transport and team sheets sorted two days before"]];
@@ -399,7 +434,9 @@ function programScreen(pid) {
     ${d.venue ? `<p class="small">${ico("pin")} ${esc(d.venue)}</p>` : ""}${d.schedule ? `<p class="small">${ico("clock")} ${esc(d.schedule)}</p>` : ""}</div>
     ${drv ? `<button class="btn ib" data-act="editProgram" data-pid="${pid}" aria-label="Edit programme details">${ico("edit")}</button>` : ""}</div>
     ${pr.description ? `<p class="about">${esc(pr.description)}</p>` : ""}`;
-  if (drv && !d.venue && !(d.goals || []).length) h += `<div class="banner">${ico("info")}<p>Set up this programme: tap ${ico("edit")} for logo, venue and time, then add goals, coaching principles, non-negotiables, roles and coaches below.</p></div>`;
+  h += `<p class="small">${statusTag(pr)}</p>`;
+  if (pr.archived) h += `<div class="banner">${ico("file")}<p>This programme is archived: it is hidden from Home, Grids and Chat. Nothing was deleted.</p>${isAdmin() ? `<button class="btn sm" data-act="unarchive" data-pid="${pid}">${ico("refresh")}Restore</button>` : ""}</div>`;
+  else if (drv && !d.venue && !(d.goals || []).length) h += `<div class="banner">${ico("info")}<p>Set up this programme: tap ${ico("edit")} for logo, venue and time, then add goals, coaching principles, non-negotiables, roles and coaches below.</p></div>`;
   h += `<section class="panel">${hd("star", "How we coach", "var(--amber)")}${Object.entries(GUIDE).map(([k, [label, icon, c]]) => `<div class="gblk" style="--c:${c}"><div class="row"><h3>${ico(icon)}${label}</h3>${drv ? `<button class="btn ib sm" data-act="pList" data-pid="${pid}" data-k="${k}" aria-label="Edit ${label}">${ico((d[k] || []).length ? "edit" : "plus")}</button>` : ""}</div>
     ${(d[k] || []).length ? `<ol>${d[k].map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : `<p class="mute small">Not set yet.</p>`}</div>`).join("")}</section>`;
   const roles = rolesOf(pid);
@@ -455,6 +492,12 @@ function peopleFromCSV(text) {
 }
 const PEOPLE_TEMPLATE = "full_name,email,phone,role,grid\nTenzing Bhutia,tenzing@example.org,+91 98000 00001,driver,\nPema Lepcha,pema@example.org,+91 98000 00002,coach,Snow Leopards\nKarma Sherpa,karma@example.org,+91 98000 00003,coach,Red Pandas\n";
 const PA2 = {
+  async archive(el) {
+    const pr = program(el.dataset.pid);
+    if (!confirmAsk(`Archive ${pr.name}? It will be hidden from Home, Grids and Chat for everyone. Nothing is deleted, and you can restore it any time.`)) return;
+    await save("programs", pr.id, { archived: true }); toast(`${pr.name} archived`); render();
+  },
+  async unarchive(el) { const pr = program(el.dataset.pid); await save("programs", pr.id, { archived: false }); toast(`${pr.name} restored`); render(); },
   newProgram() {
     modal(programForm(), d => bindProgramForm(d, async (row, det, logoIn) => {
       const r = await add("programs", { ...row, details: det });
@@ -1373,7 +1416,7 @@ $("#dlg").addEventListener("click", e => { if (e.target.id === "dlg") closeModal
 
 // ================= routing and start =================
 function setNav() {
-  const tab = { home: "home", groups: "groups", p: "groups", g: "groups", s: "groups", plan: "groups", ai: "groups", pl: "groups", lib: "lib", chat: "chat", me: "me" }[ROUTE[0]] || "home";
+  const tab = { home: "home", groups: "groups", p: "groups", g: "groups", s: "groups", progs: "groups", plan: "groups", ai: "groups", pl: "groups", lib: "lib", chat: "chat", me: "me" }[ROUTE[0]] || "home";
   $$("#tabs a").forEach(a => a.setAttribute("aria-current", a.dataset.tab === tab ? "page" : "false"));
 }
 function render() {
@@ -1385,7 +1428,7 @@ function render() {
   if (ROUTE[0] !== "ai" && REC) { REC.abort(); REC = null; }
   setNav(); syncPill(); syncWho();
   const [r, a, b] = ROUTE, y = window.scrollY, same = render.last === location.hash;
-  ({ home: homeScreen, groups: groupsScreen, p: () => programScreen(a), g: () => groupScreen(a, b), s: () => sessionScreen(a), plan: () => planScreen(a, b), ai: () => aiScreen(a), pl: () => playerScreen(a), lib: libraryScreen, chat: () => a ? chatScreen(a) : chatListScreen(), me: meScreen }[r] || homeScreen)();
+  ({ home: homeScreen, groups: groupsScreen, p: () => programScreen(a), progs: programsScreen, g: () => groupScreen(a, b), s: () => sessionScreen(a), plan: () => planScreen(a, b), ai: () => aiScreen(a), pl: () => playerScreen(a), lib: libraryScreen, chat: () => a ? chatScreen(a) : chatListScreen(), me: meScreen }[r] || homeScreen)();
   fillFiles(view);
   if (same) window.scrollTo(0, y); else window.scrollTo(0, 0);
   render.last = location.hash;

@@ -26,7 +26,10 @@ window.HubSeed = function () {
       details: { venue: "Paljor Stadium, Gangtok", schedule: "Mon, Wed, Fri · 4–5 pm",
         goals: ["Every child plays and touches the ball often", "Players can name one life skill they practised each week", "80% attendance across the camp"],
         principles: ["Ask, don't tell: players find the answer", "Games first, drills second", "Praise effort, not only goals"],
-        musts: ["Start on time, every time", "Attendance taken at every session", "No shouting at children", "Water break every 20 minutes"] } })],
+        musts: ["Start on time, every time", "Attendance taken at every session", "No shouting at children", "Water break every 20 minutes"] } }),
+      // a finished programme, so the admin can try archiving
+      stamp({ id: id(101), name: "Summer Football Camp 2026", description: "Two-week summer camp.", start_date: "2026-06-01", end_date: "2026-06-14", created_by: ADMIN, archived: false, details: { venue: "Namchi ground" } })],
+    // a finished programme, so the admin can try archiving
     program_members: [
       stamp({ id: nid(), program_id: PROG, user_id: DRIVER, role: "driver" }),
       stamp({ id: nid(), program_id: PROG, user_id: PEMA, role: "coach" }),
