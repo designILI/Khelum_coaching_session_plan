@@ -23,7 +23,7 @@ The database enforces these rules itself (row level security in [supabase/schema
 ## What coaches do
 
 - **Grids**: grid name, one or more age bands (U6 to adults, or none for any age), an optional grade or class, boys, girls or mixed, maximum players, level (beginner, foundation, advanced), venue.
-- **Players**: upload a CSV with full name and gender (a template is in the app), or add players one by one. Names already in the grid are skipped.
+- **Players**: upload a CSV with full name and gender, or add players one by one in the app (type a name, pick boy or girl, tap Add, repeat; duplicates are caught). A 16-player sample is at [data/demo-players.csv](data/demo-players.csv) and under "Download sample CSV" in the app. Names already in the grid are skipped.
 - **Calendar**: the driver sets the first date, days, start and end time and number of sessions. Each session shows "Session 3 of 18". The coach sets its type: onboarding, training or game day.
 - **Session plan**: one tap for a full Khelum plan (warm-up, core activity, reflection, takeaway) for the grid's ages, life-skill topic and football theme. Or pick drills from the library one by one, or upload photos or a PDF of a written plan.
 - **Attendance and notes**: tick who came, add a note on any player for the day, and write session notes. Mark the session done.

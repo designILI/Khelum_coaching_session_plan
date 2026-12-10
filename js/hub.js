@@ -118,7 +118,7 @@ function modal(html, mount) {
   mount && mount(d); return d;
 }
 const closeModal = () => { const d = $("#dlg"); if (d.open) d.close(); };
-const dhead = (title, sub) => `<div class="dh"><div><h2>${esc(title)}</h2>${sub ? `<p class="mute">${sub}</p>` : ""}</div><button class="x" data-act="close" aria-label="Close">×</button></div>`;
+const dhead = (title, sub) => `<div class="dh"><div><h2>${esc(title)}</h2>${sub ? `<p class="mute">${sub}</p>` : ""}</div><button type="button" class="x" data-act="close" aria-label="Close">×</button></div>`;
 const chips = (name, opts, sel, multi) => `<div class="chips" data-chips="${name}" ${multi ? "data-multi" : ""}>${Object.entries(opts).map(([v, l]) => `<button type="button" class="chip" data-v="${esc(v)}" aria-pressed="${multi ? (sel || []).includes(v) : sel === v}">${esc(l)}</button>`).join("")}</div>`;
 const chipVal = (root, name) => { const c = $(`[data-chips="${name}"]`, root); const on = $$(".chip[aria-pressed=true]", c).map(b => b.dataset.v); return c.hasAttribute("data-multi") ? on : on[0]; };
 const go = h => { if (location.hash === h) render(); else location.hash = h; };
@@ -354,7 +354,7 @@ function groupScreen(gid, tab = "sessions") {
         const done = sessionsOf(gid).filter(s => s.status === "done"), came = done.filter(s => (s.attendance || {})[p.id]).length;
         const notes = DB.player_notes.filter(x => x.player_id === p.id).length;
         return `<li><a class="grow pl" href="#/pl/${p.id}"><span class="av ${p.gender}">${esc(p.full_name.split(" ").map(w => w[0]).join("").slice(0, 2))}</span><span class="grow"><b>${esc(p.full_name)}</b><small>${PGENDER[p.gender]} · came ${came}/${done.length}${notes ? ` · ${notes} note${notes > 1 ? "s" : ""}` : ""}</small></span><span class="chev">›</span></a></li>`;
-      }).join("")}</ul>` : empty("No players yet. Upload a CSV file with each player's full name and gender, or add them one by one.", ed ? `<button class="btn" data-act="csvTemplate">Download a CSV template</button>` : "")}`;
+      }).join("")}</ul>` : empty("No players yet. Upload a CSV file with each player's full name and gender, or add them one by one.", ed ? `<div class="acts"><button class="btn go" data-act="addPlayer" data-gid="${gid}">Add a player</button><button class="btn" data-act="csvTemplate">Download sample CSV</button></div>` : "")}`;
   } else if (tab === "info") {
     const cs = coachesOf(gid), drv = isDriver(g.program_id);
     const pool = DB.program_members.filter(m => m.program_id === g.program_id && !cs.includes(m.user_id));
@@ -495,7 +495,8 @@ function playersFromCSV(text) {
     return { full_name: name, gender: normGender(iG >= 0 ? r[iG] : "") };
   }).filter(p => p.full_name);
 }
-const CSV_TEMPLATE = "full_name,gender\nAsha Rai,female\nBibek Gurung,male\n";
+// same names as data/demo-players.csv, so a coach can try an upload straight away
+const CSV_TEMPLATE = "full_name,gender\n" + ["Asha Rai,female", "Bibek Gurung,male", "Dawa Lepcha,male", "Pema Bhutia,female", "Sonam Tamang,male", "Karma Sherpa,female", "Nima Limbu,male", "Tshering Lepcha,female", "Anish Pradhan,male", "Diki Bhutia,female", "Rohit Chettri,male", "Sangeeta Subba,female", "Ugyen Namgyal,male", "Mingma Sherpa,female", "Prakash Sharma,male", "Yangchen Dolma,female"].join("\n") + "\n";
 
 // ---------- library ----------
 let LQ = { q: "", age: "", theme: "", mine: false };
@@ -794,14 +795,32 @@ const A = {
   },
 
   addPlayer(el) {
-    const g = group(el.dataset.gid);
-    modal(`<form id="apf">${dhead("Add player", esc(g.name))}<label class="l" for="apn">Full name</label><input id="apn" required maxlength="80" autocomplete="off">
-      <label class="l">Gender</label>${chips("pg", PGENDER, g.gender === "girls" ? "female" : g.gender === "boys" ? "male" : "")}
-      <div class="acts"><button class="btn go">Add</button><button class="btn" name="more" value="1">Add and next</button></div></form>`, d => $("#apf", d).onsubmit = async e => {
-      e.preventDefault(); await add("players", { group_id: g.id, full_name: $("#apn", d).value.trim(), gender: chipVal(d, "pg") || "other", active: true });
-      toast("Player added");
-      if (e.submitter && e.submitter.name === "more") { $("#apn", d).value = ""; $("#apn", d).focus(); } else closeModal();
-      render();
+    const g = group(el.dataset.gid), added = [];
+    const pick = g.gender === "girls" ? "female" : g.gender === "boys" ? "male" : "";
+    modal(`<form id="apf">${dhead("Add players", esc(g.name))}
+      <p class="mute small" id="apc"></p>
+      <label class="l" for="apn">Full name</label><input id="apn" required maxlength="80" autocomplete="off" autocapitalize="words" enterkeyhint="next" placeholder="e.g. Pema Bhutia">
+      <label class="l">Gender</label>${chips("pg", PGENDER, pick)}
+      <p class="warn" id="apw" hidden></p>
+      <div class="acts"><button class="btn go">Add</button><button type="button" class="btn" id="apdone">Done</button></div>
+      <ul class="added" id="apl"></ul></form>`, d => {
+      const name = $("#apn", d), warn = $("#apw", d);
+      const count = () => { const n = playersOf(g.id).length; $("#apc", d).textContent = `${n} of ${g.max_players} players in this grid. Add one, then the next; tap Done when finished.`; };
+      const addOne = async () => {
+        const full_name = name.value.replace(/\s+/g, " ").trim(); if (!full_name) return true;
+        const dup = playersOf(g.id).find(p => p.full_name.toLowerCase() === full_name.toLowerCase());
+        if (dup) { warn.textContent = `${dup.full_name} is already in this grid.`; warn.hidden = false; name.select(); return false; }
+        const gender = chipVal(d, "pg");
+        if (!gender) { warn.textContent = "Choose boy, girl or other."; warn.hidden = false; return false; }
+        warn.hidden = true;
+        await add("players", { group_id: g.id, full_name, gender, active: true });
+        added.push(full_name);
+        $("#apl", d).innerHTML = added.slice().reverse().map(n => `<li>✓ ${esc(n)}</li>`).join("");
+        name.value = ""; count(); render(); return true;
+      };
+      count(); name.focus();
+      $("#apf", d).onsubmit = async e => { e.preventDefault(); if (await addOne()) name.focus(); };
+      $("#apdone", d).onclick = async () => { if (await addOne()) { closeModal(); if (added.length) toast(`${added.length} player${added.length > 1 ? "s" : ""} added`); } };
     });
   },
   editPlayer(el) {
@@ -817,7 +836,7 @@ const A = {
   csv(el) {
     const g = group(el.dataset.gid);
     modal(`${dhead("Upload players", `${esc(g.name)} · CSV with full name and gender`)}
-      <p class="mute small">A spreadsheet saved as CSV. First row: <code>full_name,gender</code>. Gender can be male/female, boy/girl or M/F. <button class="lnk" data-act="csvTemplate">Download template</button></p>
+      <p class="mute small">A spreadsheet saved as CSV. First row: <code>full_name,gender</code>. Gender can be male/female, boy/girl or M/F. <button class="lnk" data-act="csvTemplate">Download a sample with 16 players</button></p>
       <label class="upl wide"><input type="file" id="csvf" accept=".csv,text/csv,text/plain"><span>Choose CSV file</span></label><div id="csvp"></div>`, d => {
       $("#csvf", d).onchange = async () => {
         const f = $("#csvf", d).files[0]; if (!f) return;
