@@ -1,13 +1,13 @@
-# Put Khelum Hub online with Supabase
+# Put Khelum Huddle online with Supabase
 
-Until these steps are done, Khelum Hub runs in **demo mode**: sample people and data, saved only on the phone or laptop in use. Going live takes about 20 minutes and needs no coding.
+Until these steps are done, Khelum Huddle runs in **demo mode**: sample people and data, saved only on the phone or laptop in use. Going live takes about 20 minutes and needs no coding.
 
 Supabase's free plan is enough for a pilot (500 MB database, 1 GB of files, 50,000 monthly users).
 
 ## 1. Create the project
 
 1. Sign up at [supabase.com](https://supabase.com) and click **New project**.
-2. Name it `khelum-hub`, set a database password (keep it safe) and pick the region nearest to you (for Sikkim: Mumbai, `ap-south-1`).
+2. Name it `khelum-huddle`, set a database password (keep it safe) and pick the region nearest to you (for Sikkim: Mumbai, `ap-south-1`).
 
 ## 2. Create the tables and rules
 
@@ -22,7 +22,7 @@ This creates the tables, the role rules (who can see and change what), a private
 2. **Authentication → Emails → Templates**: edit both **Magic Link** and **Confirm signup** so the email contains the code. For example:
 
    ```html
-   <h2>Your Khelum Hub code</h2>
+   <h2>Your Khelum Huddle code</h2>
    <p>Enter this code in the app: <b style="font-size:24px">{{ .Token }}</b></p>
    <p>It works for one hour. If you did not ask for it, ignore this email.</p>
    ```

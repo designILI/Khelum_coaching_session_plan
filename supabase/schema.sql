@@ -1,4 +1,4 @@
--- Khelum Hub database (Supabase / Postgres).
+-- Khelum Huddle database (Supabase / Postgres).
 -- Paste this whole file into Supabase: SQL Editor > New query > Run. Safe to run again.
 --
 -- Roles

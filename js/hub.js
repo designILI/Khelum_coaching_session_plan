@@ -1,4 +1,4 @@
-// Khelum Hub app: screens and actions. Data comes from js/api.js (window.HubAPI).
+// Khelum Huddle app: screens and actions. Data comes from js/api.js (window.HubAPI).
 (() => {
 const API = window.HubAPI, K = window.KHELUM, BUILT = window.KHELUM_ACTIVITIES || [];
 const $ = (s, r = document) => r.querySelector(s);
@@ -162,7 +162,7 @@ function signInScreen() {
     const people = API.people();
     const label = p => p.is_admin ? "Admin" : p.email.startsWith("tenzing") ? "Driver, Winter MCFC" : p.email.startsWith("dawa") ? "Invited coach, not joined yet" : "Grid coach";
     view.innerHTML = `<section class="hero">${brand()}
-      <div class="card"><h2>Try the demo</h2><p class="mute">Supabase is not set up yet, so Khelum Hub runs in demo mode: sample data stays on this device. Pick a person to see the app as them.</p>
+      <div class="card"><h2>Try the demo</h2><p class="mute">Supabase is not set up yet, so Khelum Huddle runs in demo mode: sample data stays on this device. Pick a person to see the app as them.</p>
       <div class="people">${people.map(p => `<button class="person" data-act="demoAs" data-id="${p.id}"><span class="av">${esc(p.name.split(" ").map(w => w[0]).join(""))}</span><span><b>${esc(p.name)}</b><small>${label(p)}</small></span></button>`).join("")}</div>
       <p class="mute small">To go live, follow supabase/SETUP.md and add your project's keys to js/config.js.</p></div></section>`;
     return;
@@ -187,7 +187,7 @@ function signInScreen() {
     btn.disabled = false;
   };
 }
-const brand = () => `<div class="brand"><img src="icons/icon-192.png" alt="" width="64" height="64"><div><h1>Khelum Hub</h1><p>Plan sessions. Track players. Talk as a team.</p><p class="kbu">Powered by <b>KBU</b> · Kanchenjunga Buddhist University</p></div></div>`;
+const brand = () => `<div class="brand"><img src="icons/icon-192.png" alt="" width="64" height="64"><div><h1>Khelum Huddle</h1><p>Plan sessions. Track players. Talk as a team.</p><p class="kbu">Powered by <b>KBU</b> · Kanchenjunga Buddhist University</p></div></div>`;
 
 function nameScreen() {
   const p = myProfile();
@@ -586,16 +586,16 @@ function meScreen() {
       <p class="mute small">Signed in as ${esc(p.email || ME.email)}${isAdmin() ? " · Admin" : ""}</p>
       ${roles.length ? `<p class="small">${roles.join("<br>")}</p>` : ""}
       <div class="acts"><button class="btn go">Save</button><button type="button" class="btn" data-act="signOut">${API.mode === "demo" ? "Switch person" : "Sign out"}</button></div></form></section>
-    <section class="panel"><h2>Share Khelum Hub</h2><p class="mute">Coaches open this link on their phone, then add it to the home screen. It works offline once opened.</p>
+    <section class="panel"><h2>Share Khelum Huddle</h2><p class="mute">Coaches open this link on their phone, then add it to the home screen. It works offline once opened.</p>
       <div class="qr" id="qr"></div><p class="small"><a href="${esc(url)}">${esc(url)}</a></p>
       <div class="acts"><button class="btn" data-act="shareApp">Share link</button></div>
       <details><summary>How to install on a phone</summary><ul class="small"><li>Android (Chrome): menu ⋮ → Add to Home screen.</li><li>iPhone (Safari): Share → Add to Home Screen.</li></ul></details></section>
     <section class="panel"><h2>Session guide</h2><p class="mute">Every Khelum session has four parts.</p><ol>${K.flow.map(f => `<li>${esc(f)}</li>`).join("")}</ol>
       <details><summary>What each age group works on</summary>${K.ages.map(a => `<h4>${esc(a.label)} · ${esc(a.years)}</h4><p class="small"><b>${esc(a.focus)}.</b> ${a.outcomes.map(esc).join(" ")}</p>`).join("")}</details></section>
     ${API.mode === "demo" ? `<section class="panel"><h2>Demo mode</h2><p class="mute">Everything is saved on this device only. Set up Supabase to share data between coaches (see supabase/SETUP.md).</p><div class="acts"><button class="btn danger" data-act="resetDemo">Reset demo data</button></div></section>` : ""}
-    <footer class="foot">Khelum Hub · Powered by <b>KBU</b> · Kanchenjunga Buddhist University</footer>`;
+    <footer class="foot">Khelum Huddle · Powered by <b>KBU</b> · Kanchenjunga Buddhist University</footer>`;
   $("#mf").onsubmit = async e => { e.preventDefault(); await save("profiles", ME.id, { full_name: $("#mn").value.trim(), phone: $("#mp").value.trim() }); toast("Saved"); };
-  try { const q = window.qrcode(0, "L"); q.addData(url); q.make(); $("#qr").innerHTML = q.createImgTag(5, 8, "QR code for the Khelum Hub link"); } catch { $("#qr").remove(); }
+  try { const q = window.qrcode(0, "L"); q.addData(url); q.make(); $("#qr").innerHTML = q.createImgTag(5, 8, "QR code for the Khelum Huddle link"); } catch { $("#qr").remove(); }
 }
 
 function notFound() { view.innerHTML = empty("This page is not available. It may have been removed, or you may not have access.", `<a class="btn" href="#/home">Home</a>`); }
@@ -607,7 +607,7 @@ const A = {
   async reload() { await refresh(true); render(); toast("Up to date"); },
   async signOut() { if (API.mode !== "demo" && API.pending() && !confirmAsk(`${API.pending()} changes have not reached the server yet. Sign out anyway?`)) return; await API.signOut(); ME = null; location.hash = ""; await start(); },
   async resetDemo() { if (!confirmAsk("Reset all demo data on this device?")) return; API.reset(); location.hash = ""; location.reload(); },
-  async shareApp() { const url = location.href.split("#")[0]; if (navigator.share) navigator.share({ title: "Khelum Hub", url }).catch(() => {}); else { await navigator.clipboard.writeText(url); toast("Link copied"); } },
+  async shareApp() { const url = location.href.split("#")[0]; if (navigator.share) navigator.share({ title: "Khelum Huddle", url }).catch(() => {}); else { await navigator.clipboard.writeText(url); toast("Link copied"); } },
   range(el) { RANGE = el.dataset.v; render(); },
 
   newProgram() {
@@ -630,7 +630,7 @@ const A = {
       <label class="l" for="ie">Email</label><input id="ie" type="email" required placeholder="coach@example.org">
       <label class="l">Role</label>${isAdmin() ? chips("role", { coach: "Grid coach", driver: "Driver" }, "coach") : `<p>Grid coach</p>`}
       <label class="l" for="ig">Group (optional)</label><select id="ig"><option value="">No group yet</option>${gs.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join("")}</select>
-      <p class="mute small">They sign in to Khelum Hub with this email and join right away. Send them the app link from the Me tab.</p>
+      <p class="mute small">They sign in to Khelum Huddle with this email and join right away. Send them the app link from the Me tab.</p>
       <div class="acts"><button class="btn go">Invite</button></div></form>`, d => $("#if", d).onsubmit = async e => {
       e.preventDefault();
       const email = $("#ie", d).value.trim().toLowerCase(), role = isAdmin() ? chipVal(d, "role") : "coach", gid = $("#ig", d).value || null;
@@ -758,7 +758,7 @@ const A = {
   async delNote(el) { if (!confirmAsk("Delete this note?")) return; await del("player_notes", el.dataset.id); closeModal(); render(); },
   sharePlan(el) {
     const s = DB.sessions.find(x => x.id === el.dataset.sid), g = group(s.group_id), p = s.plan;
-    const lines = [`Khelum Hub · ${g.name} · ${nice(s.date)} ${s.start_time} · ${KINDS[s.kind]}`];
+    const lines = [`Khelum Huddle · ${g.name} · ${nice(s.date)} ${s.start_time} · ${KINDS[s.kind]}`];
     if (p) { lines.push(`Topic: ${p.topic} · Theme: ${p.theme}`, "", "1. Warm-up", ...p.warm.map(x => `  • ${x.title} (${x.min} min)`), "2. Core", ...p.core.map(x => `  • ${x.title} (${x.min} min)`), `3. Reflection (${p.refMin} min)`, ...(p.questions || []).map(q => `  • ${q}`), `4. Takeaway: "${p.takeaway}"`); }
     else lines.push("No plan yet.");
     const text = lines.join("\n");

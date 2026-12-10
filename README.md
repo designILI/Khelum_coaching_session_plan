@@ -1,9 +1,9 @@
-# Khelum Hub
+# Khelum Huddle
 
 Plan sessions. Track players. Talk as a team.
 *Powered by KBU · Kanchenjunga Buddhist University*
 
-Khelum Hub is a phone-first app for Khelum football programmes. Coaches plan age-based sessions from the Khelum library, take attendance, keep notes on each player, and chat with their programme. Drivers and admins see what is being done each day and over the whole programme.
+Khelum Huddle is a phone-first app for Khelum football programmes. Coaches plan age-based sessions from the Khelum library, take attendance, keep notes on each player, and chat with their programme. Drivers and admins see what is being done each day and over the whole programme.
 
 **Link (once GitHub Pages is on):** https://designili.github.io/khelum_coaching_session_plan/
 

@@ -1,4 +1,4 @@
-// Khelum Hub data layer. Two backends share one interface:
+// Khelum Huddle data layer. Two backends share one interface:
 //   live: Supabase (email code sign-in, Postgres with row level security, file storage, realtime chat)
 //   demo: this device only, with sample people, so the app can be tried before Supabase is set up
 // Both keep a copy of everything the person may see, so the app opens and works offline.
