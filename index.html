@@ -323,6 +323,28 @@ code{background:var(--soft);padding:1px 5px;border-radius:6px}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}.mic.on,.thinking .i{animation:none}}
 @media(max-width:430px){.kpi b{font-size:26px}.choice{grid-template-columns:1fr}.srow .when{width:62px}.tiles.three .tile{padding:10px}.tiles.three .tile b{font-size:18px}.steps li{font-size:11px}}
 @media print{.top,.tabs,.acts,.acts0,.btn,.lnk,.wfoot{display:none}body{padding:0;background:#fff}.panel{box-shadow:none}}
+
+/* programme page */
+.phead{display:flex;gap:14px;align-items:center;background:#fff;border-radius:var(--r);padding:14px;box-shadow:var(--sh);border-top:7px solid var(--grape)}
+.phead h1{margin:0 0 4px}.phead p{margin:2px 0;display:flex;align-items:center;gap:6px;color:var(--mute)}
+.plogo{flex:none;width:72px;height:72px;border-radius:18px;object-fit:contain;background:#fff;border:2px solid var(--line)}
+.plogo.none{display:grid;place-items:center;background:color-mix(in srgb,var(--grape) 12%,#fff);color:var(--grape);border:0}.plogo.none .i{width:32px;height:32px}
+.plogo.sm{width:56px;height:56px;border-radius:14px}.plogo.xs{width:40px;height:40px;border-radius:10px}
+.logorow{display:flex;align-items:center;gap:12px}
+.about{margin:12px 2px}
+.gblk{border-left:6px solid var(--c);background:color-mix(in srgb,var(--c) 7%,#fff);border-radius:14px;padding:10px 12px;margin:10px 0}
+.gblk h3{display:flex;align-items:center;gap:8px;margin:0;color:color-mix(in srgb,var(--c) 75%,#000)}
+.gblk ol{margin:6px 0 2px;padding-left:22px}.gblk li{margin:3px 0}.gblk p{margin:6px 0 0}
+.roles li{align-items:flex-start}.roles input[type=checkbox]{width:26px;height:26px;min-height:0;margin-top:3px;flex:none;accent-color:var(--pitch)}
+.roles small{display:flex;flex-wrap:wrap;align-items:center;gap:3px}.roles small .i{width:14px;height:14px}
+.roles .expect{display:block;font-size:14px;margin-top:2px}
+.roles li.done b{text-decoration:line-through;color:var(--mute)}
+.rb{flex:none;display:inline-flex;align-items:center;gap:3px;font-size:12.5px;font-weight:700;border-radius:999px;padding:3px 9px}.rb .i{width:14px;height:14px}
+.rb.late{background:color-mix(in srgb,var(--danger) 14%,#fff);color:var(--danger)}.rb.soon{background:color-mix(in srgb,var(--bib) 40%,#fff);color:#7a5600}.rb.done{background:color-mix(in srgb,var(--pitch) 15%,#fff);color:color-mix(in srgb,var(--pitch) 70%,#000)}
+.plist.card{background:#fff;border-radius:var(--r);padding:4px 14px;box-shadow:var(--sh)}
+.plist small a{color:inherit;display:inline-flex;align-items:center;gap:3px}.plist small a .i{width:14px;height:14px}
+.ct{display:flex;flex-wrap:wrap;gap:2px 14px;margin-top:2px}.roles .sp{width:8px}
+.who{margin-top:12px;color:var(--mute)}.who summary{cursor:pointer;font-weight:700;display:flex;align-items:center;gap:6px}.who ul{padding-left:20px}
 </style>
 </head>
 <body data-auth="out">

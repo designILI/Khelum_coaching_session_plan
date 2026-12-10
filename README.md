@@ -14,9 +14,11 @@ Khelum Huddle is a phone-first app for Khelum football programmes. Coaches plan 
 
 ## Roles
 
-- **Admin**: the whole organisation. Creates programmes (for example *Winter MCFC Program TNA*) and invites drivers.
-- **Driver**: lead of a programme. Sees every grid and coach in it, creates grids, builds calendars, invites, assigns and releases coaches.
-- **Grid coach**: runs one or more grids and the kids in them. Can also create their own team.
+- **Admin**: the whole organisation. Creates programmes (for example *Winter MCFC Program TNA*) and assigns each one a driver (name, email, phone) while creating it.
+- **Driver**: lead of a programme. Fills in its details (logo, venue, days and time, about), sets its **goals**, **coaching principles** and **non-negotiables**, gives people **roles with a deadline** and a one-line expectation, adds coaches one by one or from a CSV (`full_name,email,phone,role,grid`), creates grids, builds calendars, assigns and releases coaches.
+- **Grid coach**: runs one or more grids and the kids in them. Sees the programme's goals, principles and roles, ticks off their own roles, and can create their own team.
+
+People join by signing in with the email they were added with. To try every role yourself you need one email per role; with Gmail, `yourname+driver@gmail.com` and `yourname+coach@gmail.com` reach the same inbox but count as different people.
 
 The database enforces these rules itself (row level security in [supabase/schema.sql](supabase/schema.sql)), not just the app.
 
@@ -26,7 +28,7 @@ The database enforces these rules itself (row level security in [supabase/schema
 - **Players**: upload a CSV with full name and gender, or add players one by one in the app (type a name, pick boy or girl, tap Add, repeat; duplicates are caught). A 16-player sample is at [data/demo-players.csv](data/demo-players.csv) and under "Download sample CSV" in the app. Names already in the grid are skipped.
 - **Calendar**: the driver sets the first date, days, start and end time and number of sessions. Each session shows "Session 3 of 18". The coach sets its type: onboarding, training or game day.
 - **Session plan**: five short steps, one screen each: **focus** (attacking, defending or both, topic of the day, life skill, length), **coaching points** (pick 1 to 3), **activities** (warm-up and core, with a time bar), **questions** for players (ask, don't tell), and **review**. Every step offers suggestions; the coach picks, reorders, changes or adds their own. Topics, points and questions a coach adds are shared with all coaches. Or upload photos or a PDF of a written plan.
-- **Session helper**: the coach talks (English, Hindi or Nepali) or types what they want players to get better at. The helper says back what it heard and asks one or two questions, the coach corrects it, then it drafts an inquiry-based plan that opens in the same five steps, with its suggestions marked ✨. Nothing is saved until the coach saves it. Without the AI switched on (and in demo mode) the draft comes from the Khelum library. See [supabase/SETUP.md](supabase/SETUP.md) step 6.
+- **Session helper**: the coach talks (English, Hindi or Nepali) or types what they want players to get better at. The helper says back what it heard and asks one or two questions, the coach corrects it, then it drafts an inquiry-based plan that opens in the same five steps, with its suggestions marked ✨. Nothing is saved until the coach saves it. Without the AI switched on (and in demo mode) the draft comes from the Khelum library. See [supabase/SETUP.md](supabase/SETUP.md) step 7.
 - **Attendance and notes**: tick who came, add a note on any player for the day, and write session notes. Mark the session done.
 - **Library**: 55 Khelum drills and games with set-up diagrams, plus drills any coach adds with photos or PDFs.
 - **Chat**: one chat per programme, with photos, PDFs and videos up to 50 MB.

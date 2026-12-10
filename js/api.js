@@ -6,8 +6,8 @@
 const CFG = window.HUB_CONFIG || {};
 const LANDING = location.hash; // read before supabase-js removes a sign-in link's tokens from the address
 // tables added after launch: the app keeps working before the database is upgraded
-const OPTIONAL = ["plan_words"];
-const TABLES = ["profiles", "programs", "program_members", "groups", "group_coaches", "invites", "players", "sessions", "player_notes", "library_items", "plan_words"];
+const OPTIONAL = ["plan_words", "program_roles"];
+const TABLES = ["profiles", "programs", "program_members", "groups", "group_coaches", "invites", "players", "sessions", "player_notes", "library_items", "plan_words", "program_roles"];
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16)));
 const now = () => new Date().toISOString();
 const jget = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
@@ -41,6 +41,7 @@ function visible(db, me) {
     player_notes: db.player_notes.filter(x => canGroup(x.group_id)),
     library_items: db.library_items.slice(),
     plan_words: (db.plan_words || []).slice(),
+    program_roles: (db.program_roles || []).filter(r => member(r.program_id)),
   };
   return JSON.parse(JSON.stringify(out));
 }
@@ -80,6 +81,9 @@ function demoBackend() {
         const m = db.program_members.find(m => m.program_id === i.program_id && m.user_id === P.id);
         if (m) { if (i.role === "driver") m.role = "driver"; } else db.program_members.push({ id: uid(), program_id: i.program_id, user_id: P.id, role: i.role, created_at: now(), updated_at: now() });
         if (i.group_id && !db.group_coaches.some(c => c.group_id === i.group_id && c.user_id === P.id)) db.group_coaches.push({ id: uid(), group_id: i.group_id, user_id: P.id, created_at: now(), updated_at: now() });
+        if (!P.full_name && i.full_name) P.full_name = i.full_name;
+        if (!P.phone && i.phone) P.phone = i.phone;
+        (db.program_roles || []).filter(r => r.program_id === i.program_id && !r.user_id && (r.email || "").toLowerCase() === P.email).forEach(r => r.user_id = P.id);
         i.accepted_at = now(); n++;
       }
       save(); return n;
@@ -90,7 +94,7 @@ function demoBackend() {
     mirror() {},
     async insert(table, row) {
       row = { id: uid(), created_at: now(), updated_at: now(), ...row };
-      if ("created_by" in row || ["programs", "groups", "sessions", "library_items", "plan_words"].includes(table)) row.created_by = row.created_by || me();
+      if ("created_by" in row || ["programs", "groups", "sessions", "library_items", "plan_words", "program_roles"].includes(table)) row.created_by = row.created_by || me();
       if (table === "invites") row.email = String(row.email).trim().toLowerCase();
       db[table].push(row); finish(table, row);
       save(); emit("data"); return row;
@@ -225,7 +229,7 @@ function liveBackend() {
     },
     async insert(table, row) {
       row = { id: uid(), ...row, created_at: now(), updated_at: now() };
-      if (["programs", "groups", "sessions", "library_items", "plan_words"].includes(table)) row.created_by = row.created_by || (me && me.id);
+      if (["programs", "groups", "sessions", "library_items", "plan_words", "program_roles"].includes(table)) row.created_by = row.created_by || (me && me.id);
       if (table === "invites") row.email = String(row.email).trim().toLowerCase();
       await push({ op: "insert", table, row }); return row;
     },

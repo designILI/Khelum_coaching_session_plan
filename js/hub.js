@@ -65,6 +65,9 @@ const ICONS = {
   clip: '<path d="M20 11l-8.5 8.5a5 5 0 0 1-7-7L13 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L14 7"/>',
   send: '<path d="M4 12l16-8-6 16-3-7z"/>',
   stop: '<rect x="7" y="7" width="10" height="10" rx="2"/>',
+  pin: '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
+  phone: '<path d="M5 4h3.5l1.8 4.6-2.3 1.5a11 11 0 0 0 5.9 5.9l1.5-2.3L20 15.5V19a1 1 0 0 1-1 1A15 15 0 0 1 4 5a1 1 0 0 1 1-1z"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6.5l8.5 6 8.5-6"/>',
   ear: '<path d="M7 9a5 5 0 0 1 10 0c0 3-3 4-3 7a3 3 0 0 1-5.5 1.6"/><path d="M10 9.5a2 2 0 0 1 4 0"/>',
 };
 const ico = (n, c = "") => `<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ""}</svg>`;
@@ -296,6 +299,8 @@ function homeScreen() {
       : empty(`You are not in a programme yet. Ask your driver or admin to invite <b>${esc(ME.email)}</b>, then tap below.`, `<button class="btn" data-act="reload">${ico("refresh")}Check again</button>`);
     view.innerHTML = h; return;
   }
+  const myRoles = (DB.program_roles || []).filter(r => r.user_id === ME.id && !r.done).sort((a, b) => (a.due || "9").localeCompare(b.due || "9"));
+  if (myRoles.length) h += `${hd("flag", "My roles", "var(--berry)", "h2", "sh")}<ul class="plist roles card">${myRoles.map(r => roleRow(r, true)).join("")}</ul>`;
   if (myGroups().length || !progs.some(x => isDriver(x.id))) {
     h += `${hd("sun", "Today", "var(--amber)", "h2", "sh")}${todays.length ? todays.map(s => sessionRow(s)).join("") : `<p class="mute">No sessions today.</p>`}`;
     if (toClose.length) h += `${hd("check", "To finish", "var(--cone)", "h2", "sh")}<p class="mute small">Past sessions not marked done or cancelled.</p>${toClose.map(s => sessionRow(s)).join("")}`;
@@ -336,8 +341,9 @@ function groupsScreen() {
   if (!progs.length) h += empty(isAdmin() ? "Create a programme first." : `You are not in a programme yet. Ask your driver or admin to invite ${esc(ME.email)}.`);
   for (const pr of progs) {
     const role = roleIn(pr.id), gs = DB.groups.filter(g => g.program_id === pr.id && (isDriver(pr.id) || iCoach(g.id)));
-    h += `<section class="prog"><div class="row"><div><h2>${esc(pr.name)}</h2><p class="mute small">${ROLE[role]}${pr.start_date ? ` · ${esc(niceY(pr.start_date))} – ${esc(niceY(pr.end_date))}` : ""}</p></div>
-      <div class="acts0">${isDriver(pr.id) ? `<a class="btn sm" href="#/p/${pr.id}">${ico("edit")}Manage</a>` : ""}<button class="btn sm go" data-act="newGroup" data-pid="${pr.id}">${ico("plus")}New grid</button></div></div>
+    const lg = detailsOf(pr).logo;
+    h += `<section class="prog"><div class="row"><div class="hd">${lg ? `<img class="plogo xs" data-file="${esc(lg.path)}" alt="">` : ""}<div><h2>${esc(pr.name)}</h2><p class="mute small">${ROLE[role]}${pr.start_date ? ` · ${esc(niceY(pr.start_date))} – ${esc(niceY(pr.end_date))}` : ""}</p></div></div>
+      <div class="acts0"><a class="btn sm" href="#/p/${pr.id}">${ico(isDriver(pr.id) ? "edit" : "info")}${isDriver(pr.id) ? "Manage" : "Programme"}</a><button class="btn sm go" data-act="newGroup" data-pid="${pr.id}">${ico("plus")}New grid</button></div></div>
       <div class="gcards">${gs.map(gcard).join("") || `<p class="mute">No grids yet.</p>`}</div></section>`;
   }
   view.innerHTML = h;
@@ -365,33 +371,182 @@ function groupForm(g, pid) {
 function readGroup(d) { return { name: $("#gn", d).value.trim(), age_group: chipVal(d, "age").join(","), grade: $("#ggr", d).value.trim(), gender: chipVal(d, "gender"), level: chipVal(d, "level"), max_players: +$("#gm", d).value, venue: $("#gv", d).value.trim() }; }
 
 // ---------- programme ----------
+const ROLE_INFO = { admin: "Sets up programmes and assigns their driver. Sees everything.", driver: "Leads one programme: details, goals, grids, calendar, coaches and roles.", coach: "Runs their own grids: players, attendance, session plans and notes." };
+const GUIDE = { goals: ["Goals", "target", "var(--pitch)", "e.g. Every child plays at least 30 minutes a week"], principles: ["Coaching principles", "bulb", "var(--sky)", "e.g. Ask, don't tell: players find the answer"], musts: ["Non-negotiables", "shield", "var(--cone)", "e.g. Start on time, every time"] };
+const ROLE_IDEAS = [["Grid coach", "Plans every session a day before and takes attendance"], ["Kit lead", "Bibs, balls and cones ready before every session"], ["First aid and safety", "First-aid kit at every session; reports any injury the same day"], ["Parent contact", "Sends families a short update every week"], ["Photos and stories", "Shares three photos and one player story each week"], ["Game day lead", "Fixtures, transport and team sheets sorted two days before"]];
+const detailsOf = pr => (pr && pr.details) || {};
+const rolesOf = pid => (DB.program_roles || []).filter(r => r.program_id === pid).sort((a, b) => (a.done - b.done) || (a.due || "9").localeCompare(b.due || "9"));
+const roleWho = r => r.user_id ? nameOf(r.user_id) : r.email ? ((DB.invites.find(i => i.email === r.email) || {}).full_name || r.email) : "Not assigned";
+const roleState = r => r.done ? "done" : !r.due ? "" : r.due < today() ? "late" : r.due <= addDays(today(), 3) ? "soon" : "";
+const ROLE_BADGE = { done: ["check", "Done"], late: ["clock", "Late"], soon: ["clock", "Soon"] };
+const canTick = r => isDriver(r.program_id) || r.user_id === ME.id;
+function roleRow(r, showProg) {
+  const st = roleState(r), b = ROLE_BADGE[st];
+  return `<li class="role ${st}"><input type="checkbox" data-act="roleDone" data-id="${r.id}" ${r.done ? "checked" : ""} ${canTick(r) ? "" : "disabled"} aria-label="${esc(r.title)} done">
+    <span class="grow"><b>${esc(r.title)}</b><small>${ico("user")} ${esc(roleWho(r))}${r.due ? `<span class="sp"></span>${ico("cal")} by ${esc(nice(r.due))}` : ""}${showProg ? ` · ${esc((program(r.program_id) || {}).name || "")}` : ""}</small>${r.expect ? `<span class="expect">${esc(r.expect)}</span>` : ""}</span>
+    ${b ? `<span class="rb ${st}">${ico(b[0])}${b[1]}</span>` : ""}${isDriver(r.program_id) && !showProg ? `<button class="btn ib sm" data-act="roleForm" data-pid="${r.program_id}" data-id="${r.id}" aria-label="Edit ${esc(r.title)}">${ico("edit")}</button>` : ""}</li>`;
+}
+const contact = (email, phone) => phone || email ? `<span class="ct">${phone ? `<a href="tel:${esc(phone.replace(/\s+/g, ""))}">${ico("phone")}${esc(phone)}</a>` : ""}${email ? `<a href="mailto:${esc(email)}">${ico("mail")}${esc(email)}</a>` : ""}</span>` : "";
+
 function programScreen(pid) {
   const pr = program(pid); if (!pr) return notFound();
-  const drv = isDriver(pid), members = DB.program_members.filter(m => m.program_id === pid);
-  const gs = DB.groups.filter(g => g.program_id === pid);
+  const drv = isDriver(pid), d = detailsOf(pr), members = DB.program_members.filter(m => m.program_id === pid);
+  const gs = DB.groups.filter(g => g.program_id === pid && (drv || iCoach(g.id)));
   const inv = DB.invites.filter(i => i.program_id === pid && !i.accepted_at);
-  let h = `${back("#/groups", "Grids")}<div class="row"><div><h1>${esc(pr.name)}</h1><p class="mute">${pr.start_date ? `${esc(niceY(pr.start_date))} – ${esc(niceY(pr.end_date))}` : "No dates set"}${pr.description ? " · " + esc(pr.description) : ""}</p></div>
-    ${drv ? `<button class="btn sm" data-act="editProgram" data-pid="${pid}">Edit</button>` : ""}</div>`;
-  h += `<section class="panel"><div class="row">${hd("users", "Grids")}<button class="btn sm go" data-act="newGroup" data-pid="${pid}">${ico("plus")}New grid</button></div><div class="gcards">${gs.map(gcard).join("") || `<p class="mute">No grids yet.</p>`}</div></section>`;
-  h += `<section class="panel"><div class="row">${hd("user", "People", "var(--grape)")}${drv ? `<button class="btn sm go" data-act="invite" data-pid="${pid}">${ico("plus")}Invite</button>` : ""}</div>
+  let h = `${back("#/groups", "Grids")}<div class="phead">${d.logo ? `<img class="plogo" data-file="${esc(d.logo.path)}" alt="${esc(pr.name)} logo">` : `<span class="plogo none">${ico("flag")}</span>`}
+    <div class="grow"><h1>${esc(pr.name)}</h1><p class="small">${ico("cal")} ${pr.start_date ? `${esc(niceY(pr.start_date))} – ${esc(niceY(pr.end_date))}` : "No dates set"}</p>
+    ${d.venue ? `<p class="small">${ico("pin")} ${esc(d.venue)}</p>` : ""}${d.schedule ? `<p class="small">${ico("clock")} ${esc(d.schedule)}</p>` : ""}</div>
+    ${drv ? `<button class="btn ib" data-act="editProgram" data-pid="${pid}" aria-label="Edit programme details">${ico("edit")}</button>` : ""}</div>
+    ${pr.description ? `<p class="about">${esc(pr.description)}</p>` : ""}`;
+  if (drv && !d.venue && !(d.goals || []).length) h += `<div class="banner">${ico("info")}<p>Set up this programme: tap ${ico("edit")} for logo, venue and time, then add goals, coaching principles, non-negotiables, roles and coaches below.</p></div>`;
+  h += `<section class="panel">${hd("star", "How we coach", "var(--amber)")}${Object.entries(GUIDE).map(([k, [label, icon, c]]) => `<div class="gblk" style="--c:${c}"><div class="row"><h3>${ico(icon)}${label}</h3>${drv ? `<button class="btn ib sm" data-act="pList" data-pid="${pid}" data-k="${k}" aria-label="Edit ${label}">${ico((d[k] || []).length ? "edit" : "plus")}</button>` : ""}</div>
+    ${(d[k] || []).length ? `<ol>${d[k].map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : `<p class="mute small">Not set yet.</p>`}</div>`).join("")}</section>`;
+  const roles = rolesOf(pid);
+  h += `<section class="panel"><div class="row">${hd("flag", "Roles and deadlines", "var(--berry)")}${drv ? `<button class="btn sm go" data-act="roleForm" data-pid="${pid}">${ico("plus")}Role</button>` : ""}</div>
+    ${roles.length ? `<ul class="plist roles">${roles.map(r => roleRow(r)).join("")}</ul>` : `<p class="mute small">${drv ? "Give people a role, a deadline and one line on what you expect." : "No roles yet."}</p>`}</section>`;
+  h += `<section class="panel"><div class="row">${hd("users", "Grids")}<button class="btn sm go" data-act="newGroup" data-pid="${pid}">${ico("plus")}Grid</button></div><div class="gcards">${gs.map(gcard).join("") || `<p class="mute">No grids yet.</p>`}</div></section>`;
+  h += `<section class="panel"><div class="row">${hd("user", "People", "var(--grape)")}${drv ? `<div class="acts0"><button class="btn sm go" data-act="invite" data-pid="${pid}">${ico("plus")}Person</button><button class="btn sm" data-act="peopleCsv" data-pid="${pid}">${ico("upload")}CSV</button></div>` : ""}</div>
     <ul class="plist">${members.sort((a, b) => a.role.localeCompare(b.role) || nameOf(a.user_id).localeCompare(nameOf(b.user_id))).map(m => {
-      const theirs = gs.filter(g => coachesOf(g.id).includes(m.user_id)).map(g => g.name);
+      const theirs = DB.groups.filter(g => g.program_id === pid && coachesOf(g.id).includes(m.user_id)).map(g => g.name), P = prof(m.user_id);
       const canRelease = drv && m.user_id !== ME.id && (isAdmin() || m.role === "coach");
-      return `<li><span class="av">${esc(initials(m.user_id))}</span><span class="grow"><b>${esc(nameOf(m.user_id))}</b><small>${ROLE[m.role]}${theirs.length ? " · " + theirs.map(esc).join(", ") : ""}${prof(m.user_id).phone ? ` · <a href="tel:${esc(prof(m.user_id).phone)}">${esc(prof(m.user_id).phone)}</a>` : ""}</small></span>
+      return `<li><span class="av">${esc(initials(m.user_id))}</span><span class="grow"><b>${esc(nameOf(m.user_id))}</b><small>${ROLE[m.role]}${theirs.length ? " · " + theirs.map(esc).join(", ") : ""}${contact(P.email, P.phone)}</small></span>
         ${canRelease ? `<button class="btn sm" data-act="release" data-id="${m.id}">Release</button>` : ""}</li>`;
-    }).join("") || `<li class="mute">Nobody yet. Invite a driver and coaches.</li>`}</ul>
-    ${inv.length && drv ? `<h3 class="sh3">Invited, not signed in yet</h3><ul class="plist">${inv.map(i => `<li><span class="av ghost">@</span><span class="grow"><b>${esc(i.email)}</b><small>${ROLE[i.role]}${i.group_id && group(i.group_id) ? " · " + esc(group(i.group_id).name) : ""}</small></span>${isAdmin() || i.role === "coach" ? `<button class="btn sm" data-act="uninvite" data-id="${i.id}">Cancel</button>` : ""}</li>`).join("")}</ul>` : ""}
-    ${drv ? `<p class="mute small">Invited people sign in with the same email and join automatically.</p>` : ""}</section>`;
+    }).join("") || `<li class="mute">Nobody yet. Add a driver and coaches.</li>`}</ul>
+    ${inv.length && drv ? `<h3 class="sh3">${ico("mail")} Invited, not signed in yet</h3><ul class="plist">${inv.map(i => `<li><span class="av ghost">${ico("mail")}</span><span class="grow"><b>${esc(i.full_name || i.email)}</b><small>${ROLE[i.role]}${i.group_id && group(i.group_id) ? " · " + esc(group(i.group_id).name) : ""}${contact(i.email, i.phone)}</small></span>${isAdmin() || i.role === "coach" ? `<button class="btn sm" data-act="uninvite" data-id="${i.id}">Cancel</button>` : ""}</li>`).join("")}</ul>` : ""}
+    <details class="who small"><summary>${ico("info")} Who does what</summary><ul>${Object.entries(ROLE_INFO).map(([k, v]) => `<li><b>${k === "coach" ? "Grid coach" : cap(k)}</b>: ${v}</li>`).join("")}</ul>${drv ? `<p class="mute">People sign in with the email you add here and join right away.</p>` : ""}</details></section>`;
   view.innerHTML = h;
 }
 function programForm(p) {
-  p = p || { name: "", description: "", start_date: today(), end_date: addDays(today(), 56) };
-  return `<form id="pf">${dhead(p.id ? "Edit programme" : "New programme", "A camp, league or term, with its own grids, coaches and chat.")}
-    <label class="l" for="pn">Name</label><input id="pn" required maxlength="80" value="${esc(p.name)}" placeholder="e.g. Winter MCFC Program TNA">
-    <div class="row2"><div><label class="l" for="ps">Starts</label><input id="ps" type="date" value="${esc(p.start_date || "")}"></div><div><label class="l" for="pe">Ends</label><input id="pe" type="date" value="${esc(p.end_date || "")}"></div></div>
-    <label class="l" for="pdsc">About (optional)</label><input id="pdsc" maxlength="140" value="${esc(p.description)}">
-    <div class="acts"><button class="btn go">${p.id ? "Save" : "Create"}</button>${p.id && isAdmin() ? `<button type="button" class="btn danger" data-act="delProgram" data-pid="${p.id}">Delete programme</button>` : ""}</div></form>`;
+  p = p || { name: "", description: "", start_date: today(), end_date: addDays(today(), 56), details: {} };
+  const d = p.details || {};
+  return `<form id="pf">${dhead(p.id ? "Programme details" : "New programme", "A camp, league or term, with its own grids, coaches and chat.")}
+    <label class="l" for="pn">${ico("flag")} Name</label><input id="pn" required maxlength="80" value="${esc(p.name)}" placeholder="e.g. Winter MCFC Program TNA">
+    <label class="l">${ico("camera")} Logo</label><div class="logorow">${d.logo ? `<img class="plogo sm" data-file="${esc(d.logo.path)}" alt="">` : `<span class="plogo sm none">${ico("flag")}</span>`}<label class="btn sm"><input type="file" id="plogo" class="sr" accept="image/*">${ico("upload")}<span id="plogon">${d.logo ? "Change" : "Add logo"}</span></label></div>
+    <div class="row2"><div><label class="l" for="ps">${ico("cal")} Starts</label><input id="ps" type="date" value="${esc(p.start_date || "")}"></div><div><label class="l" for="pe">Ends</label><input id="pe" type="date" value="${esc(p.end_date || "")}"></div></div>
+    <label class="l" for="pv">${ico("pin")} Venue</label><input id="pv" maxlength="120" value="${esc(d.venue || "")}" placeholder="e.g. Paljor Stadium, Gangtok">
+    <label class="l" for="pt">${ico("clock")} Days and time</label><input id="pt" maxlength="120" value="${esc(d.schedule || "")}" placeholder="e.g. Mon, Wed, Fri · 4–5 pm">
+    <label class="l" for="pdsc">${ico("info")} About</label><textarea id="pdsc" maxlength="400" placeholder="Who it is for, what it is about">${esc(p.description)}</textarea>
+    ${p.id ? "" : `<h3 class="sh3">${ico("user")} Driver <span class="mute small">(optional, can be added later)</span></h3><p class="mute small">${esc(ROLE_INFO.driver)}</p>
+      <label class="l" for="dn">Full name</label><input id="dn" maxlength="80" autocomplete="off">
+      <div class="row2"><div><label class="l" for="de">Email</label><input id="de" type="email" autocomplete="off"></div><div><label class="l" for="dp">Phone</label><input id="dp" type="tel" maxlength="20" autocomplete="off"></div></div>`}
+    <div class="acts"><button class="btn go">${ico("check")}${p.id ? "Save" : "Create"}</button>${p.id && isAdmin() ? `<button type="button" class="btn danger" data-act="delProgram" data-pid="${p.id}">${ico("trash")}Delete programme</button>` : ""}</div></form>`;
 }
+function bindProgramForm(d, onSave) {
+  $("#plogo", d).onchange = () => { const f = $("#plogo", d).files[0]; if (f) $("#plogon", d).textContent = f.name.slice(0, 24); };
+  $("#pf", d).onsubmit = async e => {
+    e.preventDefault(); const b = $("#pf button.go", d); b.disabled = true;
+    try { await onSave({ name: $("#pn", d).value.trim(), description: $("#pdsc", d).value.trim(), start_date: $("#ps", d).value || null, end_date: $("#pe", d).value || null },
+      { venue: $("#pv", d).value.trim(), schedule: $("#pt", d).value.trim() }, $("#plogo", d)); }
+    catch (err) { toast(err.message || String(err), true); b.disabled = false; }
+  };
+}
+async function saveLogo(pid, input) {
+  if (!input.files[0]) return null;
+  const up = await uploadFiles(input, `programs/${pid}/logo`, /^image\//); return up[0] || null;
+}
+const EMAIL_RX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// people from a CSV: full_name, email, phone, role, grid
+function peopleFromCSV(text) {
+  const rows = parseCSV(text); if (!rows.length) return [];
+  const h = rows[0].map(c => c.toLowerCase()), header = h.some(c => /mail|name/.test(c)), at = re => h.findIndex(c => re.test(c));
+  const iN = header ? at(/name/) : 0, iE = header ? at(/mail/) : 1, iP = header ? at(/phone|mobile|contact|number/) : 2, iR = header ? at(/role/) : 3, iG = header ? at(/grid|group|team/) : 4;
+  return rows.slice(header ? 1 : 0).map(r => ({ full_name: (r[iN] || "").replace(/\s+/g, " ").trim(), email: (r[iE] || "").trim().toLowerCase(), phone: iP >= 0 ? r[iP] || "" : "", role: /driv/i.test(iR >= 0 ? r[iR] || "" : "") ? "driver" : "coach", grid: iG >= 0 ? (r[iG] || "").trim() : "" })).filter(x => x.full_name || x.email);
+}
+const PEOPLE_TEMPLATE = "full_name,email,phone,role,grid\nTenzing Bhutia,tenzing@example.org,+91 98000 00001,driver,\nPema Lepcha,pema@example.org,+91 98000 00002,coach,Snow Leopards\nKarma Sherpa,karma@example.org,+91 98000 00003,coach,Red Pandas\n";
+const PA2 = {
+  newProgram() {
+    modal(programForm(), d => bindProgramForm(d, async (row, det, logoIn) => {
+      const r = await add("programs", { ...row, details: det });
+      const logo = await saveLogo(r.id, logoIn); if (logo) await save("programs", r.id, { details: { ...det, logo } });
+      const de = $("#de", d).value.trim().toLowerCase();
+      if (de) { if (!EMAIL_RX.test(de)) toast("Driver email looks wrong. Add the driver from People."); else await add("invites", { email: de, program_id: r.id, role: "driver", group_id: null, full_name: $("#dn", d).value.trim(), phone: $("#dp", d).value.trim() }); }
+      closeModal(); toast(de ? "Programme created and driver added" : "Programme created. Now add a driver and coaches."); go(`#/p/${r.id}`);
+    }));
+  },
+  editProgram(el) {
+    const p = program(el.dataset.pid);
+    modal(programForm(p), d => { fillFiles(d); bindProgramForm(d, async (row, det, logoIn) => {
+      const logo = await saveLogo(p.id, logoIn), cur = detailsOf(program(p.id));
+      await save("programs", p.id, { ...row, details: { ...cur, ...det, ...(logo ? { logo } : {}) } }); closeModal(); render();
+    }); });
+  },
+  pList(el) {
+    const p = program(el.dataset.pid), k = el.dataset.k, [label, icon, , ph] = GUIDE[k];
+    modal(`<form id="glf">${dhead(label, "One per line. Keep each one short.")}<textarea id="glt" rows="7" placeholder="${esc(ph)}">${esc((detailsOf(p)[k] || []).join("\n"))}</textarea>
+      <div class="acts"><button class="btn go">${ico("check")}Save</button></div></form>`, d => $("#glf", d).onsubmit = async e => {
+      e.preventDefault(); const list = $("#glt", d).value.split(/\n/).map(x => x.replace(/^\s*([-•*]|\d+[.)])\s*/, "").trim()).filter(Boolean).map(x => x.slice(0, 160)).slice(0, 12);
+      await save("programs", p.id, { details: { ...detailsOf(program(p.id)), [k]: list } }); closeModal(); render();
+    });
+  },
+  roleForm(el) {
+    const pid = el.dataset.pid, r = el.dataset.id ? DB.program_roles.find(x => x.id === el.dataset.id) : null;
+    const people = [...DB.program_members.filter(m => m.program_id === pid).map(m => [`u:${m.user_id}`, `${nameOf(m.user_id)} (${ROLE[m.role]})`]),
+      ...DB.invites.filter(i => i.program_id === pid && !i.accepted_at).map(i => [`e:${i.email}`, `${i.full_name || i.email} (invited)`])];
+    const sel = r ? (r.user_id ? `u:${r.user_id}` : r.email ? `e:${r.email}` : "") : "";
+    modal(`<form id="rof">${dhead(r ? "Edit role" : "New role", "A role, who has it, by when, and what you expect.")}
+      ${r ? "" : `<div class="sugs">${ROLE_IDEAS.map(([t, x]) => `<button type="button" class="sug" data-idea="${esc(t)}" data-x="${esc(x)}">${ico("plus")}${esc(t)}</button>`).join("")}</div>`}
+      <label class="l" for="rot">${ico("flag")} Role</label><input id="rot" required maxlength="60" value="${esc(r ? r.title : "")}" placeholder="e.g. Kit lead">
+      <label class="l" for="row">${ico("user")} Who</label><select id="row"><option value="">Not assigned yet</option>${people.map(([v, l]) => `<option value="${esc(v)}" ${v === sel ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
+      <label class="l" for="rod">${ico("cal")} Deadline</label><input id="rod" type="date" value="${esc(r ? r.due || "" : addDays(today(), 7))}">
+      <label class="l" for="rox">${ico("target")} What we expect, in one line</label><input id="rox" maxlength="120" value="${esc(r ? r.expect : "")}" placeholder="e.g. Bibs, balls and cones ready before every session">
+      <div class="acts"><button class="btn go">${ico("check")}Save</button>${r ? `<button type="button" class="btn danger" data-act="roleDel" data-id="${r.id}">${ico("trash")}Delete</button>` : ""}</div></form>`, d => {
+      $$("[data-idea]", d).forEach(b => b.onclick = () => { $("#rot", d).value = b.dataset.idea; $("#rox", d).value = b.dataset.x; });
+      $("#rof", d).onsubmit = async e => {
+        e.preventDefault(); const w = $("#row", d).value;
+        const row = { title: $("#rot", d).value.trim(), expect: $("#rox", d).value.trim(), due: $("#rod", d).value || null, user_id: w.startsWith("u:") ? w.slice(2) : null, email: w.startsWith("e:") ? w.slice(2) : "" };
+        if (r) await save("program_roles", r.id, row); else await add("program_roles", { ...row, program_id: pid, done: false });
+        closeModal(); render();
+      };
+    });
+  },
+  async roleDel(el) { if (!confirmAsk("Delete this role?")) return; await del("program_roles", el.dataset.id); closeModal(); render(); },
+  invite(el) {
+    const pid = el.dataset.pid, gs = DB.groups.filter(g => g.program_id === pid);
+    modal(`<form id="if">${dhead("Add a person", esc(program(pid).name))}
+      <label class="l">${ico("flag")} Role</label>${isAdmin() ? chips("role", { coach: "Grid coach", driver: "Driver" }, "coach", false, { coach: "cone", driver: "flag" }) : `<p><b>Grid coach</b></p>`}<p class="mute small" id="rinfo">${esc(ROLE_INFO.coach)}</p>
+      <label class="l" for="in">${ico("user")} Full name</label><input id="in" required maxlength="80" autocomplete="off">
+      <label class="l" for="ie">${ico("mail")} Email</label><input id="ie" type="email" required autocomplete="off" placeholder="coach@example.org">
+      <label class="l" for="ip">${ico("phone")} Phone</label><input id="ip" type="tel" maxlength="20" autocomplete="off" placeholder="+91 98000 00000">
+      <label class="l" for="ig">${ico("users")} Grid (optional)</label><select id="ig"><option value="">No grid yet</option>${gs.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join("")}</select>
+      <p class="mute small">They sign in to Khelum Huddle with this email and join right away. Send them the app link from the Me tab.</p>
+      <div class="acts"><button class="btn go">${ico("plus")}Add</button></div></form>`, d => {
+      $$("[data-chips=role] .chip", d).forEach(c => c.addEventListener("click", () => { $("#rinfo", d).textContent = ROLE_INFO[c.dataset.v]; }));
+      $("#if", d).onsubmit = async e => {
+        e.preventDefault();
+        const email = $("#ie", d).value.trim().toLowerCase(), role = isAdmin() ? chipVal(d, "role") : "coach", gid = $("#ig", d).value || null;
+        const known = DB.profiles.find(p => (p.email || "").toLowerCase() === email);
+        const member = known && DB.program_members.find(m => m.program_id === pid && m.user_id === known.id);
+        if (member && role === "coach") { if (gid && !coachesOf(gid).includes(known.id)) await add("group_coaches", { group_id: gid, user_id: known.id }); }
+        else await add("invites", { email, program_id: pid, role, group_id: gid, full_name: $("#in", d).value.trim(), phone: $("#ip", d).value.trim() });
+        if (API.mode === "demo") await refresh(true);
+        closeModal(); toast(`${$("#in", d).value.trim() || email} added`); render();
+      };
+    });
+  },
+  peopleTemplate() { download("khelum-people-template.csv", PEOPLE_TEMPLATE); },
+  peopleCsv(el) {
+    const pid = el.dataset.pid, gs = DB.groups.filter(g => g.program_id === pid);
+    modal(`${dhead("Add people from CSV", esc(program(pid).name))}
+      <p class="mute small">First row: <code>full_name,email,phone,role,grid</code>. Role is coach or driver${isAdmin() ? "" : " (only an admin can add drivers)"}. Grid is the grid's name and can be left empty. <button class="lnk" data-act="peopleTemplate">Download a sample</button></p>
+      <label class="upl wide"><input type="file" id="pcf" accept=".csv,text/csv,text/plain">${ico("upload")}<span>Choose CSV file</span></label><div id="pcp"></div>`, d => {
+      $("#pcf", d).onchange = async () => {
+        const f = $("#pcf", d).files[0]; if (!f) return;
+        const have = new Set([...DB.program_members.filter(m => m.program_id === pid).map(m => (prof(m.user_id).email || "").toLowerCase()), ...DB.invites.filter(i => i.program_id === pid && !i.accepted_at).map(i => i.email)]);
+        const seen = new Set(), list = peopleFromCSV(await f.text()).map(x => {
+          const g = gs.find(g => g.name.toLowerCase() === x.grid.toLowerCase());
+          const why = !EMAIL_RX.test(x.email) ? "no valid email" : have.has(x.email) ? "already added" : seen.has(x.email) ? "twice in file" : x.role === "driver" && !isAdmin() ? "admin adds drivers" : "";
+          seen.add(x.email); return { ...x, gid: g ? g.id : null, gname: g ? g.name : x.grid ? `${x.grid}?` : "", why };
+        });
+        const ok = list.filter(x => !x.why);
+        $("#pcp", d).innerHTML = !list.length ? `<p class="warn">No people found in this file.</p>` : `<p><b>${ok.length}</b> to add${list.length - ok.length ? `, ${list.length - ok.length} skipped` : ""}.</p>
+          <div class="scroll short"><table class="t"><thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th>Grid</th><th></th></tr></thead><tbody>${list.map(x => `<tr class="${x.why ? "mute" : ""}"><td>${esc(x.full_name)}</td><td>${esc(x.email)}</td><td>${esc(x.phone)}</td><td>${ROLE[x.role]}</td><td>${esc(x.gname)}</td><td>${esc(x.why)}</td></tr>`).join("")}</tbody></table></div>
+          ${list.some(x => x.gname.endsWith("?")) ? `<p class="mute small">Grids marked ? were not found; those people are added without a grid.</p>` : ""}
+          ${ok.length ? `<div class="acts"><button class="btn go" id="pcgo">${ico("plus")}Add ${ok.length} ${ok.length === 1 ? "person" : "people"}</button></div>` : ""}`;
+        const b = $("#pcgo", d); if (b) b.onclick = async () => { b.disabled = true; for (const x of ok) await API.insert("invites", { email: x.email, program_id: pid, role: x.role, group_id: x.gid, full_name: x.full_name, phone: x.phone }); await refresh(API.mode === "demo"); closeModal(); toast(`${ok.length} added`); render(); };
+      };
+    });
+  },
+};
 
 // ---------- group ----------
 function groupScreen(gid, tab = "sessions") {
@@ -1009,6 +1164,7 @@ function notFound() { view.innerHTML = empty("This page is not available. It may
 // ================= actions =================
 const A = {
   ...PA,
+  ...PA2,
   close: closeModal,
   async demoAs(el) { await API.signInAs(el.dataset.id); await start(); },
   async reload() { await refresh(true); render(); toast("Up to date"); },
@@ -1017,38 +1173,7 @@ const A = {
   async shareApp() { const url = location.href.split("#")[0]; if (navigator.share) navigator.share({ title: "Khelum Huddle", url }).catch(() => {}); else { await navigator.clipboard.writeText(url); toast("Link copied"); } },
   range(el) { RANGE = el.dataset.v; render(); },
 
-  newProgram() {
-    modal(programForm(), d => $("#pf", d).onsubmit = async e => {
-      e.preventDefault(); const r = await add("programs", { name: $("#pn", d).value.trim(), description: $("#pdsc", d).value.trim(), start_date: $("#ps", d).value || null, end_date: $("#pe", d).value || null });
-      closeModal(); toast("Programme created. Now invite a driver and coaches."); go(`#/p/${r.id}`);
-    });
-  },
-  editProgram(el) {
-    const p = program(el.dataset.pid);
-    modal(programForm(p), d => $("#pf", d).onsubmit = async e => {
-      e.preventDefault(); await save("programs", p.id, { name: $("#pn", d).value.trim(), description: $("#pdsc", d).value.trim(), start_date: $("#ps", d).value || null, end_date: $("#pe", d).value || null });
-      closeModal(); render();
-    });
-  },
   async delProgram(el) { if (!confirmAsk("Delete this programme with all its grids, players, sessions and chat? This cannot be undone.")) return; await del("programs", el.dataset.pid); closeModal(); go("#/groups"); },
-  invite(el) {
-    const pid = el.dataset.pid, gs = DB.groups.filter(g => g.program_id === pid);
-    modal(`<form id="if">${dhead("Invite", esc(program(pid).name))}
-      <label class="l" for="ie">Email</label><input id="ie" type="email" required placeholder="coach@example.org">
-      <label class="l">Role</label>${isAdmin() ? chips("role", { coach: "Grid coach", driver: "Driver" }, "coach") : `<p>Grid coach</p>`}
-      <label class="l" for="ig">Grid (optional)</label><select id="ig"><option value="">No grid yet</option>${gs.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join("")}</select>
-      <p class="mute small">They sign in to Khelum Huddle with this email and join right away. Send them the app link from the Me tab.</p>
-      <div class="acts"><button class="btn go">Invite</button></div></form>`, d => $("#if", d).onsubmit = async e => {
-      e.preventDefault();
-      const email = $("#ie", d).value.trim().toLowerCase(), role = isAdmin() ? chipVal(d, "role") : "coach", gid = $("#ig", d).value || null;
-      const known = DB.profiles.find(p => (p.email || "").toLowerCase() === email);
-      const member = known && DB.program_members.find(m => m.program_id === pid && m.user_id === known.id);
-      if (member && gid && role === "coach") { await add("group_coaches", { group_id: gid, user_id: known.id }); }
-      else await add("invites", { email, program_id: pid, role, group_id: gid });
-      if (API.mode === "demo") await refresh(true);
-      closeModal(); toast(`Invited ${email}`); render();
-    });
-  },
   async uninvite(el) { await del("invites", el.dataset.id); render(); },
   async release(el) {
     const m = DB.program_members.find(x => x.id === el.dataset.id);
@@ -1236,6 +1361,7 @@ document.addEventListener("click", e => {
 document.addEventListener("change", async e => {
   const el = e.target;
   if (el.dataset.act === "mark") A.mark(el);
+  if (el.dataset.act === "roleDone") { await save("program_roles", el.dataset.id, { done: el.checked }); render(); }
   if (el.dataset.act === "planFiles") {
     const s = DB.sessions.find(x => x.id === el.dataset.sid), g = group(s.group_id);
     const up = await uploadFiles(el, `programs/${g.program_id}/sessions/${s.id}`, RX_PLAN);

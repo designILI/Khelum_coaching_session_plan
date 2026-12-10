@@ -156,7 +156,26 @@ create table if not exists public.plan_words (
   updated_at timestamptz not null default now()
 );
 
+-- roles in a programme with a person, a deadline and one line on what is expected
+create table if not exists public.program_roles (
+  id uuid primary key default gen_random_uuid(),
+  program_id uuid not null references public.programs(id) on delete cascade,
+  title text not null,
+  expect text not null default '',              -- one line: what this role is expected to do
+  due date,                                     -- deadline
+  user_id uuid references public.profiles(id) on delete set null,
+  email text not null default '',               -- for someone invited who has not signed in yet
+  done boolean not null default false,
+  created_by uuid default auth.uid(),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
 -- ---------- changes for databases made with an earlier version of this file ----------
+-- programme details: { logo: {path,name,type,size}, venue, schedule, goals: [], principles: [], musts: [] }
+alter table public.programs add column if not exists details jsonb not null default '{}';
+alter table public.invites add column if not exists full_name text default '';
+alter table public.invites add column if not exists phone text default '';
 alter table public.groups add column if not exists grade text default '';
 alter table public.groups alter column age_group set default '';
 
@@ -192,7 +211,7 @@ create or replace function public.touch() returns trigger language plpgsql as $$
 begin new.updated_at = now(); return new; end $$;
 
 do $$ declare t text; begin
-  foreach t in array array['profiles','programs','program_members','groups','group_coaches','invites','players','sessions','player_notes','library_items','messages','plan_words'] loop
+  foreach t in array array['profiles','programs','program_members','groups','group_coaches','invites','players','sessions','player_notes','library_items','messages','plan_words','program_roles'] loop
     execute format('drop trigger if exists touch_%1$s on public.%1$s; create trigger touch_%1$s before update on public.%1$s for each row execute function public.touch();', t);
   end loop;
 end $$;
@@ -219,6 +238,19 @@ begin
 end $$;
 drop trigger if exists guard_admin on public.profiles;
 create trigger guard_admin before update on public.profiles for each row execute function public.guard_admin_flag();
+
+-- the person in a role may only tick it done; drivers change the rest
+create or replace function public.guard_role() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is not null and not is_driver(old.program_id) then
+    new.program_id = old.program_id; new.title = old.title; new.expect = old.expect; new.due = old.due; new.email = old.email;
+    -- someone invited by email takes up their role when they join
+    if not (old.user_id is null and new.user_id = auth.uid() and lower(old.email) = lower(coalesce(auth.jwt()->>'email', ''))) then new.user_id = old.user_id; end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists guard_role on public.program_roles;
+create trigger guard_role before update on public.program_roles for each row execute function public.guard_role();
 
 -- a coach who creates a team becomes its coach
 create or replace function public.creator_coaches_group() returns trigger language plpgsql security definer set search_path = public as $$
@@ -252,6 +284,9 @@ begin
     if i.group_id is not null then
       insert into group_coaches (group_id, user_id) values (i.group_id, auth.uid()) on conflict do nothing;
     end if;
+    update profiles set full_name = case when coalesce(full_name, '') = '' then coalesce(i.full_name, '') else full_name end,
+      phone = case when coalesce(phone, '') = '' then coalesce(i.phone, '') else phone end where id = auth.uid();
+    update program_roles set user_id = auth.uid() where program_id = i.program_id and user_id is null and lower(email) = me;
     update invites set accepted_at = now() where id = i.id;
     n := n + 1;
   end loop;
@@ -271,6 +306,7 @@ alter table public.player_notes enable row level security;
 alter table public.library_items enable row level security;
 alter table public.messages enable row level security;
 alter table public.plan_words enable row level security;
+alter table public.program_roles enable row level security;
 
 do $$ declare r record; begin
   for r in select policyname, tablename from pg_policies where schemaname = 'public' loop
@@ -317,6 +353,12 @@ create policy pw_sel on public.plan_words for select to authenticated using (tru
 create policy pw_ins on public.plan_words for insert to authenticated with check (created_by = auth.uid());
 create policy pw_upd on public.plan_words for update to authenticated using (created_by = auth.uid() or is_admin());
 create policy pw_del on public.plan_words for delete to authenticated using (created_by = auth.uid() or is_admin());
+
+-- drivers set roles; the person in a role can tick it done
+create policy ro_sel on public.program_roles for select to authenticated using (is_member(program_id));
+create policy ro_ins on public.program_roles for insert to authenticated with check (is_driver(program_id));
+create policy ro_upd on public.program_roles for update to authenticated using (is_driver(program_id) or user_id = auth.uid());
+create policy ro_del on public.program_roles for delete to authenticated using (is_driver(program_id));
 
 create policy m_sel on public.messages for select to authenticated using (is_member(program_id));
 create policy m_ins on public.messages for insert to authenticated with check (is_member(program_id) and user_id = auth.uid());
