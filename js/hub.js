@@ -19,6 +19,7 @@ const PGENDER = { male: "Boy", female: "Girl", other: "Other" };
 const KINDS = { onboarding: "Onboarding", training: "Training", gameday: "Game day" };
 const STATUS = { unplanned: "Not planned", planned: "Planned", done: "Done", cancelled: "Cancelled" };
 const ROLE = { admin: "Admin", driver: "Driver", coach: "Grid coach" };
+const ROLE_LOOK = { admin: ["star", "var(--grape)"], driver: ["flag", "var(--cone)"], coach: ["cone", "var(--pitch)"], none: ["user", "var(--mute)"] };
 const cap = s => s ? s[0].toUpperCase() + s.slice(1) : "";
 
 // ---------- icons: simple line drawings, 24 x 24 ----------
@@ -224,7 +225,7 @@ async function del(table, id) { await API.remove(table, id); DB = API.cached(); 
 
 // ================= screens =================
 function signInScreen() {
-  document.body.dataset.auth = "out";
+  document.body.dataset.auth = "out"; const w = $("#who"); if (w) w.hidden = true;
   if (API.mode === "demo") {
     const people = API.people();
     const label = p => p.is_admin ? "Admin" : p.email.startsWith("tenzing") ? "Driver, Winter MCFC" : p.email.startsWith("dawa") ? "Invited coach, not joined yet" : "Grid coach";
@@ -293,7 +294,7 @@ function homeScreen() {
   const todays = mine.filter(s => s.date === t).sort((a, b) => a.start_time.localeCompare(b.start_time));
   const next = mine.filter(s => s.date > t && s.status !== "cancelled").sort((a, b) => (a.date + a.start_time).localeCompare(b.date + b.start_time)).slice(0, 4);
   const toClose = mine.filter(s => s.date < t && s.date >= addDays(t, -14) && ["unplanned", "planned"].includes(s.status));
-  let h = `<div class="hi"><h1>Hello, ${esc((p.full_name || "coach").split(" ")[0])}</h1><p class="mute">${esc(nice(t))}${progs.length ? " · " + progs.map(x => esc(x.name)).join(", ") : ""}</p></div>`;
+  let h = `<div class="hi"><h1>Hello, ${esc((p.full_name || "coach").split(" ")[0])}</h1><p class="mute">${esc(nice(t))}${progs.length ? " · " + progs.map(x => esc(x.name)).join(", ") : ""}</p></div>${roleCard()}`;
   if (!progs.length) {
     h += isAdmin() ? empty("No programmes yet. Start with one, for example a winter camp.", `<button class="btn go" data-act="newProgram">${ico("plus")}New programme</button>`)
       : empty(`You are not in a programme yet. Ask your driver or admin to invite <b>${esc(ME.email)}</b>, then tap below.`, `<button class="btn" data-act="reload">${ico("refresh")}Check again</button>`);
@@ -394,7 +395,7 @@ function programScreen(pid) {
   const gs = DB.groups.filter(g => g.program_id === pid && (drv || iCoach(g.id)));
   const inv = DB.invites.filter(i => i.program_id === pid && !i.accepted_at);
   let h = `${back("#/groups", "Grids")}<div class="phead">${d.logo ? `<img class="plogo" data-file="${esc(d.logo.path)}" alt="${esc(pr.name)} logo">` : `<span class="plogo none">${ico("flag")}</span>`}
-    <div class="grow"><h1>${esc(pr.name)}</h1><p class="small">${ico("cal")} ${pr.start_date ? `${esc(niceY(pr.start_date))} – ${esc(niceY(pr.end_date))}` : "No dates set"}</p>
+    <div class="grow">${roleBadge(roleIn(pid) || "none", "sm")}<h1>${esc(pr.name)}</h1><p class="small">${ico("cal")} ${pr.start_date ? `${esc(niceY(pr.start_date))} – ${esc(niceY(pr.end_date))}` : "No dates set"}</p>
     ${d.venue ? `<p class="small">${ico("pin")} ${esc(d.venue)}</p>` : ""}${d.schedule ? `<p class="small">${ico("clock")} ${esc(d.schedule)}</p>` : ""}</div>
     ${drv ? `<button class="btn ib" data-act="editProgram" data-pid="${pid}" aria-label="Edit programme details">${ico("edit")}</button>` : ""}</div>
     ${pr.description ? `<p class="about">${esc(pr.description)}</p>` : ""}`;
@@ -1135,13 +1136,12 @@ async function chatScreen(pid) {
 
 // ---------- me ----------
 function meScreen() {
-  const p = myProfile(), roles = myPrograms().map(pr => `${esc(pr.name)}: ${ROLE[roleIn(pr.id)]}`);
+  const p = myProfile();
   const url = location.href.split("#")[0];
-  view.innerHTML = `${hd("user", esc(p.full_name || "Me"), "var(--grape)", "h1")}
+  view.innerHTML = `${hd("user", esc(p.full_name || "Me"), "var(--grape)", "h1")}${roleCard()}
     <section class="panel"><form id="mf"><label class="l" for="mn">Name</label><input id="mn" value="${esc(p.full_name)}" required>
       <label class="l" for="mp">Phone</label><input id="mp" type="tel" value="${esc(p.phone)}">
-      <p class="mute small">Signed in as ${esc(p.email || ME.email)}${isAdmin() ? " · Admin" : ""}</p>
-      ${roles.length ? `<p class="small">${roles.join("<br>")}</p>` : ""}
+      <p class="mute small">Signed in as ${esc(p.email || ME.email)}</p>
       <div class="acts"><button class="btn go">${ico("check")}Save</button><button type="button" class="btn" data-act="signOut">${ico("out")}${API.mode === "demo" ? "Switch person" : "Sign out"}</button></div></form></section>
     ${API.mode === "live" ? `<section class="panel">${hd("lock", "Password", "var(--amber)")}<form id="pwf"><p class="mute small">Set a password so you can sign in without waiting for an email.</p>
       <label class="l" for="np">New password (at least 8 characters)</label><input id="np" type="password" autocomplete="new-password" minlength="8" required>
@@ -1383,12 +1383,30 @@ function render() {
   ROUTE = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
   if (ROUTE[0] !== "chat" && chatOff) { chatOff(); chatOff = null; }
   if (ROUTE[0] !== "ai" && REC) { REC.abort(); REC = null; }
-  setNav(); syncPill();
+  setNav(); syncPill(); syncWho();
   const [r, a, b] = ROUTE, y = window.scrollY, same = render.last === location.hash;
   ({ home: homeScreen, groups: groupsScreen, p: () => programScreen(a), g: () => groupScreen(a, b), s: () => sessionScreen(a), plan: () => planScreen(a, b), ai: () => aiScreen(a), pl: () => playerScreen(a), lib: libraryScreen, chat: () => a ? chatScreen(a) : chatListScreen(), me: meScreen }[r] || homeScreen)();
   fillFiles(view);
   if (same) window.scrollTo(0, y); else window.scrollTo(0, 0);
   render.last = location.hash;
+}
+
+// the person's main role: admin, else driver of any programme, else grid coach
+const myRole = () => isAdmin() ? "admin" : DB.program_members.some(m => m.user_id === ME.id && m.role === "driver") ? "driver" : DB.program_members.some(m => m.user_id === ME.id) ? "coach" : "none";
+const roleBadge = (r, cls = "") => `<span class="rolebadge ${cls}" style="--c:${ROLE_LOOK[r][1]}">${ico(ROLE_LOOK[r][0])}${r === "none" ? "No role yet" : ROLE[r]}</span>`;
+function roleCard() {
+  const r = myRole(), progs = myPrograms();
+  const lines = r === "admin" ? [] : progs.map(pr => `<li>${roleBadge(roleIn(pr.id), "sm")}<a href="#/p/${pr.id}">${esc(pr.name)}</a></li>`);
+  return `<section class="rolecard" style="--c:${ROLE_LOOK[r][1]}"><span class="badge">${ico(ROLE_LOOK[r][0])}</span><div class="grow"><small>You are signed in as</small>
+    <h2>${r === "none" ? "Not in a programme yet" : r === "admin" ? "Admin" : r === "driver" ? "Driver" : "Grid coach"}</h2>
+    <p>${r === "none" ? "Ask your driver or admin to add your email." : esc(ROLE_INFO[r])}</p>${lines.length > 1 ? `<ul>${lines.join("")}</ul>` : ""}</div></section>`;
+}
+function syncWho() {
+  const el = $("#who"); if (!el) return;
+  if (!ME || !DB || !myProfile().full_name) { el.hidden = true; return; }
+  const r = myRole(); el.hidden = false; el.style.setProperty("--c", ROLE_LOOK[r][1]);
+  el.innerHTML = `${ico(ROLE_LOOK[r][0])}<span><b>${r === "none" ? "No role" : ROLE[r]}</b><small>${esc(myProfile().full_name.split(" ")[0])}</small></span>`;
+  el.setAttribute("aria-label", `Signed in as ${myProfile().full_name}, ${r === "none" ? "no role yet" : ROLE[r]}`);
 }
 function syncPill() {
   const el = $("#net"), n = API.pending(), off = !navigator.onLine;

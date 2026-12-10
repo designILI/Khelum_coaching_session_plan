@@ -345,11 +345,24 @@ code{background:var(--soft);padding:1px 5px;border-radius:6px}
 .plist small a{color:inherit;display:inline-flex;align-items:center;gap:3px}.plist small a .i{width:14px;height:14px}
 .ct{display:flex;flex-wrap:wrap;gap:2px 14px;margin-top:2px}.roles .sp{width:8px}
 .who{margin-top:12px;color:var(--mute)}.who summary{cursor:pointer;font-weight:700;display:flex;align-items:center;gap:6px}.who ul{padding-left:20px}
+
+/* who is signed in, and as what */
+#who{display:flex;align-items:center;gap:7px;text-decoration:none;color:#fff;background:var(--c);border-radius:999px;padding:5px 12px 5px 8px;min-height:44px;flex:none}
+#who[hidden]{display:none}#who .i{width:22px;height:22px}#who span{line-height:1.05}#who b{display:block;font-size:14.5px}#who small{display:block;margin:0;color:rgba(255,255,255,.88);font-size:11.5px}
+.rolebadge{display:inline-flex;align-items:center;gap:5px;background:var(--c);color:#fff;font-weight:800;border-radius:999px;padding:4px 12px;font-size:14px}
+.rolebadge.sm{font-size:12.5px;padding:2px 9px;margin-bottom:4px}.rolebadge .i{width:16px;height:16px}.rolebadge.sm .i{width:13px;height:13px}
+.rolecard{display:flex;gap:14px;align-items:flex-start;background:color-mix(in srgb,var(--c) 10%,#fff);border:2px solid color-mix(in srgb,var(--c) 45%,#fff);border-radius:var(--r);padding:14px;margin:12px 0}
+.rolecard .badge{--c:inherit;background:var(--c);color:#fff;width:52px;height:52px;border-radius:16px;display:grid;place-items:center;flex:none}.rolecard .badge .i{width:28px;height:28px}
+.rolecard small{color:var(--mute);font-weight:700;font-size:12.5px;text-transform:uppercase;letter-spacing:.04em}
+.rolecard h2{margin:0;color:color-mix(in srgb,var(--c) 80%,#000);font-size:26px}.rolecard p{margin:2px 0 0;font-size:14.5px}
+.rolecard ul{list-style:none;padding:0;margin:8px 0 0}.rolecard li{display:flex;align-items:center;gap:8px;margin:3px 0}.rolecard li .rolebadge{margin:0}.rolecard a{color:var(--ink);font-weight:700}
+@media (max-width:430px){.top a.home small{display:none}}
 </style>
 </head>
 <body data-auth="out">
 <header class="top"><div class="in">
   <a class="home" href="#/home" aria-label="Khelum Huddle home"><img src="icons/huddle-mark.svg" alt=""><span><span class="wm"><i>KHELUM</i><b>HUDDLE</b></span><small>Khelum Foundation · co-powered by KBU</small></span></a>
+  <a id="who" href="#/me" hidden></a>
   <span id="net" hidden></span>
 </div></header>
 <main id="view" tabindex="-1"><p class="mute">Loading…</p></main>

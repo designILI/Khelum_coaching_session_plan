@@ -18,6 +18,8 @@ Khelum Huddle is a phone-first app for Khelum football programmes. Coaches plan 
 - **Driver**: lead of a programme. Fills in its details (logo, venue, days and time, about), sets its **goals**, **coaching principles** and **non-negotiables**, gives people **roles with a deadline** and a one-line expectation, adds coaches one by one or from a CSV (`full_name,email,phone,role,grid`), creates grids, builds calendars, assigns and releases coaches.
 - **Grid coach**: runs one or more grids and the kids in them. Sees the programme's goals, principles and roles, ticks off their own roles, and can create their own team.
 
+The app always shows who is signed in and as what: a coloured badge in the header (purple Admin, orange Driver, green Grid coach), a "You are signed in as" card on Home and Me, and "your role here" on each programme page.
+
 People join by signing in with the email they were added with. To try every role yourself you need one email per role; with Gmail, `yourname+driver@gmail.com` and `yourname+coach@gmail.com` reach the same inbox but count as different people.
 
 The database enforces these rules itself (row level security in [supabase/schema.sql](supabase/schema.sql)), not just the app.
