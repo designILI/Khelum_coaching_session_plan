@@ -199,7 +199,7 @@ function signInScreen() {
   };
 }
 const partners = () => `<div class="partners"><div><small>Powered by</small><img src="icons/khelum-foundation.png" alt="Khelum Foundation"></div>
-  <div><small>Co-powered by</small><img src="icons/kbu-logo.png" alt="KBU, Kanchenjunga Buddhist University" onerror="this.outerHTML='<span class=&quot;kbutext&quot;><b>KBU</b>Kanchenjunga Buddhist University</span>'"></div></div>`;
+  <div><small>Co-powered by</small><img class="kbu" src="icons/kbu-logo.png" alt="KBU, Khangchendzonga Buddhist University"></div></div>`;
 const brand = () => `<div class="brand"><img src="icons/huddle-mark.svg" alt=""><h1 class="wm"><i>KHELUM</i><b>HUDDLE</b></h1></div><p class="tagline">Plan sessions. Track players. Talk as a team.</p>${partners()}`;
 
 function nameScreen() {

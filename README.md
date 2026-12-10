@@ -1,7 +1,7 @@
 # Khelum Huddle
 
 Plan sessions. Track players. Talk as a team.
-*Powered by KBU · Kanchenjunga Buddhist University*
+*Powered by KBU · Khangchendzonga Buddhist University*
 
 Khelum Huddle is a phone-first app for Khelum football programmes. Coaches plan age-based sessions from the Khelum library, take attendance, keep notes on each player, and chat with their programme. Drivers and admins see what is being done each day and over the whole programme.
 
@@ -58,4 +58,4 @@ Everything works offline. Changes are saved on the phone and sent when it is bac
 
 - **Khelum Huddle mark** (`icons/huddle-mark.svg`, app icons in `icons/`): five players seen from above, arms linked around the ball. The ball echoes the dot in the Khelum logo. Colours are Khelum navy `#023852` and amber `#F7A734`.
 - **Powered by Khelum Foundation**: `icons/khelum-foundation.png`, taken from the header of the KF logbooks.
-- **Co-powered by KBU (Kanchenjunga Buddhist University)**: shown as text until the official logo is added. Save KBU's logo as `icons/kbu-logo.png` (PNG with a transparent or white background, about 300 px wide) and it appears automatically on the sign-in screen and the Me tab. Confirm with KBU that they are happy with the wording and the use of their logo.
+- **Co-powered by KBU (Khangchendzonga Buddhist University)**: official logo in `icons/kbu-logo.png`. Confirm with KBU that they are happy with the wording and the use of their logo.
