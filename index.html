@@ -4,7 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Khelum session planner</title>
-<meta name="claude:search" content="A football coaching session planner. Coaches pick an age group, a life-skill topic and a football theme, and the app builds a session in four parts: warm-up, core activity, reflection and closing takeaway, using drills and fun games with set-up diagrams. Plans can be edited, saved on the device and copied as text. Looks like a coach's clipboard on a green pitch.">
+<meta name="claude:search" content="A football coaching session planner. Coaches pick an age group, a life-skill topic and a football theme, and the app builds a session in four parts: warm-up, core activity, reflection and closing takeaway, using drills and fun games with set-up diagrams. Plans can be edited, saved on the device, copied as text or shared with other coaches as a link, and the app can be installed on a phone. Looks like a coach's clipboard on a green pitch.">
+<meta name="theme-color" content="#1d7a3e">
+<meta name="description" content="Plan age-based Khelum football sessions: warm-up, core activity, reflection and takeaway.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
 <style>
@@ -31,6 +37,10 @@ header{background:repeating-linear-gradient(90deg,var(--pitch) 0 80px,var(--pitc
 .top p{margin:6px 0 0;opacity:.9}
 nav{display:flex;gap:6px;flex-wrap:wrap}
 nav a{color:#fff;text-decoration:none;padding:10px 14px;border-radius:8px;font-weight:600;min-height:44px;display:inline-flex;align-items:center;border:1.5px solid rgba(255,255,255,.35)}
+.navb{color:#1b1a00;background:var(--bib);border:0;padding:10px 14px;border-radius:8px;font-weight:600;min-height:44px;cursor:pointer}
+.qr{background:#fff;padding:12px;border-radius:8px;width:max-content;margin:12px 0}
+.qr img,.qr canvas{display:block;width:200px;height:200px}
+.steps li{margin:6px 0}
 nav a[aria-current=page]{background:#fff;color:var(--pitch)}
 .strip{margin-top:20px;border:2px solid rgba(255,255,255,.85);border-radius:6px;display:flex;min-height:96px;position:relative;overflow:hidden}
 .seg{padding:10px 12px;display:flex;flex-direction:column;justify-content:space-between;border-right:2px solid rgba(255,255,255,.85);color:#fff;overflow:hidden;cursor:pointer;background:none;text-align:left;border-top:0;border-bottom:0;border-left:0}
@@ -57,7 +67,7 @@ label.l:first-child{margin-top:0}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{border:1.5px solid var(--line);background:var(--panel);border-radius:999px;padding:8px 14px;min-height:44px;cursor:pointer;font-weight:500}
 .chip[aria-pressed=true]{background:var(--pitch);border-color:var(--pitch);color:#fff}
-.chip:focus-visible,.btn:focus-visible,nav a:focus-visible,.seg:focus-visible{outline:3px solid var(--cone);outline-offset:2px}
+.navb:focus-visible,.chip:focus-visible,.btn:focus-visible,nav a:focus-visible,.seg:focus-visible{outline:3px solid var(--cone);outline-offset:2px}
 input,select,textarea{width:100%;border:1.5px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--panel);font-size:16px;min-height:44px}
 textarea{min-height:80px;resize:vertical}
 .row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
@@ -125,6 +135,7 @@ dialog::backdrop{background:rgba(5,20,10,.6)}
         <a href="#library" data-v="library">Activities</a>
         <a href="#saved" data-v="saved">Saved</a>
         <a href="#guide" data-v="guide">Guide</a>
+        <button type="button" class="navb" id="bShareApp">Share app</button>
       </nav>
     </div>
     <div class="strip" id="strip" aria-label="Session timeline"></div>
@@ -164,6 +175,7 @@ dialog::backdrop{background:rgba(5,20,10,.6)}
           <textarea id="fNotes" placeholder="What went well? Who stood out for effort or kindness? What to change next time?"></textarea>
           <div class="acts">
             <button class="btn go" id="bSave" type="button">Save plan</button>
+            <button class="btn" id="bSharePlan" type="button">Share plan</button>
             <button class="btn" id="bCopy" type="button">Copy as text</button>
             <button class="btn" id="bPrint" type="button">Print</button>
           </div>

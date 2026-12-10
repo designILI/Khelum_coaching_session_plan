@@ -12,7 +12,7 @@ const ageOf = id => K.ages.find(a => a.id === id) || K.ages[0];
 const LENGTHS = [45, 60, 75, 90];
 const KIND_LABEL = { "Warm-up": "Warm-up", "Fun Game": "Fun game", "Technical": "Technical" };
 
-function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("on"), 1800); }
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("on"), msg.length > 40 ? 4000 : 1800); }
 function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
 // ---------- choosing activities ----------
@@ -216,6 +216,46 @@ function renderSaved() {
 $("#flowList").innerHTML = K.flow.map(f => `<li>${esc(f)}</li>`).join("");
 $("#laws").innerHTML = K.laws.map((l, i) => `<div class="law"><b class="n">${i + 1}</b><div><b>${esc(l[0])}</b><p>${esc(l[1])}</p><p><i>Why it matters:</i> ${esc(l[2])}</p></div></div>`).join("");
 
+
+// ---------- sharing ----------
+const PUBLIC_URL = "https://designili.github.io/khelum_coaching_session_plan/";
+const onPublicSite = location.protocol === "https:" && location.hostname.endsWith("github.io");
+const APP_URL = onPublicSite ? location.origin + location.pathname : PUBLIC_URL;
+const b64 = s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unb64 = s => decodeURIComponent(escape(atob(s.replace(/-/g, "+").replace(/_/g, "/"))));
+const SHARE_KEYS = ["age", "topic", "theme", "length", "date", "coach", "group", "warm", "core", "refMin", "closeMin", "questions", "takeaway"];
+function planLink(p) { const o = {}; SHARE_KEYS.forEach(k => o[k] = p[k]); return APP_URL + "#p=" + b64(JSON.stringify(o)); }
+function readSharedPlan() {
+  const m = location.hash.match(/^#p=([\w-]+)/); if (!m) return null;
+  try {
+    const o = JSON.parse(unb64(m[1])), p = newPlan({ age: o.age, topic: o.topic, theme: o.theme, length: o.length });
+    SHARE_KEYS.forEach(k => { if (o[k] !== undefined) p[k] = o[k]; });
+    p.warm = (p.warm || []).filter(x => byId[x.id]); p.core = (p.core || []).filter(x => byId[x.id]);
+    if (!ageOf(p.age) || !K.topics[p.topic]) return null;
+    p.notes = ""; return p;
+  } catch { return null; }
+}
+let qrLib;
+function loadQR() {
+  return qrLib || (qrLib = new Promise((ok, no) => { const s = document.createElement("script"); s.src = "lib/qrcode.js"; s.onload = ok; s.onerror = no; document.head.appendChild(s); }));
+}
+function shareDialog(title, intro, url, extra = "") {
+  dlg.innerHTML = `<div class="dhead"><h2>${esc(title)}</h2><button class="btn" type="button" data-close>Close</button></div>
+  <div class="dlg"><p>${intro}</p><input id="shareUrl" readonly value="${esc(url)}" aria-label="Link">
+  <div class="acts"><button class="btn go" type="button" id="bCopyLink">Copy link</button><button class="btn" type="button" id="bNative">Share…</button></div>
+  <div class="qr" id="qr" aria-label="QR code for the link"></div>${extra}</div>`;
+  dlg.showModal();
+  if (!navigator.share) $("#bNative").hidden = true;
+  $("#bCopyLink").onclick = async () => { try { await navigator.clipboard.writeText(url); toast("Link copied"); } catch { const i = $("#shareUrl"); i.focus(); i.select(); toast("Select the link and copy it"); } };
+  $("#bNative").onclick = async () => { try { await navigator.share({ title: "Khelum session planner", url }); } catch {} };
+  loadQR().then(() => { const q = qrcode(0, "L"); q.addData(url); q.make(); $("#qr").innerHTML = q.createImgTag(6, 0, "QR code for the link"); })
+    .catch(() => { $("#qr").hidden = true; });
+}
+const INSTALL = `<h4>Put it on your phone</h4><ol class="steps">
+  <li><b>Android (Chrome):</b> open the link, tap the ⋮ menu, then <i>Add to Home screen</i> or <i>Install app</i>.</li>
+  <li><b>iPhone (Safari):</b> open the link, tap the Share button, then <i>Add to Home Screen</i>.</li></ol>
+  <p class="meta">After the first visit it works offline on the field, diagrams included. Saved plans stay on each coach's own phone.</p>`;
+
 // ---------- routing ----------
 const VIEWS = ["plan", "library", "saved", "guide"];
 function go(v) { if (location.hash !== "#" + v) location.hash = v; else show(); }
@@ -226,7 +266,7 @@ function show() {
   if (v === "library") { if (!show.lib) { $("#lAge").value = plan.age; show.lib = 1; } renderLibrary(); }
   if (v === "saved") renderSaved();
 }
-addEventListener("hashchange", show);
+addEventListener("hashchange", () => { const sp = readSharedPlan(); if (sp) { plan = sp; renderPlan(); location.hash = "plan"; toast("Opened a shared plan. Press “Save plan” to keep it."); } else show(); });
 
 // ---------- events ----------
 document.addEventListener("click", e => {
@@ -260,6 +300,8 @@ document.addEventListener("click", e => {
     if (i >= 0) all[i] = structuredClone(plan); else all.unshift(structuredClone(plan));
     LS.set("khelum.plans", all); toast("Plan saved on this device");
   } else if (b.id === "bCopy") copyText(planText(plan));
+  else if (b.id === "bShareApp") shareDialog("Share the planner", "Send this link to other coaches. It opens in any phone or computer browser, with no sign-in.", APP_URL, INSTALL);
+  else if (b.id === "bSharePlan") shareDialog("Share this plan", `Anyone who opens this link gets a copy of this session (${esc(ageOf(plan.age).label)}, ${esc(plan.topic)}, ${esc(plan.theme)}). Your notes are not included.`, planLink(plan));
   else if (b.id === "bPrint") { try { window.print(); } catch { toast("Printing is not available here"); } }
   else if (d.load) { plan = structuredClone(LS.get("khelum.plans", [])[+d.load]); go("plan"); renderPlan(); }
   else if (d.copyp) copyText(planText(LS.get("khelum.plans", [])[+d.copyp]));
@@ -273,5 +315,9 @@ document.addEventListener("input", e => {
 });
 if (window.self !== window.top) $("#bPrint").hidden = true;
 
+const shared = readSharedPlan();
+if (shared) { plan = shared; try { history.replaceState(null, "", location.pathname + location.search + "#plan"); } catch {} }
 renderPlan(); show();
+if (shared) toast(`Opened a shared plan${shared.coach ? " from " + shared.coach : ""}. Press “Save plan” to keep it.`);
+if ("serviceWorker" in navigator && onPublicSite) navigator.serviceWorker.register("sw.js").catch(() => {});
 }
