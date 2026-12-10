@@ -168,21 +168,32 @@ function signInScreen() {
     return;
   }
   view.innerHTML = `<section class="hero">${brand()}
-    <form class="card" id="signin"><h2>Sign in</h2><p class="mute">We email you a sign-in link or code. No password needed.</p>${LINKERR ? `<p class="warn">${esc(LINKERR)}</p>` : ""}
-      <label class="l" for="em">Email</label><input id="em" type="email" autocomplete="email" required placeholder="you@example.org">
+    <form class="card" id="signin"><h2>Sign in</h2>${LINKERR ? `<p class="warn">${esc(LINKERR)}</p>` : ""}
+      <label class="l" for="em">Email</label><input id="em" type="email" autocomplete="username" required placeholder="you@example.org">
+      <div id="pwBox"><label class="l" for="pw">Password</label><input id="pw" type="password" autocomplete="current-password"></div>
       <div id="codeBox" hidden><label class="l" for="code">Code from the email (if it has one)</label><input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456"></div>
-      <div class="acts"><button class="btn go" id="sBtn">Send code</button></div>
+      <div class="acts"><button class="btn go" id="sBtn">Sign in</button><button type="button" class="btn" id="linkBtn">No password? Email me a link</button></div>
       <p class="mute small" id="sMsg"></p></form></section>`;
-  const f = $("#signin");
+  const f = $("#signin"), msg = $("#sMsg"), btn = $("#sBtn");
+  let mode = "password";
+  $("#linkBtn").onclick = async () => {
+    const email = $("#em").value.trim(); if (!$("#em").reportValidity()) return;
+    $("#linkBtn").disabled = true;
+    try {
+      await API.sendCode(email); mode = "code";
+      $("#pwBox").hidden = true; $("#codeBox").hidden = false; $("#em").readOnly = true; $("#linkBtn").hidden = true;
+      msg.textContent = `Email sent to ${email}. Open its sign-in link on this device, or type the code if it has one. It can take a minute; check spam too.`;
+    } catch (err) { msg.textContent = /rate limit/i.test(err.message) ? "Too many emails sent in the last hour. Try again later, or sign in with a password." : (err.message || String(err)); }
+    $("#linkBtn").disabled = false;
+  };
   f.onsubmit = async e => {
     e.preventDefault();
-    const email = $("#em").value.trim(), code = $("#code").value.trim(), btn = $("#sBtn"), msg = $("#sMsg");
-    btn.disabled = true;
+    const email = $("#em").value.trim();
+    btn.disabled = true; msg.textContent = "";
     try {
-      if ($("#codeBox").hidden) {
-        await API.sendCode(email); $("#codeBox").hidden = false; $("#em").readOnly = true; btn.textContent = "Sign in"; $("#code").focus();
-        msg.textContent = `Email sent to ${email}. Open its sign-in link on this device, or type the code if it has one. It can take a minute; check spam too.`;
-      } else { await API.verifyCode(email, code); await start(); }
+      if (mode === "password") { if (!$("#pw").value) throw new Error("Enter your password, or tap the button to get an email link."); await API.signInPassword(email, $("#pw").value); }
+      else await API.verifyCode(email, $("#code").value.trim());
+      await start();
     } catch (err) { msg.textContent = err.message || String(err); }
     btn.disabled = false;
   };
@@ -586,6 +597,9 @@ function meScreen() {
       <p class="mute small">Signed in as ${esc(p.email || ME.email)}${isAdmin() ? " · Admin" : ""}</p>
       ${roles.length ? `<p class="small">${roles.join("<br>")}</p>` : ""}
       <div class="acts"><button class="btn go">Save</button><button type="button" class="btn" data-act="signOut">${API.mode === "demo" ? "Switch person" : "Sign out"}</button></div></form></section>
+    ${API.mode === "live" ? `<section class="panel"><h2>Password</h2><form id="pwf"><p class="mute small">Set a password so you can sign in without waiting for an email.</p>
+      <label class="l" for="np">New password (at least 8 characters)</label><input id="np" type="password" autocomplete="new-password" minlength="8" required>
+      <div class="acts"><button class="btn">Save password</button></div></form></section>` : ""}
     <section class="panel"><h2>Share Khelum Huddle</h2><p class="mute">Coaches open this link on their phone, then add it to the home screen. It works offline once opened.</p>
       <div class="qr" id="qr"></div><p class="small"><a href="${esc(url)}">${esc(url)}</a></p>
       <div class="acts"><button class="btn" data-act="shareApp">Share link</button></div>
@@ -594,6 +608,7 @@ function meScreen() {
       <details><summary>What each age group works on</summary>${K.ages.map(a => `<h4>${esc(a.label)} · ${esc(a.years)}</h4><p class="small"><b>${esc(a.focus)}.</b> ${a.outcomes.map(esc).join(" ")}</p>`).join("")}</details></section>
     ${API.mode === "demo" ? `<section class="panel"><h2>Demo mode</h2><p class="mute">Everything is saved on this device only. Set up Supabase to share data between coaches (see supabase/SETUP.md).</p><div class="acts"><button class="btn danger" data-act="resetDemo">Reset demo data</button></div></section>` : ""}
     <footer class="foot">Khelum Huddle · Powered by <b>KBU</b> · Kanchenjunga Buddhist University</footer>`;
+  const pwf = $("#pwf"); if (pwf) pwf.onsubmit = async e => { e.preventDefault(); try { await API.setPassword($("#np").value); $("#np").value = ""; toast("Password saved"); } catch (err) { toast(err.message || String(err)); } };
   $("#mf").onsubmit = async e => { e.preventDefault(); await save("profiles", ME.id, { full_name: $("#mn").value.trim(), phone: $("#mp").value.trim() }); toast("Saved"); };
   try { const q = window.qrcode(0, "L"); q.addData(url); q.make(); $("#qr").innerHTML = q.createImgTag(5, 8, "QR code for the Khelum Huddle link"); } catch { $("#qr").remove(); }
 }

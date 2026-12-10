@@ -67,6 +67,8 @@ function demoBackend() {
     async signInAs(id) { localStorage.setItem(WHO, id); await this.acceptInvites(); },
     async sendCode() { throw new Error("Demo mode has no email sign-in. Pick a person below."); },
     async verifyCode() { throw new Error("Demo mode"); },
+    async signInPassword() { throw new Error("Demo mode has no passwords. Pick a person below."); },
+    async setPassword() { throw new Error("Demo mode has no passwords."); },
     async signOut() { localStorage.removeItem(WHO); },
     async acceptInvites() {
       const P = db.profiles.find(p => p.id === me()); if (!P) return 0; let n = 0;
@@ -183,6 +185,12 @@ function liveBackend() {
       const { error } = await sb.auth.signInWithOtp({ email: email.trim().toLowerCase(), options: { shouldCreateUser: true, emailRedirectTo: location.origin + location.pathname } });
       if (error) throw error;
     },
+    async signInPassword(email, password) {
+      const { error } = await sb.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
+      if (error) throw new Error(/invalid login/i.test(error.message) ? "Email or password is not right." : error.message);
+      await this.acceptInvites();
+    },
+    async setPassword(password) { const { error } = await sb.auth.updateUser({ password }); if (error) throw error; },
     async verifyCode(email, code) {
       const { error } = await sb.auth.verifyOtp({ email: email.trim().toLowerCase(), token: code.trim(), type: "email" });
       if (error) throw error;
