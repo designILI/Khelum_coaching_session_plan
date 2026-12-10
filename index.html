@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Khelum session planner</title>
+<meta name="claude:search" content="A football coaching session planner. Coaches pick an age group, a life-skill topic and a football theme, and the app builds a session in four parts: warm-up, core activity, reflection and closing takeaway, using drills and fun games with set-up diagrams. Plans can be edited, saved on the device and copied as text. Looks like a coach's clipboard on a green pitch.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+/* VOICE everyday tool for coaches, used pitch-side on a phone
+   IDEA a coach's clipboard on the grass: the session drawn as a strip of chalk-lined blocks
+   PICTURE the session timeline strip on pitch green, block widths = minutes
+   COLOUR pitch green ground band, white clipboard panels, marker-cone orange accent, bib yellow for reflection
+   TYPE Barlow Condensed (kit lettering) + Barlow
+   LAYOUT laptop: settings column left, plan right; phone: title, strip, settings, plan */
+:root{color-scheme:light dark;--bg:light-dark(#f3f5f1,#0d1510);--panel:light-dark(#ffffff,#16211a);--ink:light-dark(#122017,#e8efe9);--mute:light-dark(#5a675e,#9fb0a4);--line:light-dark(#dde3dc,#2a382f);--pitch:light-dark(#1d7a3e,#14502a);--pitch2:light-dark(#22894a,#185c31);--cone:#f26b1d;--coneInk:light-dark(#b8480a,#ff9a5c);--bib:#f5c518;--sky:#2b7bd6}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;letter-spacing:-.01em;margin:0}
+h1{font-size:clamp(32px,5vw,46px)}
+h2{font-size:26px}
+h3{font-size:21px}
+button,input,select,textarea{font:inherit;color:inherit}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+header{background:repeating-linear-gradient(90deg,var(--pitch) 0 80px,var(--pitch2) 80px 160px);color:#fff;padding:22px 0 26px}
+.top{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px 24px}
+.top p{margin:6px 0 0;opacity:.9}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+nav a{color:#fff;text-decoration:none;padding:10px 14px;border-radius:8px;font-weight:600;min-height:44px;display:inline-flex;align-items:center;border:1.5px solid rgba(255,255,255,.35)}
+nav a[aria-current=page]{background:#fff;color:var(--pitch)}
+.strip{margin-top:20px;border:2px solid rgba(255,255,255,.85);border-radius:6px;display:flex;min-height:96px;position:relative;overflow:hidden}
+.seg{padding:10px 12px;display:flex;flex-direction:column;justify-content:space-between;border-right:2px solid rgba(255,255,255,.85);color:#fff;overflow:hidden;cursor:pointer;background:none;text-align:left;border-top:0;border-bottom:0;border-left:0}
+.seg:last-child{border-right:0}
+.seg b{font:700 15px/1.1 "Barlow Condensed",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seg span{font-size:14px;opacity:.92;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seg em{font:700 26px/1 "Barlow Condensed",sans-serif;font-style:normal}
+@media(max-width:600px){.seg{padding:8px 7px;min-width:52px}.seg span{display:none}.seg b{font-size:13px}.strip{min-height:72px}}
+.seg.w{background:rgba(255,255,255,.12)}
+.seg.c{background:rgba(0,0,0,.12)}
+.seg.r{background:var(--bib);color:#1b1a00}
+.seg.t{background:var(--cone)}
+.tally{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px 16px;margin-top:8px;font-size:15px}
+.tally .over{color:#ffd9c2;font-weight:600}
+main.wrap{padding-top:24px;padding-bottom:48px}
+.view{display:none}
+.view.on{display:block}
+.grid{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px}
+.panel+.panel{margin-top:16px}
+label.l{display:block;font-weight:600;margin:14px 0 6px;font-size:15px}
+label.l:first-child{margin-top:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1.5px solid var(--line);background:var(--panel);border-radius:999px;padding:8px 14px;min-height:44px;cursor:pointer;font-weight:500}
+.chip[aria-pressed=true]{background:var(--pitch);border-color:var(--pitch);color:#fff}
+.chip:focus-visible,.btn:focus-visible,nav a:focus-visible,.seg:focus-visible{outline:3px solid var(--cone);outline-offset:2px}
+input,select,textarea{width:100%;border:1.5px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--panel);font-size:16px;min-height:44px}
+textarea{min-height:80px;resize:vertical}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.btn{border:1.5px solid var(--line);background:var(--panel);border-radius:8px;padding:9px 14px;min-height:44px;cursor:pointer;font-weight:600;display:inline-flex;align-items:center;gap:6px}
+.btn.go{background:var(--cone);border-color:var(--cone);color:#fff}
+.btn.sm{min-height:36px;padding:5px 10px;font-size:14px}
+.btn:hover{border-color:var(--pitch)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.focus h3{margin-bottom:4px}
+.focus p{margin:0 0 8px;color:var(--mute)}
+.focus ul,.blk ul,.dlg ul,.dlg ol{margin:6px 0 0;padding-left:20px}
+.focus li,.blk li{margin:2px 0}
+details summary{cursor:pointer;font-weight:600;min-height:32px}
+.blk{background:var(--panel);border:1px solid var(--line);border-left:8px solid var(--pitch);border-radius:10px;padding:16px;margin-bottom:14px}
+.blk.r{border-left-color:var(--bib)}
+.blk.t{border-left-color:var(--cone)}
+.bh{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.bh small{color:var(--mute);font-size:14px;display:block}
+.mins{display:flex;align-items:center;gap:4px;white-space:nowrap}
+.mins output{font:700 22px "Barlow Condensed",sans-serif;min-width:52px;text-align:center}
+.card{display:grid;grid-template-columns:120px minmax(0,1fr);gap:14px;margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
+.card img,.lib img{width:100%;aspect-ratio:4/3;object-fit:contain;border-radius:6px;background:#fff;border:1px solid var(--line);display:block}
+.noimg{aspect-ratio:4/3;border-radius:6px;background:repeating-linear-gradient(90deg,var(--pitch) 0 20px,var(--pitch2) 20px 40px);display:grid;place-items:center;color:#fff;font:700 18px "Barlow Condensed",sans-serif}
+.card h3{font-size:20px}
+.meta{color:var(--mute);font-size:14px;margin:2px 0 6px}
+.tag{display:inline-block;font-size:13px;border-radius:4px;padding:1px 7px;background:color-mix(in srgb,var(--pitch) 14%,transparent);color:var(--ink);margin:0 4px 4px 0}
+.tag.k{background:color-mix(in srgb,var(--cone) 20%,transparent)}
+.cbtns{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+@media(max-width:520px){.card{grid-template-columns:88px minmax(0,1fr)}}
+.q li{margin:6px 0}
+.take{font:700 26px/1.15 "Barlow Condensed",sans-serif;margin:8px 0 0}
+.libbar{display:grid;grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr));gap:10px;margin-bottom:16px}
+@media(max-width:700px){.libbar{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.libbar input{grid-column:1/-1}}
+.libgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.lib{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px;cursor:pointer;text-align:left}
+.lib h3{font-size:19px}
+.empty{color:var(--mute);padding:24px;text-align:center;border:1.5px dashed var(--line);border-radius:10px}
+.saved{display:grid;gap:10px}
+.sv{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.law{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.law b.n{font:700 26px "Barlow Condensed",sans-serif;color:var(--pitch)}
+.law p{margin:2px 0;color:var(--mute)}
+dialog{border:0;border-radius:14px;padding:0;max-width:760px;width:calc(100% - 24px);background:var(--panel);color:var(--ink);max-height:calc(100% - 24px)}
+dialog::backdrop{background:rgba(5,20,10,.6)}
+.dlg{padding:20px}
+.dlg img{width:100%;max-height:60vh;object-fit:contain;border-radius:8px;margin:12px 0;background:#fff}
+.dlg h4{margin:16px 0 4px;font-size:16px}
+.dhead{display:flex;justify-content:space-between;gap:12px;align-items:start;position:sticky;top:0;background:var(--panel);padding:16px 20px;border-bottom:1px solid var(--line);z-index:1}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+@media print{header nav,.acts,.cbtns,.mins button,#settings,.tally{display:none}.grid{grid-template-columns:1fr}body{background:#fff}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>Khelum session planner</h1>
+        <p id="sub">Pick an age group, a life-skill topic and a football theme. The session plans itself.</p>
+      </div>
+      <nav aria-label="Sections">
+        <a href="#plan" data-v="plan">Plan</a>
+        <a href="#library" data-v="library">Activities</a>
+        <a href="#saved" data-v="saved">Saved</a>
+        <a href="#guide" data-v="guide">Guide</a>
+      </nav>
+    </div>
+    <div class="strip" id="strip" aria-label="Session timeline"></div>
+    <div class="tally" id="tally"></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="view" id="v-plan">
+    <div class="grid">
+      <div>
+        <div class="panel" id="settings">
+          <label class="l">Age group</label>
+          <div class="chips" id="ageChips"></div>
+          <label class="l">Life-skill topic</label>
+          <div class="chips" id="topicChips"></div>
+          <label class="l">Football theme</label>
+          <div class="chips" id="themeChips"></div>
+          <label class="l">Session length</label>
+          <div class="chips" id="lenChips"></div>
+          <div class="row2">
+            <div><label class="l" for="fDate">Date</label><input type="date" id="fDate"></div>
+            <div><label class="l" for="fPlayers">Players</label><input type="number" id="fPlayers" min="1" max="60" inputmode="numeric" placeholder="20"></div>
+          </div>
+          <label class="l" for="fCoach">Coach</label><input id="fCoach" autocomplete="name">
+          <label class="l" for="fGroup">School or group</label><input id="fGroup">
+          <div class="acts">
+            <button class="btn go" id="bBuild" type="button">New session ideas</button>
+          </div>
+        </div>
+        <div class="panel focus" id="ageFocus"></div>
+      </div>
+      <div>
+        <div id="blocks"></div>
+        <div class="panel">
+          <label class="l" for="fNotes">Notes after the session</label>
+          <textarea id="fNotes" placeholder="What went well? Who stood out for effort or kindness? What to change next time?"></textarea>
+          <div class="acts">
+            <button class="btn go" id="bSave" type="button">Save plan</button>
+            <button class="btn" id="bCopy" type="button">Copy as text</button>
+            <button class="btn" id="bPrint" type="button">Print</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="v-library">
+    <div class="libbar">
+      <input type="search" id="lQ" placeholder="Search drills and games" aria-label="Search activities">
+      <select id="lAge" aria-label="Age group"></select>
+      <select id="lTheme" aria-label="Theme"></select>
+      <select id="lKind" aria-label="Type"><option value="">All types</option><option>Warm-up</option><option>Fun Game</option><option>Technical</option></select>
+    </div>
+    <p class="meta" id="lCount"></p>
+    <div class="libgrid" id="libGrid"></div>
+  </section>
+
+  <section class="view" id="v-saved">
+    <h2>Saved plans</h2>
+    <p class="meta">Plans are saved in this browser on this device.</p>
+    <div class="saved" id="savedList"></div>
+  </section>
+
+  <section class="view" id="v-guide">
+    <div class="grid">
+      <div class="panel">
+        <h2>Every session</h2>
+        <ol id="flowList"></ol>
+        <p>Players grow as individuals first, athletes second. The coach is not just teaching a skill; the coach is shaping behaviour, mindset, and character.</p>
+        <p class="meta">Adapt expectations to each player's maturity, not just age. Development is not linear.</p>
+      </div>
+      <div class="panel">
+        <h2>Laws of the game</h2>
+        <div id="laws"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<dialog id="dlg"></dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="data/khelum.js"></script>
+<script src="data/activities.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
