@@ -63,7 +63,7 @@ The anon key is safe to publish: what each person can see is decided by the rule
 
 ## 6. Programme details and roles (upgrade)
 
-If your database was set up before programme details, roles and deadlines existed, run [`schema.sql`](schema.sql) again in **SQL Editor** (safe to re-run). It adds programme details (logo, venue, time, goals, principles, non-negotiables), name and phone on invitations, the `program_roles` table, and archiving of finished programmes. Until then, creating a programme or adding a person with a name or phone fails.
+If your database was set up before programme details, roles and deadlines existed, run [`schema.sql`](schema.sql) again in **SQL Editor** (safe to re-run). It adds programme details (logo, venue, time, goals, principles, non-negotiables), name and phone on invitations, the `program_roles` table, archiving of finished programmes, and a check that a programme does not end before it starts. Until then, creating a programme or adding a person with a name or phone fails.
 
 ## 7. Turn on the session helper (AI)
 

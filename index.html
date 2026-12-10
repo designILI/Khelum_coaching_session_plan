@@ -87,6 +87,7 @@ body[data-auth=out] .tabs{display:none}
 :focus-visible{outline:3px solid var(--sky);outline-offset:2px}
 label.l{display:block;font-weight:700;margin:16px 0 6px;font-size:15px}
 input,select,textarea{width:100%;border:2px solid var(--line);border-radius:14px;padding:10px 12px;background:#fff;font-size:16px;min-height:48px}
+input[aria-invalid=true]{border-color:var(--danger)}
 input:focus,select:focus,textarea:focus{border-color:var(--navy);outline:0;box-shadow:0 0 0 3px color-mix(in srgb,var(--sky) 30%,transparent)}
 textarea{min-height:90px;resize:vertical}
 .check{display:flex;gap:8px;align-items:center;margin:14px 0;font-weight:600}

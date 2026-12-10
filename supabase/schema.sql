@@ -258,6 +258,13 @@ begin
 end $$;
 drop trigger if exists guard_archive on public.programs;
 create trigger guard_archive before update on public.programs for each row execute function public.guard_archive();
+
+-- a programme cannot end before it starts (not valid: rows saved before this check are left alone)
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'programs_end_after_start') then
+    alter table public.programs add constraint programs_end_after_start check (end_date is null or start_date is null or end_date >= start_date) not valid;
+  end if;
+end $$;
 drop trigger if exists guard_role on public.program_roles;
 create trigger guard_role before update on public.program_roles for each row execute function public.guard_role();
 

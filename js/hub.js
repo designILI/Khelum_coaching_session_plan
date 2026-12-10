@@ -548,7 +548,8 @@ function programForm(p) {
   return `<form id="pf">${dhead(p.id ? "Programme details" : "New programme", "A camp, league or term, with its own grids, coaches and chat.")}
     <label class="l" for="pn">${ico("flag")} Name</label><input id="pn" required maxlength="80" value="${esc(p.name)}" placeholder="e.g. Winter MCFC Program TNA">
     <label class="l">${ico("camera")} Logo</label><div class="logorow">${d.logo ? `<img class="plogo sm" data-file="${esc(d.logo.path)}" alt="">` : `<span class="plogo sm none">${ico("flag")}</span>`}<label class="btn sm"><input type="file" id="plogo" class="sr" accept="image/*">${ico("upload")}<span id="plogon">${d.logo ? "Change" : "Add logo"}</span></label></div>
-    <div class="row2"><div><label class="l" for="ps">${ico("cal")} Starts</label><input id="ps" type="date" value="${esc(p.start_date || "")}"></div><div><label class="l" for="pe">Ends</label><input id="pe" type="date" value="${esc(p.end_date || "")}"></div></div>
+    <div class="row2"><div><label class="l" for="ps">${ico("cal")} Starts</label><input id="ps" type="date" value="${esc(p.start_date || "")}"></div><div><label class="l" for="pe">Ends</label><input id="pe" type="date" min="${esc(p.start_date || "")}" value="${esc(p.end_date || "")}" aria-describedby="pdErr"></div></div>
+    <p class="warn small" id="pdErr" role="alert" hidden></p>
     <label class="l" for="pv">${ico("pin")} Venue</label><input id="pv" maxlength="120" value="${esc(d.venue || "")}" placeholder="e.g. Paljor Stadium, Gangtok">
     <label class="l" for="pm">${ico("pin")} Map location <span class="mute small">(optional)</span></label>
     <div class="addrow"><input id="pm" maxlength="500" value="${esc((d.map || {}).text || "")}" placeholder="Paste a Google Maps link, or 27.3389, 88.6065"><button type="button" class="btn ib" data-act="hereLoc" aria-label="Use where I am now" title="Use where I am now">${ico("target")}</button></div>
@@ -562,8 +563,17 @@ function programForm(p) {
 }
 function bindProgramForm(d, onSave) {
   $("#plogo", d).onchange = () => { const f = $("#plogo", d).files[0]; if (f) $("#plogon", d).textContent = f.name.slice(0, 24); };
+  // the end date can't come before the start: the picker greys earlier days, and a typed date is caught here
+  const ps = $("#ps", d), pe = $("#pe", d), err = $("#pdErr", d);
+  const datesOk = () => {
+    pe.min = ps.value; const bad = ps.value && pe.value && pe.value < ps.value;
+    err.hidden = !bad; err.textContent = bad ? `The end date is before the start. Pick ${niceY(ps.value)} or later.` : "";
+    pe.setAttribute("aria-invalid", bad ? "true" : "false"); pe.setCustomValidity(bad ? "End date is before the start" : ""); return !bad;
+  };
+  ps.addEventListener("input", datesOk); pe.addEventListener("input", datesOk); ps.addEventListener("change", datesOk); pe.addEventListener("change", datesOk);
   $("#pf", d).onsubmit = async e => {
-    e.preventDefault(); const b = $("#pf button.go", d); b.disabled = true;
+    e.preventDefault(); if (!datesOk()) { pe.focus(); return; }
+    const b = $("#pf button.go", d); b.disabled = true;
     try { await onSave({ name: $("#pn", d).value.trim(), description: $("#pdsc", d).value.trim(), start_date: $("#ps", d).value || null, end_date: $("#pe", d).value || null },
       { venue: $("#pv", d).value.trim(), schedule: $("#pt", d).value.trim(), map: parseLoc($("#pm", d).value) }, $("#plogo", d)); }
     catch (err) { toast(err.message || String(err), true); b.disabled = false; }
