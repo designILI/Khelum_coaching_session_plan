@@ -380,6 +380,24 @@ function groupForm(g, pid) {
 function readGroup(d) { return { name: $("#gn", d).value.trim(), age_group: chipVal(d, "age").join(","), grade: $("#ggr", d).value.trim(), gender: chipVal(d, "gender"), level: chipVal(d, "level"), max_players: +$("#gm", d).value, venue: $("#gv", d).value.trim() }; }
 
 // ---------- programme ----------
+// ---------- maps: an embedded Google map of the venue, plus directions ----------
+const MAPS = "https://www.google.com/maps";
+// a pin from a Google Maps link or "27.33, 88.61"; short links are kept to open, the map then finds the venue by name
+function parseLoc(text) {
+  const t = String(text || "").trim(); if (!t) return null;
+  const m = t.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || t.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/) || t.match(/[?&](?:q|query|ll|destination)=(-?\d+\.\d+)(?:,|%2C)\s*(-?\d+\.\d+)/i) || t.match(/^(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)$/);
+  const ok = m && Math.abs(+m[1]) <= 90 && Math.abs(+m[2]) <= 180;
+  return { text: t.slice(0, 500), lat: ok ? +(+m[1]).toFixed(6) : null, lng: ok ? +(+m[2]).toFixed(6) : null, link: /^https:\/\//i.test(t) ? t.slice(0, 500) : "" };
+}
+const mapQuery = d => d.map && d.map.lat != null ? `${d.map.lat},${d.map.lng}` : (d.venue || "");
+const mapDir = q => `${MAPS}/dir/?api=1&destination=${encodeURIComponent(q)}`;
+const mapOpen = (d, q) => d.map && d.map.link ? d.map.link : `${MAPS}/search/?api=1&query=${encodeURIComponent(q)}`;
+function mapPanel(d, title) {
+  const q = mapQuery(d); if (!q) return "";
+  return `<section class="panel">${hd("pin", "Map", "var(--sky)")}
+    ${navigator.onLine ? `<div class="mapbox"><iframe src="https://maps.google.com/maps?q=${encodeURIComponent(q)}&z=15&output=embed" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Map: ${esc(title)}"></iframe></div>` : `<p class="mute small">${ico("info")} The map shows when you are online.</p>`}
+    <div class="acts0"><a class="btn sm go" href="${esc(mapDir(q))}" target="_blank" rel="noopener">${ico("next")}Directions</a><a class="btn sm" href="${esc(mapOpen(d, q))}" target="_blank" rel="noopener">${ico("pin")}Open in Maps</a></div></section>`;
+}
 // ---------- all programmes: running, coming up, finished, archived ----------
 function progCard(pr) {
   const gs = DB.groups.filter(g => g.program_id === pr.id), gids = gs.map(g => g.id), d = detailsOf(pr);
@@ -391,7 +409,7 @@ function progCard(pr) {
     <div class="grow">${statusTag(pr)}<h3><a href="#/p/${pr.id}">${esc(pr.name)}</a></h3><p class="small mute">${ico("cal")} ${pr.start_date ? `${esc(niceY(pr.start_date))} – ${esc(niceY(pr.end_date))}` : "No dates"}${d.venue ? ` · ${esc(d.venue)}` : ""}</p></div></div>
     <div class="pstats"><span>${ico("users")}<b>${gs.length}</b> grids</span><span>${ico("cone")}<b>${coaches}</b> coaches</span><span>${ico("user")}<b>${kids}</b> players</span><span>${ico("check")}<b>${done}/${ses.length}</b> sessions</span></div>
     <p class="small">${ico("flag")} Driver: ${[...drivers, ...dInv].map(esc).join(", ") || `<span class="warn">none yet</span>`}</p>
-    <div class="acts0"><a class="btn sm go" href="#/p/${pr.id}">${ico("next")}Open</a>${isAdmin() ? (pr.archived ? `<button class="btn sm" data-act="unarchive" data-pid="${pr.id}">${ico("refresh")}Restore</button>` : `<button class="btn sm" data-act="archive" data-pid="${pr.id}">${ico("file")}Archive</button>`) : ""}</div></div>`;
+    <div class="acts0"><a class="btn sm go" href="#/p/${pr.id}">${ico("next")}Open</a>${mapQuery(d) ? `<a class="btn sm" href="${esc(mapDir(mapQuery(d)))}" target="_blank" rel="noopener">${ico("pin")}Map</a>` : ""}${isAdmin() ? (pr.archived ? `<button class="btn sm" data-act="unarchive" data-pid="${pr.id}">${ico("refresh")}Restore</button>` : `<button class="btn sm" data-act="archive" data-pid="${pr.id}">${ico("file")}Archive</button>`) : ""}</div></div>`;
 }
 function programsScreen() {
   const all = myPrograms(true);
@@ -431,12 +449,13 @@ function programScreen(pid) {
   const inv = DB.invites.filter(i => i.program_id === pid && !i.accepted_at);
   let h = `${back("#/groups", "Grids")}<div class="phead">${d.logo ? `<img class="plogo" data-file="${esc(d.logo.path)}" alt="${esc(pr.name)} logo">` : `<span class="plogo none">${ico("flag")}</span>`}
     <div class="grow">${roleBadge(roleIn(pid) || "none", "sm")}<h1>${esc(pr.name)}</h1><p class="small">${ico("cal")} ${pr.start_date ? `${esc(niceY(pr.start_date))} – ${esc(niceY(pr.end_date))}` : "No dates set"}</p>
-    ${d.venue ? `<p class="small">${ico("pin")} ${esc(d.venue)}</p>` : ""}${d.schedule ? `<p class="small">${ico("clock")} ${esc(d.schedule)}</p>` : ""}</div>
+    ${d.venue ? `<p class="small">${ico("pin")} <a href="${esc(mapDir(mapQuery(d)))}" target="_blank" rel="noopener">${esc(d.venue)}</a></p>` : ""}${d.schedule ? `<p class="small">${ico("clock")} ${esc(d.schedule)}</p>` : ""}</div>
     ${drv ? `<button class="btn ib" data-act="editProgram" data-pid="${pid}" aria-label="Edit programme details">${ico("edit")}</button>` : ""}</div>
     ${pr.description ? `<p class="about">${esc(pr.description)}</p>` : ""}`;
   h += `<p class="small">${statusTag(pr)}</p>`;
   if (pr.archived) h += `<div class="banner">${ico("file")}<p>This programme is archived: it is hidden from Home, Grids and Chat. Nothing was deleted.</p>${isAdmin() ? `<button class="btn sm" data-act="unarchive" data-pid="${pid}">${ico("refresh")}Restore</button>` : ""}</div>`;
   else if (drv && !d.venue && !(d.goals || []).length) h += `<div class="banner">${ico("info")}<p>Set up this programme: tap ${ico("edit")} for logo, venue and time, then add goals, coaching principles, non-negotiables, roles and coaches below.</p></div>`;
+  h += mapPanel(d, pr.name);
   h += `<section class="panel">${hd("star", "How we coach", "var(--amber)")}${Object.entries(GUIDE).map(([k, [label, icon, c]]) => `<div class="gblk" style="--c:${c}"><div class="row"><h3>${ico(icon)}${label}</h3>${drv ? `<button class="btn ib sm" data-act="pList" data-pid="${pid}" data-k="${k}" aria-label="Edit ${label}">${ico((d[k] || []).length ? "edit" : "plus")}</button>` : ""}</div>
     ${(d[k] || []).length ? `<ol>${d[k].map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : `<p class="mute small">Not set yet.</p>`}</div>`).join("")}</section>`;
   const roles = rolesOf(pid);
@@ -462,6 +481,9 @@ function programForm(p) {
     <label class="l">${ico("camera")} Logo</label><div class="logorow">${d.logo ? `<img class="plogo sm" data-file="${esc(d.logo.path)}" alt="">` : `<span class="plogo sm none">${ico("flag")}</span>`}<label class="btn sm"><input type="file" id="plogo" class="sr" accept="image/*">${ico("upload")}<span id="plogon">${d.logo ? "Change" : "Add logo"}</span></label></div>
     <div class="row2"><div><label class="l" for="ps">${ico("cal")} Starts</label><input id="ps" type="date" value="${esc(p.start_date || "")}"></div><div><label class="l" for="pe">Ends</label><input id="pe" type="date" value="${esc(p.end_date || "")}"></div></div>
     <label class="l" for="pv">${ico("pin")} Venue</label><input id="pv" maxlength="120" value="${esc(d.venue || "")}" placeholder="e.g. Paljor Stadium, Gangtok">
+    <label class="l" for="pm">${ico("pin")} Map location <span class="mute small">(optional)</span></label>
+    <div class="addrow"><input id="pm" maxlength="500" value="${esc((d.map || {}).text || "")}" placeholder="Paste a Google Maps link, or 27.3389, 88.6065"><button type="button" class="btn ib" data-act="hereLoc" aria-label="Use where I am now" title="Use where I am now">${ico("target")}</button></div>
+    <p class="mute small">Without this, the map looks up the venue by name. Tap ${ico("target")} while standing at the ground to drop a pin there.</p>
     <label class="l" for="pt">${ico("clock")} Days and time</label><input id="pt" maxlength="120" value="${esc(d.schedule || "")}" placeholder="e.g. Mon, Wed, Fri · 4–5 pm">
     <label class="l" for="pdsc">${ico("info")} About</label><textarea id="pdsc" maxlength="400" placeholder="Who it is for, what it is about">${esc(p.description)}</textarea>
     ${p.id ? "" : `<h3 class="sh3">${ico("user")} Driver <span class="mute small">(optional, can be added later)</span></h3><p class="mute small">${esc(ROLE_INFO.driver)}</p>
@@ -474,7 +496,7 @@ function bindProgramForm(d, onSave) {
   $("#pf", d).onsubmit = async e => {
     e.preventDefault(); const b = $("#pf button.go", d); b.disabled = true;
     try { await onSave({ name: $("#pn", d).value.trim(), description: $("#pdsc", d).value.trim(), start_date: $("#ps", d).value || null, end_date: $("#pe", d).value || null },
-      { venue: $("#pv", d).value.trim(), schedule: $("#pt", d).value.trim() }, $("#plogo", d)); }
+      { venue: $("#pv", d).value.trim(), schedule: $("#pt", d).value.trim(), map: parseLoc($("#pm", d).value) }, $("#plogo", d)); }
     catch (err) { toast(err.message || String(err), true); b.disabled = false; }
   };
 }
@@ -492,6 +514,12 @@ function peopleFromCSV(text) {
 }
 const PEOPLE_TEMPLATE = "full_name,email,phone,role,grid\nTenzing Bhutia,tenzing@example.org,+91 98000 00001,driver,\nPema Lepcha,pema@example.org,+91 98000 00002,coach,Snow Leopards\nKarma Sherpa,karma@example.org,+91 98000 00003,coach,Red Pandas\n";
 const PA2 = {
+  hereLoc() {
+    if (!navigator.geolocation) return toast("This phone cannot share its location. Paste a map link instead.");
+    toast("Finding where you are…", 15000);
+    navigator.geolocation.getCurrentPosition(pos => { const i = $("#pm"); if (i) i.value = `${pos.coords.latitude.toFixed(6)}, ${pos.coords.longitude.toFixed(6)}`; toast("Pin set to where you are"); },
+      () => toast("Location not allowed. Paste a map link instead."), { enableHighAccuracy: true, timeout: 15000 });
+  },
   async archive(el) {
     const pr = program(el.dataset.pid);
     if (!confirmAsk(`Archive ${pr.name}? It will be hidden from Home, Grids and Chat for everyone. Nothing is deleted, and you can restore it any time.`)) return;
@@ -612,7 +640,7 @@ function groupScreen(gid, tab = "sessions") {
   } else if (tab === "info") {
     const cs = coachesOf(gid), drv = isDriver(g.program_id);
     const pool = DB.program_members.filter(m => m.program_id === g.program_id && !cs.includes(m.user_id));
-    h += `<section class="panel"><dl class="dl"><dt>Programme</dt><dd>${esc(pr.name)}</dd><dt>Ages</dt><dd>${esc(ageText(g))}</dd>${g.grade ? `<dt>Grade</dt><dd>${esc(g.grade)}</dd>` : ""}<dt>Players</dt><dd>${GENDERS[g.gender]}, up to ${g.max_players}</dd><dt>Level</dt><dd>${cap(g.level)}</dd><dt>Venue</dt><dd>${esc(g.venue) || "–"}</dd></dl>
+    h += `<section class="panel"><dl class="dl"><dt>Programme</dt><dd>${esc(pr.name)}</dd><dt>Ages</dt><dd>${esc(ageText(g))}</dd>${g.grade ? `<dt>Grade</dt><dd>${esc(g.grade)}</dd>` : ""}<dt>Players</dt><dd>${GENDERS[g.gender]}, up to ${g.max_players}</dd><dt>Level</dt><dd>${cap(g.level)}</dd><dt>Venue</dt><dd>${g.venue ? `<a href="${esc(mapDir([g.venue, detailsOf(pr).venue].filter(Boolean).join(", ")))}" target="_blank" rel="noopener">${ico("pin")}${esc(g.venue)}</a>` : "–"}</dd></dl>
       ${ed ? `<div class="acts"><button class="btn" data-act="editGroup" data-gid="${gid}">${ico("edit")}Edit</button></div>` : ""}</section>
       <section class="panel">${hd("user", "Coaches", "var(--grape)")}<ul class="plist">${cs.map(u => `<li><span class="av">${esc(initials(u))}</span><span class="grow"><b>${esc(nameOf(u))}</b><small>${esc(prof(u).email)}</small></span>${drv ? `<button class="btn sm" data-act="unassign" data-gid="${gid}" data-uid="${u}">Remove</button>` : ""}</li>`).join("") || `<li class="mute">No coach yet.</li>`}</ul>
       ${drv && pool.length ? `<div class="row2 mt"><select id="addC">${pool.map(m => `<option value="${m.user_id}">${esc(nameOf(m.user_id))} (${ROLE[m.role]})</option>`).join("")}</select><button class="btn" data-act="assign" data-gid="${gid}">Add coach</button></div>` : ""}

@@ -23,7 +23,7 @@ window.HubSeed = function () {
       stamp({ id: DAWA, email: "dawa@khelum.demo", full_name: "Dawa Tamang", phone: "", is_admin: false }),
     ],
     programs: [stamp({ id: PROG, name: "Winter MCFC Program TNA", description: "Winter camp for school children in Gangtok, three sessions a week.", start_date: ds(mon), end_date: ds(end), created_by: ADMIN,
-      details: { venue: "Paljor Stadium, Gangtok", schedule: "Mon, Wed, Fri · 4–5 pm",
+      details: { venue: "Paljor Stadium, Gangtok", map: { text: "27.3314, 88.6138", lat: 27.3314, lng: 88.6138, link: "" }, schedule: "Mon, Wed, Fri · 4–5 pm",
         goals: ["Every child plays and touches the ball often", "Players can name one life skill they practised each week", "80% attendance across the camp"],
         principles: ["Ask, don't tell: players find the answer", "Games first, drills second", "Praise effort, not only goals"],
         musts: ["Start on time, every time", "Attendance taken at every session", "No shouting at children", "Water break every 20 minutes"] } }),
