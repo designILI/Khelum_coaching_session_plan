@@ -738,7 +738,7 @@ function sessionScreen(sid) {
   // attendance
   const here = ps.filter(x => att[x.id]).length;
   h += `<section class="panel"><div class="row">${hd("present", "Attendance")}<span class="big">${here}<small>/${ps.length}</small></span></div>
-    ${ps.length ? `${ed ? `<div class="acts0"><button class="btn sm" data-act="allHere" data-sid="${sid}">${ico("check")}Everyone</button><button class="btn sm" data-act="noneHere" data-sid="${sid}">${ico("x")}Clear</button></div>` : ""}
+    ${ps.length ? `${ed ? `<div class="acts0">${here < ps.length ? `<button class="btn sm ${here ? "" : "go"}" data-act="allHere" data-sid="${sid}">${ico("check")}Mark all here</button>` : ""}${here ? `<button class="btn sm" data-act="noneHere" data-sid="${sid}">${ico("x")}Clear all</button>` : ""}</div>${here === ps.length ? `<p class="mute small">Untick anyone who is missing.</p>` : ""}` : ""}
     <ul class="att">${ps.map(x => {
       const note = DB.player_notes.find(nt => nt.player_id === x.id && nt.date === s.date);
       return `<li><label><input type="checkbox" data-act="mark" data-sid="${sid}" data-pid="${x.id}" ${att[x.id] ? "checked" : ""} ${ed ? "" : "disabled"}><span>${esc(x.full_name)}</span></label>
@@ -1346,8 +1346,8 @@ const A = {
   showAct(el) { const a = act(el.dataset.id); if (!a) return toast("This drill is no longer in the library"); modal(actDetail(a), fillFiles); },
   async rmFile(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid), a = (s.attachments || []).slice(); a.splice(+el.dataset.i, 1); await save("sessions", s.id, { attachments: a }); render(); },
   async mark(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid), a = { ...(s.attendance || {}) }; if (el.checked) a[el.dataset.pid] = true; else delete a[el.dataset.pid]; await save("sessions", s.id, { attendance: a }); const big = $(".big"); if (big) big.innerHTML = `${present(DB.sessions.find(x => x.id === s.id))}<small>/${playersOf(s.group_id).length}</small>`; },
-  async allHere(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid); await save("sessions", s.id, { attendance: Object.fromEntries(playersOf(s.group_id).map(p => [p.id, true])) }); render(); },
-  async noneHere(el) { await save("sessions", el.dataset.sid, { attendance: {} }); render(); },
+  async allHere(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid); await save("sessions", s.id, { attendance: Object.fromEntries(playersOf(s.group_id).map(p => [p.id, true])) }); render(); toast("All marked here. Untick anyone who is missing."); },
+  async noneHere(el) { if (!confirm("Untick every player for this session?")) return; await save("sessions", el.dataset.sid, { attendance: {} }); render(); },
   pnote(el) {
     const s = DB.sessions.find(x => x.id === el.dataset.sid), pl = DB.players.find(x => x.id === el.dataset.pid);
     const n = DB.player_notes.find(x => x.player_id === pl.id && x.date === s.date);
