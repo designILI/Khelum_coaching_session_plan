@@ -198,7 +198,9 @@ function signInScreen() {
     btn.disabled = false;
   };
 }
-const brand = () => `<div class="brand"><img src="icons/icon-192.png" alt="" width="64" height="64"><div><h1>Khelum Huddle</h1><p>Plan sessions. Track players. Talk as a team.</p><p class="kbu">Powered by <b>KBU</b> · Kanchenjunga Buddhist University</p></div></div>`;
+const partners = () => `<div class="partners"><div><small>Powered by</small><img src="icons/khelum-foundation.png" alt="Khelum Foundation"></div>
+  <div><small>Co-powered by</small><img src="icons/kbu-logo.png" alt="KBU, Kanchenjunga Buddhist University" onerror="this.outerHTML='<span class=&quot;kbutext&quot;><b>KBU</b>Kanchenjunga Buddhist University</span>'"></div></div>`;
+const brand = () => `<div class="brand"><img src="icons/huddle-mark.svg" alt=""><h1 class="wm"><i>KHELUM</i><b>HUDDLE</b></h1></div><p class="tagline">Plan sessions. Track players. Talk as a team.</p>${partners()}`;
 
 function nameScreen() {
   const p = myProfile();
@@ -607,7 +609,7 @@ function meScreen() {
     <section class="panel"><h2>Session guide</h2><p class="mute">Every Khelum session has four parts.</p><ol>${K.flow.map(f => `<li>${esc(f)}</li>`).join("")}</ol>
       <details><summary>What each age group works on</summary>${K.ages.map(a => `<h4>${esc(a.label)} · ${esc(a.years)}</h4><p class="small"><b>${esc(a.focus)}.</b> ${a.outcomes.map(esc).join(" ")}</p>`).join("")}</details></section>
     ${API.mode === "demo" ? `<section class="panel"><h2>Demo mode</h2><p class="mute">Everything is saved on this device only. Set up Supabase to share data between coaches (see supabase/SETUP.md).</p><div class="acts"><button class="btn danger" data-act="resetDemo">Reset demo data</button></div></section>` : ""}
-    <footer class="foot">Khelum Huddle · Powered by <b>KBU</b> · Kanchenjunga Buddhist University</footer>`;
+    <footer class="foot">${partners()}<p>Khelum Huddle</p></footer>`;
   const pwf = $("#pwf"); if (pwf) pwf.onsubmit = async e => { e.preventDefault(); try { await API.setPassword($("#np").value); $("#np").value = ""; toast("Password saved"); } catch (err) { toast(err.message || String(err)); } };
   $("#mf").onsubmit = async e => { e.preventDefault(); await save("profiles", ME.id, { full_name: $("#mn").value.trim(), phone: $("#mp").value.trim() }); toast("Saved"); };
   try { const q = window.qrcode(0, "L"); q.addData(url); q.make(); $("#qr").innerHTML = q.createImgTag(5, 8, "QR code for the Khelum Huddle link"); } catch { $("#qr").remove(); }
