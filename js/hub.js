@@ -292,11 +292,40 @@ function sessionRow(s, showGroup = true) {
     ${s.status === "unplanned" && s.date > addDays(today(), 2) ? "" : `<span class="st ${s.status}">${ico(STATUS_ICO[s.status])}<span>${STATUS[s.status]}</span></span>`}</a>`;
 }
 
+// how long until a session, in words a coach reads at a glance
+function countdown(s) {
+  const now = new Date(), st = new Date(`${s.date}T${s.start_time || "00:00"}:00`);
+  const en = s.end_time ? new Date(`${s.date}T${s.end_time}:00`) : new Date(st.getTime() + 3600e3);
+  if (s.date === today() && s.start_time) {
+    if (now >= st && now < en) return ["On now", "live"];
+    if (now >= en) return ["Finished", "over"];
+    const m = Math.round((st - now) / 60000);
+    return [m < 60 ? `In ${m} min` : `In ${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`, "soon"];
+  }
+  if (s.date === today()) return ["Today", "soon"];
+  const d = Math.round((pd(s.date) - pd(today())) / 864e5);
+  return [d === 1 ? "Tomorrow" : `In ${d} days`, ""];
+}
+// the big card for the next session on Home: when, where, and the two things to do
+function nextCard(s) {
+  const g = group(s.group_id) || {}, { n, of } = numberOf(s), ps = playersOf(s.group_id).length, plan = hasPlan(s);
+  const [ki] = KIND_ICO[s.kind] || KIND_ICO.training, [cd, cls] = countdown(s), here = present(s);
+  return `<section class="nextcard" aria-label="Next session">
+    <div class="nctop"><span class="cd ${cls}">${esc(cd)}</span><span class="kind">${ico(ki)}${KINDS[s.kind]}</span></div>
+    <h2><a href="#/s/${s.id}">${esc(g.name || "Session")}</a></h2>
+    <p class="nwhen">${esc(nice(s.date))}${s.start_time ? ` · ${esc(s.start_time)}${s.end_time ? "–" + esc(s.end_time) : ""}` : ""}</p>
+    <p class="nmeta">Session ${n} of ${of}${g.venue ? ` · ${esc(g.venue)}` : ""} · ${here ? `${here}/${ps} here` : `${ps} players`} · ${plan ? `${ico("check")}Plan ready` : "No plan yet"}</p>
+    <div class="acts"><a class="btn ${plan ? "" : "go"}" href="#/s/${s.id}">${ico(plan ? "list" : "edit")}${plan ? "See plan" : "Plan it"}</a><a class="btn ${plan ? "go" : ""}" href="#/s/${s.id}/att">${ico("present")}Attendance</a></div></section>`;
+}
+
 function homeScreen() {
   const p = myProfile(), progs = myPrograms(), t = today();
   const mine = DB.sessions.filter(s => iCoach(s.group_id) && liveGroup(s.group_id));
-  const todays = mine.filter(s => s.date === t).sort((a, b) => a.start_time.localeCompare(b.start_time));
-  const next = mine.filter(s => s.date > t && s.status !== "cancelled").sort((a, b) => (a.date + a.start_time).localeCompare(b.date + b.start_time)).slice(0, 4);
+  const byTime = (a, b) => (a.date + (a.start_time || "")).localeCompare(b.date + (b.start_time || ""));
+  // the next session to get ready for: one today not yet done or cancelled, else the next one ahead
+  const nx = mine.filter(s => s.date >= t && !["done", "cancelled"].includes(s.status)).sort(byTime)[0];
+  const todays = mine.filter(s => s.date === t && s !== nx).sort(byTime);
+  const next = mine.filter(s => s.date > t && s.status !== "cancelled" && s !== nx).sort(byTime).slice(0, 3);
   const toClose = mine.filter(s => s.date < t && s.date >= addDays(t, -14) && ["unplanned", "planned"].includes(s.status));
   let h = `<div class="hi"><h1>Hello, ${esc((p.full_name || "coach").split(" ")[0])}</h1><p class="mute">${myRole() === "none" ? "" : roleBadge(myRole(), "sm")} ${esc(nice(t))}${progs.length === 1 ? " · " + esc(progs[0].name) : ""}</p></div>`;
   if (!progs.length) {
@@ -308,12 +337,13 @@ function homeScreen() {
     const all = myPrograms(true), n = k => all.filter(x => progStatus(x) === k).length;
     h += `<a class="pstrip" href="#/progs">${ico("flag")}<b>Programmes</b>${["running", "upcoming", "past", "archived"].filter(n).map(k => `<span style="--c:${PSTAT[k][1]}">${n(k)} ${PSTAT[k][0].toLowerCase()}</span>`).join("") || `<span style="--c:var(--mute)">none yet</span>`}<span class="chev">›</span></a>`;
   }
+  if (nx) h += nextCard(nx);
   const myRoles = (DB.program_roles || []).filter(r => r.user_id === ME.id && !r.done).sort((a, b) => (a.due || "9").localeCompare(b.due || "9"));
   if (myRoles.length) h += `${hd("flag", "My roles", "var(--berry)", "h2", "sh")}<ul class="plist roles card">${myRoles.map(r => roleRow(r, true)).join("")}</ul>`;
   if (myGroups().length || !progs.some(x => isDriver(x.id))) {
     if (todays.length) h += `${hd("sun", "Today", "var(--amber)", "h2", "sh")}${todays.map(s => sessionRow(s)).join("")}`;
     if (toClose.length) h += `${hd("check", "To finish", "var(--cone)", "h2", "sh")}<p class="mute small">Past sessions not marked done or cancelled.</p>${toClose.map(s => sessionRow(s)).join("")}`;
-    h += `${hd("cal", "Coming up", "var(--sky)", "h2", "sh")}${next.length ? next.map(s => sessionRow(s)).join("") : `<p class="mute">Nothing scheduled.</p>`}`;
+    h += `${hd("cal", "Coming up", "var(--sky)", "h2", "sh")}${next.length ? next.map(s => sessionRow(s)).join("") : `<p class="mute">Nothing else scheduled.</p>`}`;
     if (!myGroups().length) h += empty("You have no grid yet.", progs.filter(x => roleIn(x.id) === "coach").length ? `<a class="btn go" href="#/groups">${ico("plus")}Create your team</a>` : "");
   }
   const led = progs.filter(x => isDriver(x.id) && progStatus(x) !== "past"); // finished ones live on the Programmes page
@@ -737,7 +767,7 @@ function sessionScreen(sid) {
 
   // attendance
   const here = ps.filter(x => att[x.id]).length;
-  h += `<section class="panel"><div class="row">${hd("present", "Attendance")}<span class="big">${here}<small>/${ps.length}</small></span></div>
+  h += `<section class="panel" id="att"><div class="row">${hd("present", "Attendance")}<span class="big">${here}<small>/${ps.length}</small></span></div>
     ${ps.length ? `${ed ? `<div class="acts0">${here < ps.length ? `<button class="btn sm ${here ? "" : "go"}" data-act="allHere" data-sid="${sid}">${ico("check")}Mark all here</button>` : ""}${here ? `<button class="btn sm" data-act="noneHere" data-sid="${sid}">${ico("x")}Clear all</button>` : ""}</div>${here === ps.length ? `<p class="mute small">Untick anyone who is missing.</p>` : ""}` : ""}
     <ul class="att">${ps.map(x => {
       const note = DB.player_notes.find(nt => nt.player_id === x.id && nt.date === s.date);
@@ -1491,7 +1521,7 @@ function render() {
   const [r, a, b] = ROUTE, y = window.scrollY, same = render.last === location.hash;
   ({ home: homeScreen, groups: groupsScreen, p: () => programScreen(a, b), progs: programsScreen, g: () => groupScreen(a, b), s: () => sessionScreen(a), plan: () => planScreen(a, b), ai: () => aiScreen(a), pl: () => playerScreen(a), lib: libraryScreen, chat: () => a ? chatScreen(a) : chatListScreen(), me: meScreen }[r] || homeScreen)();
   fillFiles(view);
-  if (same) window.scrollTo(0, y); else window.scrollTo(0, 0);
+  if (same) window.scrollTo(0, y); else if (r === "s" && b === "att" && $("#att")) $("#att").scrollIntoView(); else window.scrollTo(0, 0);
   render.last = location.hash;
 }
 
