@@ -125,8 +125,12 @@ for a in raw:
     }
     merged[key] = m; order.append(key)
 
+# Watermarked diagrams replaced by our own drawings (tools/diagrams.js)
+REPLACE_IMG = {'img/3e4061bc97c6.jpg': 'img/draw-1v1-defending.jpg', 'img/334c2f715f22.jpg': 'img/draw-2v2-defending.jpg', 'img/f081df650006.jpg': 'img/draw-2v1-2v2-attacking.jpg'}
+
 acts = []
 for k in order:
+    merged[k]["images"] = [REPLACE_IMG.get(i, i) for i in merged[k]["images"]]
     m = merged[k]
     for f in ("instructions", "coaching", "progression"):
         m[f] = norm_lines(m[f])

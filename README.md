@@ -25,4 +25,5 @@ The age-group focus, outcomes and coach emphasis come from *KF_ Session topic an
 - `data/activities.js`: activities extracted from the *KF_ Logbook* documents
 - `data/khelum.js`: age groups, topics (reflection questions, what to look for, takeaways) and Laws of the Game. Edit this to change the guidance.
 - `img/`: set-up diagrams from the logbooks
+- `tools/diagrams.js`: draws our own set-up diagrams (used in place of three watermarked ones): `node tools/diagrams.js`
 - `tools/`: scripts used to extract the logbooks (`python3 tools/extract.py <docx folder> <out>` then `python3 tools/curate.py <out>/activities.raw.json data/activities.js`). Age-group tags per activity are set in `tools/curate.py`.
