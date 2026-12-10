@@ -1,0 +1,75 @@
+# Put Khelum Hub online with Supabase
+
+Until these steps are done, Khelum Hub runs in **demo mode**: sample people and data, saved only on the phone or laptop in use. Going live takes about 20 minutes and needs no coding.
+
+Supabase's free plan is enough for a pilot (500 MB database, 1 GB of files, 50,000 monthly users).
+
+## 1. Create the project
+
+1. Sign up at [supabase.com](https://supabase.com) and click **New project**.
+2. Name it `khelum-hub`, set a database password (keep it safe) and pick the region nearest to you (for Sikkim: Mumbai, `ap-south-1`).
+
+## 2. Create the tables and rules
+
+1. In the project, open **SQL Editor** → **New query**.
+2. Paste the whole of [`schema.sql`](schema.sql) and click **Run**. It should end with "Success. No rows returned".
+
+This creates the tables, the role rules (who can see and change what), a private `media` storage bucket for photos, PDFs and videos (50 MB per file), and live chat. Running it again later is safe.
+
+## 3. Turn on sign-in by email code
+
+1. **Authentication → Sign In / Providers → Email**: make sure Email is enabled.
+2. **Authentication → Emails → Templates**: edit both **Magic Link** and **Confirm signup** so the email contains the code. For example:
+
+   ```html
+   <h2>Your Khelum Hub code</h2>
+   <p>Enter this code in the app: <b style="font-size:24px">{{ .Token }}</b></p>
+   <p>It works for one hour. If you did not ask for it, ignore this email.</p>
+   ```
+
+3. **Authentication → URL Configuration**: set **Site URL** to the app's address, for example `https://designili.github.io/khelum_coaching_session_plan/`.
+4. **Emails for more than a few people:** Supabase's built-in email sender only sends a few emails an hour and is meant for testing. Before inviting coaches, add your own email service under **Authentication → Emails → SMTP Settings**. Any SMTP provider works: Brevo, Resend, Amazon SES, or a Google Workspace account.
+
+## 4. Connect the app
+
+1. Open **Project Settings → API** (or **Data API**). Copy the **Project URL** and the **anon public** key (newer projects call it the **publishable** key).
+2. Paste both into [`js/config.js`](../js/config.js):
+
+   ```js
+   window.HUB_CONFIG = {
+     SUPABASE_URL: "https://abcdefgh.supabase.co",
+     SUPABASE_ANON_KEY: "eyJhbGciOi...",
+   };
+   ```
+
+3. Commit and push. GitHub Pages updates in a minute or two.
+
+The anon key is safe to publish: what each person can see is decided by the rules in `schema.sql`, not by the key. **Never** put the `service_role` or secret key in the app.
+
+## 5. Make yourself the admin
+
+1. Open the app, sign in with your email and enter the code.
+2. Back in Supabase, open **SQL Editor** and run, with your own email:
+
+   ```sql
+   update public.profiles set is_admin = true where email = 'you@example.org';
+   ```
+
+3. Reload the app. You can now create programmes and invite drivers and coaches.
+
+## How people join
+
+- **Admin** creates a programme (for example *Winter MCFC Program TNA*) and invites its **driver** by email.
+- The **driver** creates groups, builds each group's calendar (first date, days, time, number of sessions), and invites **grid coaches** by email, optionally straight into a group. Drivers can also release coaches.
+- Invited people open the app link, sign in with the **same email**, and join automatically.
+- A grid coach can also create their own team in a programme they belong to.
+
+| Role | Sees | Can change |
+|---|---|---|
+| Admin | Everything | Everything, including creating programmes and drivers |
+| Driver | All groups, players, sessions and notes in their programme | Groups, calendars, coaches (invite, assign, release) |
+| Grid coach | Their own groups' players, sessions and notes; programme chat | Their groups: players, attendance, plans, notes, session type |
+
+## Backups
+
+The free plan does not keep daily backups. Once a month, or before a big change, open **Database → Backups** on a paid plan, or export each table as CSV from **Table Editor**.

@@ -1,8 +1,8 @@
 {
-  "name": "Khelum session planner",
-  "short_name": "Khelum Plan",
-  "description": "Plan age-based football sessions: warm-up, core activity, reflection and takeaway.",
-  "start_url": "./#plan",
+  "name": "Khelum Hub",
+  "short_name": "Khelum Hub",
+  "description": "Plan sessions, track players and talk as a team. Powered by KBU, Kanchenjunga Buddhist University.",
+  "start_url": "./#/home",
   "scope": "./",
   "display": "standalone",
   "background_color": "#f3f5f1",

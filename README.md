@@ -1,46 +1,59 @@
-# Khelum session planner
+# Khelum Hub
 
-A simple web app for Khelum coaches to plan age-based football sessions.
+Plan sessions. Track players. Talk as a team.
+*Powered by KBU · Kanchenjunga Buddhist University*
 
-**Public link (once GitHub Pages is on):** https://designili.github.io/khelum_coaching_session_plan/
+Khelum Hub is a phone-first app for Khelum football programmes. Coaches plan age-based sessions from the Khelum library, take attendance, keep notes on each player, and chat with their programme. Drivers and admins see what is being done each day and over the whole programme.
 
-Anyone can open it on a phone or computer with no sign-in. Coaches can install it on their home screen and it then works offline on the field.
+**Link (once GitHub Pages is on):** https://designili.github.io/khelum_coaching_session_plan/
 
-### Turning on the public link (one time)
-1. On GitHub, open the repository's **Settings → Pages**.
-2. Under **Build and deployment**, choose **Deploy from a branch**, branch `claude/compassionate-cannon-51xk94`, folder `/ (root)`, and press **Save**.
-3. After a minute or two the site is live at the link above. Every push to that branch updates it.
+## Two modes
 
-When you change any file, bump `VERSION` in `sw.js` so installed copies pick up the update.
+- **Demo mode** (now): sample people and data stay on the device in use. Open the link and pick a person (admin, driver, grid coach or an invited coach) to see the app as them.
+- **Live mode**: everyone signs in with an email code and shares one database. To turn it on, follow [supabase/SETUP.md](supabase/SETUP.md), then paste two keys into [js/config.js](js/config.js).
 
-## How coaches use it
+## Roles
 
-1. **Make a profile** the first time the app opens (name, coach or head coach, programme). No sign-in is needed for the pilot.
-2. **Groups:** add each group they coach: name, school, age group, training days and time, players, and a **term plan** that sets the life-skill topic and football theme for each week.
-3. **Schedule:** every week shows each group's sessions. Tap one and choose:
-   - **Complete session plan**: a full session for the group's age and that week's topic, in the Khelum flow (warm-up, core activity, reflection, closing takeaway); or
-   - **Pick and choose**: start empty and add activities from the library.
-   Then swap, add or remove activities, change minutes, edit questions, tick **attendance**, write **notes** and **Mark as done**.
-4. **Activities:** all 55 drills and fun games from the logbooks, with set-up diagrams, steps, coaching points and progressions.
-5. **Dashboard:** sessions done vs due, sessions not marked, attendance, hours coached, and topics and themes covered, for today, this week, last week, this month, 90 days or any dates. A head coach with the head coach code sees every coach, with a per-coach table.
-6. **Profile:** sync settings, coach code (to restore on a new phone), backup, and **Share the app** (link and QR code).
-7. **Share plan** sends another coach a link that opens a copy of a session.
+- **Admin**: the whole organisation. Creates programmes (for example *Winter MCFC Program TNA*) and invites drivers.
+- **Driver**: lead of a programme. Sees every group and coach in it, creates groups, builds calendars, invites, assigns and releases coaches.
+- **Grid coach**: runs one or more groups and the kids in them. Can also create their own team.
 
-### Offline and sync
+The database enforces these rules itself (row level security in [supabase/schema.sql](supabase/schema.sql)), not just the app.
 
-Everything is saved on the phone first and works with no internet. When a **sync link** and **team code** are set on the Profile page, changes go to a shared Google Sheet whenever the phone is online; the pill under the title shows "Synced", "changes waiting" or "Offline". Set-up steps: [server/SETUP.md](server/SETUP.md).
+## What coaches do
 
-The age-group focus, outcomes and coach emphasis come from *KF_ Session topic and rules*.
+- **Groups**: team name, age group (U8 to adults), boys, girls or mixed, maximum players, level (beginner, foundation, advanced), venue.
+- **Players**: upload a CSV with full name and gender (a template is in the app), or add players one by one. Names already in the group are skipped.
+- **Calendar**: the driver sets the first date, days, start and end time and number of sessions. Each session shows "Session 3 of 18". The coach sets its type: onboarding, training or game day.
+- **Session plan**: one tap for a full Khelum plan (warm-up, core activity, reflection, takeaway) for the group's age, life-skill topic and football theme. Or pick drills from the library one by one, or upload photos or a PDF of a written plan.
+- **Attendance and notes**: tick who came, add a note on any player for the day, and write session notes. Mark the session done.
+- **Library**: 55 Khelum drills and games with set-up diagrams, plus drills any coach adds with photos or PDFs.
+- **Chat**: one chat per programme, with photos, PDFs and videos up to 50 MB.
+- **Home**: today's sessions, past sessions still to finish, and what's next. Drivers and admins also see sessions done against those due, attendance, and plans ready for the next 7 days, per group, by week, month or whole programme.
+
+Everything works offline. Changes are saved on the phone and sent when it is back online; the header shows "Offline" and how many changes are waiting.
+
+## Turning on the link (one time)
+
+1. On GitHub, open **Settings → Pages**.
+2. Under **Build and deployment** choose **Deploy from a branch**, branch `claude/compassionate-cannon-51xk94`, folder `/ (root)`, and **Save**.
+3. After a minute or two the app is live at the link above. Every push to that branch updates it. Bump `VERSION` in `sw.js` when files change so installed copies update.
 
 ## Files
 
-- `index.html`, `app.js`: the app
-- `store.js`: saving on the phone and syncing
-- `server/Code.gs`, `server/SETUP.md`: the Google Sheet sync server and how to set it up
+- `index.html`: page and styles
+- `js/hub.js`: screens and actions
+- `js/api.js`: data layer: Supabase (live) or this device (demo), with offline queue
+- `js/config.js`: Supabase project URL and anon key (empty = demo mode)
+- `js/seed.js`: demo data
+- `supabase/schema.sql`, `supabase/SETUP.md`: database, roles, storage and set-up steps
 - `data/activities.js`: activities extracted from the *KF_ Logbook* documents
-- `data/khelum.js`: age groups, topics (reflection questions, what to look for, takeaways) and Laws of the Game. Edit this to change the guidance.
-- `img/`: set-up diagrams from the logbooks
-- `manifest.webmanifest`, `sw.js`, `icons/`: make it an installable app that works offline
-- `lib/qrcode.js`: QR code generator (Kazuhiko Arase, MIT licence)
-- `tools/diagrams.js`: draws our own set-up diagrams (used in place of three watermarked ones): `node tools/diagrams.js`
-- `tools/`: scripts used to extract the logbooks (`python3 tools/extract.py <docx folder> <out>` then `python3 tools/curate.py <out>/activities.raw.json data/activities.js`). Age-group tags per activity are set in `tools/curate.py`.
+- `data/khelum.js`: age-group focus and outcomes (from *KF_ Session topic and rules*), life-skill topics with reflection questions and takeaways. Edit to change the guidance.
+- `img/`: set-up diagrams
+- `lib/supabase.js` (supabase-js 2.45.4, MIT), `lib/qrcode.js` (Kazuhiko Arase, MIT)
+- `manifest.webmanifest`, `sw.js`, `icons/`: installable app that works offline
+- `tools/`: scripts that extracted the logbooks and drew replacement diagrams
+
+## Branding
+
+The app shows "Powered by KBU · Kanchenjunga Buddhist University" as text. Check that KBU is happy with this wording before launch. To add KBU's official logo, put the file in `icons/` and add it next to the text in `index.html` and in the sign-in screen (`brand()` in `js/hub.js`).
