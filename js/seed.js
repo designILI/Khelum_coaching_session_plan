@@ -29,7 +29,7 @@ window.HubSeed = function () {
       stamp({ id: nid(), program_id: PROG, user_id: KARMA, role: "coach" }),
     ],
     groups: [
-      stamp({ id: G1, program_id: PROG, name: "Snow Leopards", age_group: "U10", gender: "mixed", max_players: 16, level: "beginner", venue: "Paljor Stadium, ground B", created_by: DRIVER }),
+      stamp({ id: G1, program_id: PROG, name: "Snow Leopards", age_group: "U8,U10", grade: "Class 2–4", gender: "mixed", max_players: 16, level: "beginner", venue: "Paljor Stadium, ground B", created_by: DRIVER }),
       stamp({ id: G2, program_id: PROG, name: "Red Pandas", age_group: "U12", gender: "girls", max_players: 14, level: "foundation", venue: "School ground", created_by: DRIVER }),
     ],
     group_coaches: [stamp({ id: nid(), group_id: G1, user_id: PEMA }), stamp({ id: nid(), group_id: G2, user_id: KARMA })],

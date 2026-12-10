@@ -15,21 +15,21 @@ Khelum Huddle is a phone-first app for Khelum football programmes. Coaches plan 
 ## Roles
 
 - **Admin**: the whole organisation. Creates programmes (for example *Winter MCFC Program TNA*) and invites drivers.
-- **Driver**: lead of a programme. Sees every group and coach in it, creates groups, builds calendars, invites, assigns and releases coaches.
-- **Grid coach**: runs one or more groups and the kids in them. Can also create their own team.
+- **Driver**: lead of a programme. Sees every grid and coach in it, creates grids, builds calendars, invites, assigns and releases coaches.
+- **Grid coach**: runs one or more grids and the kids in them. Can also create their own team.
 
 The database enforces these rules itself (row level security in [supabase/schema.sql](supabase/schema.sql)), not just the app.
 
 ## What coaches do
 
-- **Groups**: team name, age group (U8 to adults), boys, girls or mixed, maximum players, level (beginner, foundation, advanced), venue.
-- **Players**: upload a CSV with full name and gender (a template is in the app), or add players one by one. Names already in the group are skipped.
+- **Grids**: grid name, one or more age bands (U6 to adults, or none for any age), an optional grade or class, boys, girls or mixed, maximum players, level (beginner, foundation, advanced), venue.
+- **Players**: upload a CSV with full name and gender (a template is in the app), or add players one by one. Names already in the grid are skipped.
 - **Calendar**: the driver sets the first date, days, start and end time and number of sessions. Each session shows "Session 3 of 18". The coach sets its type: onboarding, training or game day.
-- **Session plan**: one tap for a full Khelum plan (warm-up, core activity, reflection, takeaway) for the group's age, life-skill topic and football theme. Or pick drills from the library one by one, or upload photos or a PDF of a written plan.
+- **Session plan**: one tap for a full Khelum plan (warm-up, core activity, reflection, takeaway) for the grid's ages, life-skill topic and football theme. Or pick drills from the library one by one, or upload photos or a PDF of a written plan.
 - **Attendance and notes**: tick who came, add a note on any player for the day, and write session notes. Mark the session done.
 - **Library**: 55 Khelum drills and games with set-up diagrams, plus drills any coach adds with photos or PDFs.
 - **Chat**: one chat per programme, with photos, PDFs and videos up to 50 MB.
-- **Home**: today's sessions, past sessions still to finish, and what's next. Drivers and admins also see sessions done against those due, attendance, and plans ready for the next 7 days, per group, by week, month or whole programme.
+- **Home**: today's sessions, past sessions still to finish, and what's next. Drivers and admins also see sessions done against those due, attendance, and plans ready for the next 7 days, per grid, by week, month or whole programme.
 
 Everything works offline. Changes are saved on the phone and sent when it is back online; the header shows "Offline" and how many changes are waiting.
 

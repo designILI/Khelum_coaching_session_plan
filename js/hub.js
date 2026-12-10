@@ -7,8 +7,12 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 const view = $("#view");
 
 // ---------- words ----------
-const AGES = ["U8", "U10", "U12", "U13", "U15", "U17", "Adults"];
-const AGE_LABEL = { U8: "U8", U10: "U10", U12: "U11–U12", U13: "U13", U15: "U14–U15", U17: "U16–U17", Adults: "Adults" };
+// age bands a grid can mix freely; stored in groups.age_group as a comma list ("U8,U10"), empty = any age
+const AGES = ["U6", "U8", "U10", "U12", "U14", "U16", "U18", "Adults"];
+const AGE_LABEL = { U6: "U6", U8: "U8", U10: "U10", U12: "U12", U13: "U13", U14: "U14", U15: "U15", U16: "U16", U17: "U17", U18: "U18", Adults: "Adults" };
+const agesOf = g => String((g && g.age_group) || "").split(",").map(x => x.trim()).filter(Boolean);
+const ageText = g => agesOf(g).map(a => AGE_LABEL[a] || a).join(", ") || "All ages";
+const gridTags = g => `${tag(ageText(g))}${g.grade ? tag(g.grade) : ""}${tag(GENDERS[g.gender])}${tag(cap(g.level), "k")}`;
 const LEVELS = ["beginner", "foundation", "advanced"];
 const GENDERS = { boys: "Boys", girls: "Girls", mixed: "Mixed" };
 const PGENDER = { male: "Boy", female: "Girl", other: "Other" };
@@ -59,7 +63,13 @@ const allActs = () => [...BUILT, ...DB.library_items.map(custom)];
 const act = id => allActs().find(a => a.id === id);
 
 // ---------- session planner ----------
-const planAge = a => ["U8", "U10", "U12"].includes(a) ? a : "U13";
+// the drill library is tagged U8, U10, U12, U13: plan for the youngest band in the grid
+const planAge = a => {
+  const order = ["U6", "U8", "U10", "U12", "U13", "U14", "U15", "U16", "U17", "U18", "Adults"];
+  const list = String(a || "").split(",").map(x => x.trim()).filter(x => order.includes(x)).sort((x, y) => order.indexOf(x) - order.indexOf(y));
+  const y = list[0] || "U10";
+  return ["U6", "U8"].includes(y) ? "U8" : ["U10", "U12"].includes(y) ? y : "U13";
+};
 const young = a => ["U8", "U10"].includes(planAge(a));
 const TOPICS = Object.keys(K.topics);
 function topicBits(p) {
@@ -235,7 +245,7 @@ function homeScreen() {
     h += `<h2 class="sh">Today</h2>${todays.length ? todays.map(s => sessionRow(s)).join("") : `<p class="mute">No sessions today.</p>`}`;
     if (toClose.length) h += `<h2 class="sh">To finish</h2><p class="mute small">Past sessions not marked done or cancelled.</p>${toClose.map(s => sessionRow(s)).join("")}`;
     h += `<h2 class="sh">Coming up</h2>${next.length ? next.map(s => sessionRow(s)).join("") : `<p class="mute">Nothing scheduled.</p>`}`;
-    if (!myGroups().length) h += empty("You have no group yet.", progs.filter(x => roleIn(x.id) === "coach").length ? `<a class="btn go" href="#/groups">Create your team</a>` : "");
+    if (!myGroups().length) h += empty("You have no grid yet.", progs.filter(x => roleIn(x.id) === "coach").length ? `<a class="btn go" href="#/groups">Create your team</a>` : "");
   }
   for (const pr of progs.filter(x => isDriver(x.id))) h += trackPanel(pr);
   view.innerHTML = h;
@@ -260,43 +270,44 @@ function trackPanel(pr) {
       <div class="kpi"><b>${att.length ? Math.round(att.reduce((a, r) => a + r.att, 0) / att.length) + "%" : "–"}</b><span>attendance</span></div>
       <div class="kpi"><b>${sum("ready")}<small>/${sum("up")}</small></b><span>plans ready, next 7 days</span></div></div>
     ${todayAll.length ? `<h3 class="sh3">Today</h3>${todayAll.map(s => sessionRow(s)).join("")}` : ""}
-    <div class="scroll"><table class="t"><thead><tr><th>Group</th><th>Coach</th><th class="n">Done</th><th class="n">Attend.</th><th>Last done</th></tr></thead><tbody>
-    ${rows.map(r => `<tr data-href="#/g/${r.g.id}"><td><a href="#/g/${r.g.id}">${esc(r.g.name)}</a></td><td>${coachesOf(r.g.id).map(nameOf).map(esc).join(", ") || `<span class="warn">none</span>`}</td><td class="n">${r.done}/${r.due}</td><td class="n">${r.att == null ? "–" : r.att + "%"}</td><td>${r.last ? esc(nice(r.last)) : "–"}</td></tr>`).join("") || `<tr><td colspan="5" class="mute">No groups yet.</td></tr>`}
+    <div class="scroll"><table class="t"><thead><tr><th>Grid</th><th>Coach</th><th class="n">Done</th><th class="n">Attend.</th><th>Last done</th></tr></thead><tbody>
+    ${rows.map(r => `<tr data-href="#/g/${r.g.id}"><td><a href="#/g/${r.g.id}">${esc(r.g.name)}</a></td><td>${coachesOf(r.g.id).map(nameOf).map(esc).join(", ") || `<span class="warn">none</span>`}</td><td class="n">${r.done}/${r.due}</td><td class="n">${r.att == null ? "–" : r.att + "%"}</td><td>${r.last ? esc(nice(r.last)) : "–"}</td></tr>`).join("") || `<tr><td colspan="5" class="mute">No grids yet.</td></tr>`}
     </tbody></table></div></section>`;
 }
 
 function groupsScreen() {
   const progs = myPrograms();
-  let h = `<div class="row"><h1>Groups</h1>${isAdmin() ? `<button class="btn" data-act="newProgram">New programme</button>` : ""}</div>`;
+  let h = `<div class="row"><h1>Grids</h1>${isAdmin() ? `<button class="btn" data-act="newProgram">New programme</button>` : ""}</div>`;
   if (!progs.length) h += empty(isAdmin() ? "Create a programme first." : `You are not in a programme yet. Ask your driver or admin to invite ${esc(ME.email)}.`);
   for (const pr of progs) {
     const role = roleIn(pr.id), gs = DB.groups.filter(g => g.program_id === pr.id && (isDriver(pr.id) || iCoach(g.id)));
     h += `<section class="prog"><div class="row"><div><h2>${esc(pr.name)}</h2><p class="mute small">${ROLE[role]}${pr.start_date ? ` · ${esc(niceY(pr.start_date))} – ${esc(niceY(pr.end_date))}` : ""}</p></div>
-      <div class="acts0">${isDriver(pr.id) ? `<a class="btn sm" href="#/p/${pr.id}">Manage</a>` : ""}<button class="btn sm go" data-act="newGroup" data-pid="${pr.id}">New group</button></div></div>
-      <div class="gcards">${gs.map(gcard).join("") || `<p class="mute">No groups yet.</p>`}</div></section>`;
+      <div class="acts0">${isDriver(pr.id) ? `<a class="btn sm" href="#/p/${pr.id}">Manage</a>` : ""}<button class="btn sm go" data-act="newGroup" data-pid="${pr.id}">New grid</button></div></div>
+      <div class="gcards">${gs.map(gcard).join("") || `<p class="mute">No grids yet.</p>`}</div></section>`;
   }
   view.innerHTML = h;
 }
 function gcard(g) {
   const n = playersOf(g.id).length, nx = sessionsOf(g.id).find(s => s.date >= today() && s.status !== "cancelled");
   return `<a class="gcard" href="#/g/${g.id}"><h3>${esc(g.name)}</h3>
-    <p>${tag(AGE_LABEL[g.age_group] || g.age_group)}${tag(GENDERS[g.gender])}${tag(cap(g.level), "k")}</p>
+    <p>${gridTags(g)}</p>
     <p class="mute small">${n}/${g.max_players} players · ${coachesOf(g.id).map(nameOf).map(esc).join(", ") || "no coach yet"}</p>
     <p class="small">${nx ? `Next: ${esc(when(nx.date))} ${esc(nx.start_time)} · ${KINDS[nx.kind]}` : "No upcoming sessions"}</p></a>`;
 }
 
 function groupForm(g, pid) {
-  g = g || { name: "", age_group: "U10", gender: "mixed", max_players: 20, level: "beginner", venue: "" };
-  return `<form id="gf">${dhead(g.id ? "Edit group" : "New group", esc(program(pid || g.program_id)?.name || ""))}
-    <label class="l" for="gn">Team name</label><input id="gn" required maxlength="60" value="${esc(g.name)}" placeholder="e.g. Snow Leopards">
-    <label class="l">Age group</label>${chips("age", Object.fromEntries(AGES.map(a => [a, AGE_LABEL[a]])), g.age_group)}
+  g = g || { name: "", age_group: "", grade: "", gender: "mixed", max_players: 20, level: "beginner", venue: "" };
+  return `<form id="gf">${dhead(g.id ? "Edit grid" : "New grid", esc(program(pid || g.program_id)?.name || ""))}
+    <label class="l" for="gn">Grid name</label><input id="gn" required maxlength="60" value="${esc(g.name)}" placeholder="e.g. Snow Leopards">
+    <label class="l">Ages <span class="mute small">(choose one or more, or none for any age)</span></label>${chips("age", Object.fromEntries(AGES.map(a => [a, AGE_LABEL[a]])), agesOf(g), true)}
+    <label class="l" for="ggr">Grade or class <span class="mute small">(optional)</span></label><input id="ggr" maxlength="60" value="${esc(g.grade || "")}" placeholder="e.g. Class 4–5">
     <label class="l">Players</label>${chips("gender", GENDERS, g.gender)}
     <label class="l">Level</label>${chips("level", Object.fromEntries(LEVELS.map(l => [l, cap(l)])), g.level)}
     <div class="row2"><div><label class="l" for="gm">Max players</label><input id="gm" type="number" min="1" max="200" required value="${g.max_players}"></div>
     <div><label class="l" for="gv">Venue</label><input id="gv" maxlength="80" value="${esc(g.venue)}" placeholder="Ground"></div></div>
-    <div class="acts"><button class="btn go">${g.id ? "Save" : "Create group"}</button></div></form>`;
+    <div class="acts"><button class="btn go">${g.id ? "Save" : "Create grid"}</button></div></form>`;
 }
-function readGroup(d) { return { name: $("#gn", d).value.trim(), age_group: chipVal(d, "age"), gender: chipVal(d, "gender"), level: chipVal(d, "level"), max_players: +$("#gm", d).value, venue: $("#gv", d).value.trim() }; }
+function readGroup(d) { return { name: $("#gn", d).value.trim(), age_group: chipVal(d, "age").join(","), grade: $("#ggr", d).value.trim(), gender: chipVal(d, "gender"), level: chipVal(d, "level"), max_players: +$("#gm", d).value, venue: $("#gv", d).value.trim() }; }
 
 // ---------- programme ----------
 function programScreen(pid) {
@@ -304,9 +315,9 @@ function programScreen(pid) {
   const drv = isDriver(pid), members = DB.program_members.filter(m => m.program_id === pid);
   const gs = DB.groups.filter(g => g.program_id === pid);
   const inv = DB.invites.filter(i => i.program_id === pid && !i.accepted_at);
-  let h = `${back("#/groups", "Groups")}<div class="row"><div><h1>${esc(pr.name)}</h1><p class="mute">${pr.start_date ? `${esc(niceY(pr.start_date))} – ${esc(niceY(pr.end_date))}` : "No dates set"}${pr.description ? " · " + esc(pr.description) : ""}</p></div>
+  let h = `${back("#/groups", "Grids")}<div class="row"><div><h1>${esc(pr.name)}</h1><p class="mute">${pr.start_date ? `${esc(niceY(pr.start_date))} – ${esc(niceY(pr.end_date))}` : "No dates set"}${pr.description ? " · " + esc(pr.description) : ""}</p></div>
     ${drv ? `<button class="btn sm" data-act="editProgram" data-pid="${pid}">Edit</button>` : ""}</div>`;
-  h += `<section class="panel"><div class="row"><h2>Groups</h2><button class="btn sm go" data-act="newGroup" data-pid="${pid}">New group</button></div><div class="gcards">${gs.map(gcard).join("") || `<p class="mute">No groups yet.</p>`}</div></section>`;
+  h += `<section class="panel"><div class="row"><h2>Grids</h2><button class="btn sm go" data-act="newGroup" data-pid="${pid}">New grid</button></div><div class="gcards">${gs.map(gcard).join("") || `<p class="mute">No grids yet.</p>`}</div></section>`;
   h += `<section class="panel"><div class="row"><h2>People</h2>${drv ? `<button class="btn sm go" data-act="invite" data-pid="${pid}">Invite</button>` : ""}</div>
     <ul class="plist">${members.sort((a, b) => a.role.localeCompare(b.role) || nameOf(a.user_id).localeCompare(nameOf(b.user_id))).map(m => {
       const theirs = gs.filter(g => coachesOf(g.id).includes(m.user_id)).map(g => g.name);
@@ -320,7 +331,7 @@ function programScreen(pid) {
 }
 function programForm(p) {
   p = p || { name: "", description: "", start_date: today(), end_date: addDays(today(), 56) };
-  return `<form id="pf">${dhead(p.id ? "Edit programme" : "New programme", "A camp, league or term, with its own groups, coaches and chat.")}
+  return `<form id="pf">${dhead(p.id ? "Edit programme" : "New programme", "A camp, league or term, with its own grids, coaches and chat.")}
     <label class="l" for="pn">Name</label><input id="pn" required maxlength="80" value="${esc(p.name)}" placeholder="e.g. Winter MCFC Program TNA">
     <div class="row2"><div><label class="l" for="ps">Starts</label><input id="ps" type="date" value="${esc(p.start_date || "")}"></div><div><label class="l" for="pe">Ends</label><input id="pe" type="date" value="${esc(p.end_date || "")}"></div></div>
     <label class="l" for="pdsc">About (optional)</label><input id="pdsc" maxlength="140" value="${esc(p.description)}">
@@ -332,8 +343,8 @@ function groupScreen(gid, tab = "sessions") {
   const g = group(gid); if (!g) return notFound();
   const pr = program(g.program_id) || {}, ed = canEdit(gid);
   const n = playersOf(gid).length;
-  let h = `${back("#/groups", pr.name || "Groups")}<div class="ghead"><h1>${esc(g.name)}</h1>
-    <p>${tag(AGE_LABEL[g.age_group] || g.age_group)}${tag(GENDERS[g.gender])}${tag(cap(g.level), "k")}${tag(`${n}/${g.max_players} players`)}</p></div>
+  let h = `${back("#/groups", pr.name || "Grids")}<div class="ghead"><h1>${esc(g.name)}</h1>
+    <p>${gridTags(g)}${tag(`${n}/${g.max_players} players`)}</p></div>
     <nav class="seg3">${[["sessions", "Sessions"], ["players", "Players"], ["info", "Info"]].map(([k, l]) => `<a href="#/g/${gid}/${k}" aria-current="${tab === k}">${l}</a>`).join("")}</nav>`;
   if (tab === "players") {
     const ps = playersOf(gid);
@@ -347,12 +358,12 @@ function groupScreen(gid, tab = "sessions") {
   } else if (tab === "info") {
     const cs = coachesOf(gid), drv = isDriver(g.program_id);
     const pool = DB.program_members.filter(m => m.program_id === g.program_id && !cs.includes(m.user_id));
-    h += `<section class="panel"><dl class="dl"><dt>Programme</dt><dd>${esc(pr.name)}</dd><dt>Age group</dt><dd>${esc(AGE_LABEL[g.age_group] || g.age_group)}</dd><dt>Players</dt><dd>${GENDERS[g.gender]}, up to ${g.max_players}</dd><dt>Level</dt><dd>${cap(g.level)}</dd><dt>Venue</dt><dd>${esc(g.venue) || "–"}</dd></dl>
+    h += `<section class="panel"><dl class="dl"><dt>Programme</dt><dd>${esc(pr.name)}</dd><dt>Ages</dt><dd>${esc(ageText(g))}</dd>${g.grade ? `<dt>Grade</dt><dd>${esc(g.grade)}</dd>` : ""}<dt>Players</dt><dd>${GENDERS[g.gender]}, up to ${g.max_players}</dd><dt>Level</dt><dd>${cap(g.level)}</dd><dt>Venue</dt><dd>${esc(g.venue) || "–"}</dd></dl>
       ${ed ? `<div class="acts"><button class="btn" data-act="editGroup" data-gid="${gid}">Edit</button></div>` : ""}</section>
       <section class="panel"><h2>Coaches</h2><ul class="plist">${cs.map(u => `<li><span class="av">${esc(initials(u))}</span><span class="grow"><b>${esc(nameOf(u))}</b><small>${esc(prof(u).email)}</small></span>${drv ? `<button class="btn sm" data-act="unassign" data-gid="${gid}" data-uid="${u}">Remove</button>` : ""}</li>`).join("") || `<li class="mute">No coach yet.</li>`}</ul>
       ${drv && pool.length ? `<div class="row2 mt"><select id="addC">${pool.map(m => `<option value="${m.user_id}">${esc(nameOf(m.user_id))} (${ROLE[m.role]})</option>`).join("")}</select><button class="btn" data-act="assign" data-gid="${gid}">Add coach</button></div>` : ""}
       ${drv ? `<p class="mute small">To add someone new, invite them from the <a href="#/p/${g.program_id}">programme page</a>.</p>` : ""}</section>
-      ${drv ? `<div class="acts"><button class="btn danger" data-act="delGroup" data-gid="${gid}">Delete group</button></div>` : ""}`;
+      ${drv ? `<div class="acts"><button class="btn danger" data-act="delGroup" data-gid="${gid}">Delete grid</button></div>` : ""}`;
   } else {
     const ss = sessionsOf(gid), t = today();
     const up = ss.filter(s => s.date >= t), past = ss.filter(s => s.date < t).reverse();
@@ -388,8 +399,8 @@ function sessionScreen(sid) {
   const s = DB.sessions.find(x => x.id === sid); if (!s) return notFound();
   const g = group(s.group_id) || {}, ed = canEdit(s.group_id), { n, of } = numberOf(s), ps = playersOf(s.group_id);
   const p = s.plan, att = s.attendance || {};
-  let h = `${back(`#/g/${g.id}`, g.name || "Group")}
-    <div class="shead ${s.status}"><p class="mute small">${s.status === "cancelled" ? "Cancelled" : `Session ${n} of ${of}`} · ${esc(AGE_LABEL[g.age_group] || "")} ${GENDERS[g.gender] || ""}</p>
+  let h = `${back(`#/g/${g.id}`, g.name || "Grid")}
+    <div class="shead ${s.status}"><p class="mute small">${s.status === "cancelled" ? "Cancelled" : `Session ${n} of ${of}`} · ${esc(ageText(g))}${g.grade ? " · " + esc(g.grade) : ""} · ${GENDERS[g.gender] || ""}</p>
     <h1>${esc(nice(s.date))}${s.start_time ? ` · ${esc(s.start_time)}${s.end_time ? "–" + esc(s.end_time) : ""}` : ""}</h1>
     ${ed ? chips("kind", KINDS, s.kind) : `<p>${tag(KINDS[s.kind])}</p>`}
     <p class="small"><span class="st ${s.status}">${STATUS[s.status]}</span>${ed ? ` <button class="lnk" data-act="editTime" data-sid="${sid}">Change date or time</button>` : ""}</p></div>`;
@@ -400,7 +411,7 @@ function sessionScreen(sid) {
     h += ed ? `<p class="mute">Build the plan in one tap, choose drills from the library, or upload a photo or PDF of a written plan.</p>
       <div class="row2"><div><label class="l" for="ptopic">Life skill</label><select id="ptopic">${opts(Object.fromEntries(TOPICS.map(t => [t, t])), (p || {}).topic || "Teamwork")}</select></div>
       <div><label class="l" for="ptheme">Football theme</label><select id="ptheme">${opts(Object.fromEntries(K.themes.map(t => [t, t])), (p || {}).theme || "Ball Mastery")}</select></div></div>
-      <div class="choice"><button data-act="fullPlan" data-sid="${sid}"><b>Full plan</b><span>Warm-up, core activities, reflection and takeaway, picked for ${esc(AGE_LABEL[g.age_group] || "this age")}.</span></button>
+      <div class="choice"><button data-act="fullPlan" data-sid="${sid}"><b>Full plan</b><span>Warm-up, core activities, reflection and takeaway, picked for ${esc(planAge(g.age_group) === "U13" ? "U13 and older" : AGE_LABEL[planAge(g.age_group)])}.</span></button>
       <button data-act="pickPlan" data-sid="${sid}"><b>Pick from library</b><span>Start empty and add the drills you want.</span></button></div>` : `<p class="mute">No plan yet.</p>`;
   } else {
     const block = (key, label, cls) => `<div class="blk ${cls}"><div class="bh"><h3>${label}</h3>${ed ? `<button class="btn sm" data-act="addAct" data-sid="${sid}" data-slot="${key}">+ Add</button>` : ""}</div>
@@ -425,7 +436,7 @@ function sessionScreen(sid) {
       const note = DB.player_notes.find(nt => nt.player_id === x.id && nt.date === s.date);
       return `<li><label><input type="checkbox" data-act="mark" data-sid="${sid}" data-pid="${x.id}" ${att[x.id] ? "checked" : ""} ${ed ? "" : "disabled"}><span>${esc(x.full_name)}</span></label>
         ${ed ? `<button class="nb ${note ? "has" : ""}" data-act="pnote" data-sid="${sid}" data-pid="${x.id}" aria-label="Note on ${esc(x.full_name)}" title="${note ? esc(note.note) : "Add a note"}">${note ? "✎ Note" : "+ Note"}</button>` : ""}</li>`;
-    }).join("")}</ul>` : empty(`No players in this group yet.`, ed ? `<a class="btn" href="#/g/${g.id}/players">Add players</a>` : "")}</section>`;
+    }).join("")}</ul>` : empty(`No players in this grid yet.`, ed ? `<a class="btn" href="#/g/${g.id}/players">Add players</a>` : "")}</section>`;
 
   // notes + finish
   h += `<section class="panel"><h2>Session notes</h2>${ed ? `<textarea id="snotes" data-sid="${sid}" placeholder="What went well, what to change next time">${esc(s.notes)}</textarea>` : `<p>${esc(s.notes) || "–"}</p>`}
@@ -640,13 +651,13 @@ const A = {
       closeModal(); render();
     });
   },
-  async delProgram(el) { if (!confirmAsk("Delete this programme with all its groups, players, sessions and chat? This cannot be undone.")) return; await del("programs", el.dataset.pid); closeModal(); go("#/groups"); },
+  async delProgram(el) { if (!confirmAsk("Delete this programme with all its grids, players, sessions and chat? This cannot be undone.")) return; await del("programs", el.dataset.pid); closeModal(); go("#/groups"); },
   invite(el) {
     const pid = el.dataset.pid, gs = DB.groups.filter(g => g.program_id === pid);
     modal(`<form id="if">${dhead("Invite", esc(program(pid).name))}
       <label class="l" for="ie">Email</label><input id="ie" type="email" required placeholder="coach@example.org">
       <label class="l">Role</label>${isAdmin() ? chips("role", { coach: "Grid coach", driver: "Driver" }, "coach") : `<p>Grid coach</p>`}
-      <label class="l" for="ig">Group (optional)</label><select id="ig"><option value="">No group yet</option>${gs.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join("")}</select>
+      <label class="l" for="ig">Grid (optional)</label><select id="ig"><option value="">No grid yet</option>${gs.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join("")}</select>
       <p class="mute small">They sign in to Khelum Huddle with this email and join right away. Send them the app link from the Me tab.</p>
       <div class="acts"><button class="btn go">Invite</button></div></form>`, d => $("#if", d).onsubmit = async e => {
       e.preventDefault();
@@ -662,13 +673,13 @@ const A = {
   async uninvite(el) { await del("invites", el.dataset.id); render(); },
   async release(el) {
     const m = DB.program_members.find(x => x.id === el.dataset.id);
-    if (!confirmAsk(`Release ${nameOf(m.user_id)} from this programme? They lose access to its groups and chat.`)) return;
+    if (!confirmAsk(`Release ${nameOf(m.user_id)} from this programme? They lose access to its grids and chat.`)) return;
     await del("program_members", m.id); await refresh(true); render(); toast("Released");
   },
   async assign(el) { await add("group_coaches", { group_id: el.dataset.gid, user_id: $("#addC").value }); render(); },
   async unassign(el) {
     const c = DB.group_coaches.find(x => x.group_id === el.dataset.gid && x.user_id === el.dataset.uid);
-    if (c && confirmAsk(`Remove ${nameOf(c.user_id)} from this group?`)) { await del("group_coaches", c.id); render(); }
+    if (c && confirmAsk(`Remove ${nameOf(c.user_id)} from this grid?`)) { await del("group_coaches", c.id); render(); }
   },
 
   newGroup(el) {
@@ -743,8 +754,8 @@ const A = {
   addAct(el) {
     const s = DB.sessions.find(x => x.id === el.dataset.sid), slot = el.dataset.slot, g = group(s.group_id);
     const age = planAge(g.age_group);
-    const f = { q: "", age, theme: "", mine: false };
-    modal(`${dhead(slot === "warm" ? "Add a warm-up" : "Add a core activity", `Showing drills for ${AGE_LABEL[age]}. Tap one to add it.`)}${libBar(f)}<div class="libgrid" id="pg"></div>`, d => {
+    const f = { q: "", age: agesOf(g).length === 1 ? age : "", theme: "", mine: false };
+    modal(`${dhead(slot === "warm" ? "Add a warm-up" : "Add a core activity", f.age ? `Showing drills for ${age === "U13" ? "U13 and older" : AGE_LABEL[age]}. Tap one to add it.` : `For ${esc(ageText(g))}. Tap a drill to add it.`)}${libBar(f)}<div class="libgrid" id="pg"></div>`, d => {
       const draw = () => { const list = filterActs(f).filter(a => slot === "core" || ["Warm-up", "Fun Game"].includes(a.kind)); $("#pg", d).innerHTML = list.map(a => libCard(a, true)).join("") || empty("Nothing matches."); fillFiles(d); };
       bindLibBar(f, draw, d); draw();
       A.pickAct = async b => { const a = act(b.dataset.id), p = planOf(DB.sessions.find(x => x.id === s.id)); p[slot].push({ id: a.id, title: a.title, min: a.minutes || 10 }); closeModal(); await setPlan(s, p); toast(`${a.title} added`); };
@@ -797,7 +808,7 @@ const A = {
     const p = DB.players.find(x => x.id === el.dataset.id);
     modal(`<form id="epf">${dhead("Edit player")}<label class="l" for="epn">Full name</label><input id="epn" required value="${esc(p.full_name)}">
       <label class="l">Gender</label>${chips("pg", PGENDER, p.gender)}
-      <div class="acts"><button class="btn go">Save</button><button type="button" class="btn danger" data-act="rmPlayer" data-id="${p.id}">Remove from group</button></div></form>`, d => $("#epf", d).onsubmit = async e => {
+      <div class="acts"><button class="btn go">Save</button><button type="button" class="btn danger" data-act="rmPlayer" data-id="${p.id}">Remove from grid</button></div></form>`, d => $("#epf", d).onsubmit = async e => {
       e.preventDefault(); await save("players", p.id, { full_name: $("#epn", d).value.trim(), gender: chipVal(d, "pg") || "other" }); closeModal(); render();
     });
   },
@@ -813,8 +824,8 @@ const A = {
         const rows = playersFromCSV(await f.text()), have = new Set(playersOf(g.id).map(p => p.full_name.toLowerCase()));
         const seen = new Set(), list = rows.map(r => { const k = r.full_name.toLowerCase(), dup = have.has(k) || seen.has(k); seen.add(k); return { ...r, dup }; });
         const fresh = list.filter(r => !r.dup), total = playersOf(g.id).length + fresh.length;
-        $("#csvp", d).innerHTML = !list.length ? `<p class="warn">No names found in this file.</p>` : `<p><b>${fresh.length}</b> new player${fresh.length === 1 ? "" : "s"}${list.length - fresh.length ? `, ${list.length - fresh.length} already in the group (skipped)` : ""}.</p>
-          ${total > g.max_players ? `<p class="warn">That makes ${total} players, over the group maximum of ${g.max_players}.</p>` : ""}
+        $("#csvp", d).innerHTML = !list.length ? `<p class="warn">No names found in this file.</p>` : `<p><b>${fresh.length}</b> new player${fresh.length === 1 ? "" : "s"}${list.length - fresh.length ? `, ${list.length - fresh.length} already in the grid (skipped)` : ""}.</p>
+          ${total > g.max_players ? `<p class="warn">That makes ${total} players, over the grid maximum of ${g.max_players}.</p>` : ""}
           <div class="scroll short"><table class="t"><thead><tr><th>Full name</th><th>Gender</th><th></th></tr></thead><tbody>${list.map(r => `<tr class="${r.dup ? "mute" : ""}"><td>${esc(r.full_name)}</td><td>${PGENDER[r.gender]}</td><td>${r.dup ? "skip" : ""}</td></tr>`).join("")}</tbody></table></div>
           ${fresh.length ? `<div class="acts"><button class="btn go" id="csvgo">Add ${fresh.length} players</button></div>` : ""}`;
         const b = $("#csvgo", d); if (b) b.onclick = async () => { b.disabled = true; for (const r of fresh) await API.insert("players", { group_id: g.id, full_name: r.full_name, gender: r.gender, active: true }); DB = API.cached(); closeModal(); toast(`${fresh.length} players added`); render(); };

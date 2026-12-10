@@ -46,7 +46,8 @@ create table if not exists public.groups (
   id uuid primary key default gen_random_uuid(),
   program_id uuid not null references public.programs(id) on delete cascade,
   name text not null,
-  age_group text not null default 'U10',
+  age_group text not null default '',         -- one or more age bands, comma separated: 'U8,U10' (empty = any age)
+  grade text default '',                       -- optional grade or class, e.g. 'Class 4-5'
   gender text not null default 'mixed' check (gender in ('boys', 'girls', 'mixed')),
   max_players int not null default 20 check (max_players between 1 and 200),
   level text not null default 'beginner' check (level in ('beginner', 'foundation', 'advanced')),
@@ -142,6 +143,10 @@ create table if not exists public.messages (
   updated_at timestamptz not null default now()
 );
 create index if not exists messages_program_time on public.messages (program_id, created_at);
+
+-- ---------- changes for databases made with an earlier version of this file ----------
+alter table public.groups add column if not exists grade text default '';
+alter table public.groups alter column age_group set default '';
 
 -- ---------- helper functions (run with owner rights so policies can call them) ----------
 create or replace function public.is_admin() returns boolean language sql stable security definer set search_path = public as $$

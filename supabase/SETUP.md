@@ -64,15 +64,15 @@ The anon key is safe to publish: what each person can see is decided by the rule
 ## How people join
 
 - **Admin** creates a programme (for example *Winter MCFC Program TNA*) and invites its **driver** by email.
-- The **driver** creates groups, builds each group's calendar (first date, days, time, number of sessions), and invites **grid coaches** by email, optionally straight into a group. Drivers can also release coaches.
+- The **driver** creates grids, builds each grid's calendar (first date, days, time, number of sessions), and invites **grid coaches** by email, optionally straight into a grid. Drivers can also release coaches.
 - Invited people open the app link, sign in with the **same email**, and join automatically.
 - A grid coach can also create their own team in a programme they belong to.
 
 | Role | Sees | Can change |
 |---|---|---|
 | Admin | Everything | Everything, including creating programmes and drivers |
-| Driver | All groups, players, sessions and notes in their programme | Groups, calendars, coaches (invite, assign, release) |
-| Grid coach | Their own groups' players, sessions and notes; programme chat | Their groups: players, attendance, plans, notes, session type |
+| Driver | All grids, players, sessions and notes in their programme | Grids, calendars, coaches (invite, assign, release) |
+| Grid coach | Their own grids' players, sessions and notes; programme chat | Their grids: players, attendance, plans, notes, session type |
 
 ## Backups
 
