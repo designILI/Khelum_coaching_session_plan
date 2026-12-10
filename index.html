@@ -423,6 +423,19 @@ details.more>summary::before{content:"+";display:grid;place-items:center;width:2
 .shead .chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:4px}.shead .chip{min-height:40px;padding:4px 6px;font-size:14px;justify-content:center;gap:4px}.shead .chip .i{width:16px;height:16px}
 .roles small span{display:inline-flex;align-items:center;gap:3px;margin-right:10px}
 .look .chips{display:grid;grid-template-columns:1fr 1fr;margin-top:8px}.look .chip{justify-content:center}
+/* programme accent (from its logo): only on that programme's surfaces */
+.accrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.accrow input[type=color]{width:52px;height:44px;min-height:0;padding:3px;flex:none;cursor:pointer}
+.phead.acc,:root[data-theme=dark] .phead.acc{background:var(--acc);color:var(--accInk)}.phead.acc p,.phead.acc a{color:var(--accInk)}
+.phead.acc .btn{background:transparent;color:var(--accInk);border-color:color-mix(in srgb,var(--accInk) 40%,transparent)}
+.seg3.acc a[aria-current=true]{background:var(--acc);color:var(--accInk)}
+.plogo.none.acc{background:var(--acc);color:var(--accInk)}
+.shead.acc,.nextcard.acc,:root[data-theme=dark] .shead.acc,:root[data-theme=dark] .nextcard.acc{background:var(--acc);color:var(--accInk)}
+.shead.acc .mute,.shead.acc .lnk,.nextcard.acc .nmeta,.nextcard.acc .kind,.nextcard.acc .nwhen,.nextcard.acc h2 a{color:var(--accInk)}.nextcard.acc .nmeta,.nextcard.acc .kind{opacity:.88}
+.shead.acc .chip{background:transparent;color:var(--accInk);border-color:color-mix(in srgb,var(--accInk) 45%,transparent)}
+.shead.acc .chip[aria-pressed=true]{background:var(--accInk);color:var(--acc);border-color:var(--accInk)}
+.shead.acc .st{background:color-mix(in srgb,var(--accInk) 18%,transparent);color:var(--accInk)}
+.nextcard.acc .btn.go,.nextcard.acc .cd:not(.live):not(.over){background:var(--accGo,var(--amber));color:var(--accGoInk,var(--navy));border-color:var(--accGo,var(--amber))}
+.nextcard.acc .btn:not(.go){color:var(--accInk);border-color:color-mix(in srgb,var(--accInk) 40%,transparent)}
 .hi .rolebadge{vertical-align:2px;margin:0 4px 0 0}
 /* next session on Home: a navy fixture card */
 #att{scroll-margin-top:12px}

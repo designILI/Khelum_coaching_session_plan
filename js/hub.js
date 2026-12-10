@@ -321,7 +321,7 @@ function countdown(s) {
 function nextCard(s) {
   const g = group(s.group_id) || {}, { n, of } = numberOf(s), ps = playersOf(s.group_id).length, plan = hasPlan(s);
   const [ki] = KIND_ICO[s.kind] || KIND_ICO.training, [cd, cls] = countdown(s), here = present(s);
-  return `<section class="nextcard" aria-label="Next session">
+  return `<section class="nextcard${accCls(program(g.program_id))}"${accentVars(program(g.program_id))} aria-label="Next session">
     <div class="nctop"><span class="cd ${cls}">${esc(cd)}</span><span class="kind">${ico(ki)}${KINDS[s.kind]}</span></div>
     <h2><a href="#/s/${s.id}">${esc(g.name || "Session")}</a></h2>
     <p class="nwhen">${esc(nice(s.date))}${s.start_time ? ` · ${esc(s.start_time)}${s.end_time ? "–" + esc(s.end_time) : ""}` : ""}</p>
@@ -443,7 +443,7 @@ function progCard(pr) {
   const drivers = DB.program_members.filter(m => m.program_id === pr.id && m.role === "driver").map(m => nameOf(m.user_id));
   const dInv = DB.invites.filter(i => i.program_id === pr.id && i.role === "driver" && !i.accepted_at).map(i => (i.full_name || i.email) + " (invited)");
   const coaches = DB.program_members.filter(m => m.program_id === pr.id && m.role === "coach").length, kids = DB.players.filter(x => gids.includes(x.group_id) && x.active !== false).length;
-  return `<div class="pcard" style="--c:${PSTAT[progStatus(pr)][1]}"><div class="row0">${d.logo ? `<img class="plogo sm" data-file="${esc(d.logo.path)}" alt="">` : `<span class="plogo sm none">${ico("flag")}</span>`}
+  return `<div class="pcard" style="--c:${PSTAT[progStatus(pr)][1]}"><div class="row0">${d.logo ? `<img class="plogo sm" data-file="${esc(d.logo.path)}" alt="">` : `<span class="plogo sm none${accCls(pr)}"${accentVars(pr)}>${ico("flag")}</span>`}
     <div class="grow">${statusTag(pr)}<h3><a href="#/p/${pr.id}">${esc(pr.name)}</a></h3><p class="small mute">${ico("cal")} ${pr.start_date ? `${esc(niceY(pr.start_date))} – ${esc(niceY(pr.end_date))}` : "No dates"}${d.venue ? ` · ${esc(d.venue)}` : ""}</p></div></div>
     <p class="small">${ico("users")} ${gs.length} grids · ${coaches} coaches · ${kids} players · ${done}/${ses.length} sessions done</p>
     <p class="small">${ico("flag")} Driver: ${[...drivers, ...dInv].map(esc).join(", ") || `<span class="warn">none yet</span>`}</p>
@@ -467,6 +467,38 @@ const ROLE_INFO = { admin: "Sets up programmes and assigns their driver. Sees ev
 const GUIDE = { goals: ["Goals", "target", "var(--pitch)", "e.g. Every child plays at least 30 minutes a week"], principles: ["Coaching principles", "bulb", "var(--sky)", "e.g. Ask, don't tell: players find the answer"], musts: ["Non-negotiables", "shield", "var(--cone)", "e.g. Start on time, every time"] };
 const ROLE_IDEAS = [["Grid coach", "Plans every session a day before and takes attendance"], ["Kit lead", "Bibs, balls and cones ready before every session"], ["First aid and safety", "First-aid kit at every session; reports any injury the same day"], ["Parent contact", "Sends families a short update every week"], ["Photos and stories", "Shares three photos and one player story each week"], ["Game day lead", "Fixtures, transport and team sheets sorted two days before"]];
 const detailsOf = pr => (pr && pr.details) || {};
+// ---- programme accent: a colour taken from the logo, so a partner club's camp feels like theirs; Khelum navy stays the frame ----
+const HEX = /^#[0-9a-f]{6}$/i;
+const accentOf = pr => { const a = detailsOf(pr).accent; return HEX.test(a || "") ? a : null; };
+const lum = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(x => x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
+const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
+const shadeHex = (h, k) => "#" + [1, 3, 5].map(i => Math.round(parseInt(h.slice(i, i + 2), 16) * k).toString(16).padStart(2, "0")).join("");
+// CSS variables for a programme's accent: text in white or ink, whichever reads; too-light colours are deepened until white text passes 4.5:1
+function accentVars(pr) {
+  let a = accentOf(pr); if (!a) return "";
+  const go = contrast(a, "#f7a734") < 1.6 ? ";--accGo:#17233a;--accGoInk:#ffffff" : ""; // amber main button would vanish on a yellow/orange accent
+  if (contrast(a, "#17233a") >= 4.5 && contrast(a, "#17233a") >= contrast(a, "#ffffff")) return ` style="--acc:${a};--accInk:#17233a${go}"`;
+  for (let i = 0; i < 12 && contrast(a, "#ffffff") < 4.5; i++) a = shadeHex(a, .88);
+  return ` style="--acc:${a};--accInk:#ffffff${go}"`;
+}
+const accCls = pr => accentOf(pr) ? " acc" : "";
+// the logo's main colour: the most common strong hue, ignoring white, black, grey and see-through pixels
+async function logoColour(blob) {
+  try {
+    const bm = await createImageBitmap(blob), c = document.createElement("canvas"); c.width = c.height = 48;
+    const x = c.getContext("2d"); x.drawImage(bm, 0, 0, 48, 48); const px = x.getImageData(0, 0, 48, 48).data, bins = {};
+    for (let i = 0; i < px.length; i += 4) {
+      const [r, g, b, al] = [px[i], px[i + 1], px[i + 2], px[i + 3]]; if (al < 128) continue;
+      const mx = Math.max(r, g, b) / 255, mn = Math.min(r, g, b) / 255, l = (mx + mn) / 2, d = mx - mn;
+      if (d < .2 || l > .9 || l < .1) continue;
+      const sat = d / (1 - Math.abs(2 * l - 1)); let h = mx === r / 255 ? ((g - b) / 255 / d) % 6 : mx === g / 255 ? (b - r) / 255 / d + 2 : (r - g) / 255 / d + 4;
+      const k = Math.round((h * 60 + 360) % 360 / 20), bin = bins[k] || (bins[k] = { w: 0, r: 0, g: 0, b: 0 });
+      bin.w += sat; bin.r += r * sat; bin.g += g * sat; bin.b += b * sat;
+    }
+    const top = Object.values(bins).sort((p, q) => q.w - p.w)[0]; if (!top || top.w < 20) return null;
+    return "#" + [top.r, top.g, top.b].map(v => Math.round(v / top.w).toString(16).padStart(2, "0")).join("");
+  } catch { return null; }
+}
 const rolesOf = pid => (DB.program_roles || []).filter(r => r.program_id === pid).sort((a, b) => (a.done - b.done) || (a.due || "9").localeCompare(b.due || "9"));
 const roleWho = r => r.user_id ? nameOf(r.user_id) : r.email ? ((DB.invites.find(i => i.email === r.email) || {}).full_name || r.email) : "Not assigned";
 const roleState = r => r.done ? "done" : !r.due ? "" : r.due < today() ? "late" : r.due <= addDays(today(), 3) ? "soon" : "";
@@ -492,11 +524,11 @@ function programScreen(pid, tab = "overview") {
   const inv = DB.invites.filter(i => i.program_id === pid && !i.accepted_at), roles = rolesOf(pid);
   const late = roles.filter(r => roleState(r) === "late").length;
   const count = { grids: gs.length, people: members.length + (drv ? inv.length : 0), roles: roles.filter(r => !r.done).length };
-  let h = `${back("#/progs", "Programmes")}<div class="phead">${d.logo ? `<img class="plogo sm" data-file="${esc(d.logo.path)}" alt="${esc(pr.name)} logo">` : `<span class="plogo sm none">${ico("flag")}</span>`}
+  let h = `${back("#/progs", "Programmes")}<div class="phead${accCls(pr)}"${accentVars(pr)}>${d.logo ? `<img class="plogo sm" data-file="${esc(d.logo.path)}" alt="${esc(pr.name)} logo">` : `<span class="plogo sm none">${ico("flag")}</span>`}
     <div class="grow"><p class="badges">${(roleIn(pid) || "none") !== myRole() ? roleBadge(roleIn(pid) || "none", "sm") : ""}${statusTag(pr)}</p><h1>${esc(pr.name)}</h1>
     <p class="small">${ico("cal")} ${pr.start_date ? `${esc(niceY(pr.start_date))} – ${esc(niceY(pr.end_date))}` : "No dates set"}</p>${d.schedule ? `<p class="small">${ico("clock")} ${esc(d.schedule)}</p>` : ""}</div>
     ${drv ? `<button class="btn ib" data-act="editProgram" data-pid="${pid}" aria-label="Edit programme details">${ico("edit")}</button>` : ""}</div>${mapChip(d)}
-    <nav class="seg3 seg4">${PTABS.map(([k, l, i]) => `<a href="#/p/${pid}/${k}" aria-current="${tab === k}">${ico(i)}<span>${l}${count[k] ? ` <small>${count[k]}</small>` : ""}${k === "roles" && late ? `<i class="dot" title="${late} late"></i>` : ""}</span></a>`).join("")}</nav>`;
+    <nav class="seg3 seg4${accCls(pr)}"${accentVars(pr)}>${PTABS.map(([k, l, i]) => `<a href="#/p/${pid}/${k}" aria-current="${tab === k}">${ico(i)}<span>${l}${count[k] ? ` <small>${count[k]}</small>` : ""}${k === "roles" && late ? `<i class="dot" title="${late} late"></i>` : ""}</span></a>`).join("")}</nav>`;
   if (pr.archived) h += `<div class="banner">${ico("file")}<p>This programme is archived: it is hidden from Home, Grids and Chat. Nothing was deleted.</p>${isAdmin() ? `<button class="btn sm" data-act="unarchive" data-pid="${pid}">${ico("refresh")}Restore</button>` : ""}</div>`;
 
   if (tab === "overview") {
@@ -549,6 +581,9 @@ function programForm(p) {
   return `<form id="pf">${dhead(p.id ? "Programme details" : "New programme", "A camp, league or term, with its own grids, coaches and chat.")}
     <label class="l" for="pn">${ico("flag")} Name</label><input id="pn" required maxlength="80" value="${esc(p.name)}" placeholder="e.g. Winter MCFC Program TNA">
     <label class="l">${ico("camera")} Logo</label><div class="logorow">${d.logo ? `<img class="plogo sm" data-file="${esc(d.logo.path)}" alt="">` : `<span class="plogo sm none">${ico("flag")}</span>`}<label class="btn sm"><input type="file" id="plogo" class="sr" accept="image/*">${ico("upload")}<span id="plogon">${d.logo ? "Change" : "Add logo"}</span></label></div>
+    <label class="l" for="pacc">${ico("spark")} Accent colour</label><div class="accrow"><input type="color" id="pacc" value="${esc(d.accent || "#023852")}" data-none="${HEX.test(d.accent || "") ? "" : "1"}"><span id="paccn" class="grow small">${HEX.test(d.accent || "") ? "Programme colour" : "Khelum navy"}</span>
+      <button type="button" class="btn sm" id="paccLogo">${ico("camera")}From logo</button><button type="button" class="btn sm" id="paccReset">Navy</button></div>
+    <p class="mute small">Used on this programme's pages, so it feels like your club. Taken from the logo when you add one; you can change it.</p>
     <div class="row2"><div><label class="l" for="ps">${ico("cal")} Starts</label><input id="ps" type="date" value="${esc(p.start_date || "")}"></div><div><label class="l" for="pe">Ends</label><input id="pe" type="date" min="${esc(p.start_date || "")}" value="${esc(p.end_date || "")}" aria-describedby="pdErr"></div></div>
     <p class="warn small" id="pdErr" role="alert" hidden></p>
     <label class="l" for="pv">${ico("pin")} Venue</label><input id="pv" maxlength="120" value="${esc(d.venue || "")}" placeholder="e.g. Paljor Stadium, Gangtok">
@@ -563,7 +598,15 @@ function programForm(p) {
     <div class="acts"><button class="btn go">${ico("check")}${p.id ? "Save" : "Create"}</button>${p.id && isAdmin() ? `<button type="button" class="btn danger" data-act="delProgram" data-pid="${p.id}">${ico("trash")}Delete programme</button>` : ""}</div></form>`;
 }
 function bindProgramForm(d, onSave) {
-  $("#plogo", d).onchange = () => { const f = $("#plogo", d).files[0]; if (f) $("#plogon", d).textContent = f.name.slice(0, 24); };
+  const acc = $("#pacc", d), accN = $("#paccn", d), setAcc = v => { acc.value = v || "#023852"; acc.dataset.none = v ? "" : "1"; accN.textContent = v ? "Programme colour" : "Khelum navy"; };
+  const fromLogo = async quiet => {
+    const f = $("#plogo", d).files[0], path = d.querySelector(".logorow img[data-file]")?.dataset.file;
+    let blob = f; if (!blob && path) { try { blob = await (await fetch(await API.fileUrl(path))).blob(); } catch { blob = null; } }
+    if (!blob) return quiet || toast("Add a logo first");
+    const c = await logoColour(blob); if (c) setAcc(c); else if (!quiet) toast("No clear colour in this logo. Pick one, or keep navy.");
+  };
+  acc.oninput = () => setAcc(acc.value); $("#paccLogo", d).onclick = () => fromLogo(false); $("#paccReset", d).onclick = () => setAcc(null);
+  $("#plogo", d).onchange = () => { const f = $("#plogo", d).files[0]; if (f) { $("#plogon", d).textContent = f.name.slice(0, 24); fromLogo(true); } };
   // the end date can't come before the start: the picker greys earlier days, and a typed date is caught here
   const ps = $("#ps", d), pe = $("#pe", d), err = $("#pdErr", d);
   const datesOk = () => {
@@ -576,7 +619,7 @@ function bindProgramForm(d, onSave) {
     e.preventDefault(); if (!datesOk()) { pe.focus(); return; }
     const b = $("#pf button.go", d); b.disabled = true;
     try { await onSave({ name: $("#pn", d).value.trim(), description: $("#pdsc", d).value.trim(), start_date: $("#ps", d).value || null, end_date: $("#pe", d).value || null },
-      { venue: $("#pv", d).value.trim(), schedule: $("#pt", d).value.trim(), map: parseLoc($("#pm", d).value) }, $("#plogo", d)); }
+      { venue: $("#pv", d).value.trim(), schedule: $("#pt", d).value.trim(), map: parseLoc($("#pm", d).value), accent: acc.dataset.none ? null : acc.value }, $("#plogo", d)); }
     catch (err) { toast(err.message || String(err), true); b.disabled = false; }
   };
 }
@@ -765,7 +808,7 @@ function sessionScreen(sid) {
   const g = group(s.group_id) || {}, ed = canEdit(s.group_id), { n, of } = numberOf(s), ps = playersOf(s.group_id);
   const p = s.plan, att = s.attendance || {};
   let h = `${back(`#/g/${g.id}`, g.name || "Grid")}
-    <div class="shead ${s.status} ${s.kind}"><p class="mute small">${s.status === "cancelled" ? "Cancelled" : `Session ${n} of ${of}`} · ${esc(ageText(g))}${g.grade ? " · " + esc(g.grade) : ""} · ${GENDERS[g.gender] || ""}</p>
+    <div class="shead ${s.status} ${s.kind}${accCls(program(g.program_id))}"${accentVars(program(g.program_id))}><p class="mute small">${s.status === "cancelled" ? "Cancelled" : `Session ${n} of ${of}`} · ${esc(ageText(g))}${g.grade ? " · " + esc(g.grade) : ""} · ${GENDERS[g.gender] || ""}</p>
     <h1>${esc(nice(s.date))}${s.start_time ? ` · ${esc(s.start_time)}${s.end_time ? "–" + esc(s.end_time) : ""}` : ""}</h1>
     ${ed ? chips("kind", KINDS, s.kind, false, Object.fromEntries(Object.entries(KIND_ICO).map(([k, v]) => [k, v[0]]))) : `<p>${tag(KINDS[s.kind])}</p>`}
     <p class="small"><span class="st ${s.status}">${ico(STATUS_ICO[s.status])}${STATUS[s.status]}</span>${ed ? ` <button class="lnk" data-act="editTime" data-sid="${sid}">${ico("cal")}Change</button>` : ""}</p></div>`;
