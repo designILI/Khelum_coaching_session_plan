@@ -1,8 +1,8 @@
 // Khelum Huddle settings.
 // Leave these empty to run in demo mode: everything stays on this device, with sample people and data.
-// To go live, create a Supabase project (see supabase/SETUP.md) and paste its Project URL and anon public key here.
-// The anon key is meant to be public: row level security in supabase/schema.sql decides who sees what.
+// The publishable (anon) key is meant to be public: row level security in supabase/schema.sql decides who sees what.
+// Never put the secret (sb_secret_...) or service_role key here.
 window.HUB_CONFIG = {
-  SUPABASE_URL: "",
-  SUPABASE_ANON_KEY: "",
+  SUPABASE_URL: "https://voeysxgcwmxamupiifzb.supabase.co",
+  SUPABASE_ANON_KEY: "sb_publishable_dO69Xk9MDQJ2Z2zWnfadSA_bzzLmXyN",
 };
