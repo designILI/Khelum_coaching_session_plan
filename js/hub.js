@@ -24,6 +24,7 @@ const cap = s => s ? s[0].toUpperCase() + s.slice(1) : "";
 
 // ---------- icons: simple line drawings, 24 x 24 ----------
 const ICONS = {
+  moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
   home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
   users: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.2c2.9.2 5 2.6 5 5.8"/>',
   book: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5M8 7h7M8 11h7"/>',
@@ -1297,6 +1298,8 @@ function meScreen() {
       <label class="l" for="mp">Phone</label><input id="mp" type="tel" value="${esc(p.phone)}">
       <p class="mute small">Signed in as ${esc(p.email || ME.email)}</p>
       <div class="acts"><button class="btn go">${ico("check")}Save</button><button type="button" class="btn" data-act="signOut">${ico("out")}${API.mode === "demo" ? "Switch person" : "Sign out"}</button></div></form></section>
+    <section class="panel">${hd("moon", "Look", "var(--sky)")}<p class="mute small">Dark is easier on the eyes at evening sessions under floodlights.</p>
+      <div class="look">${chips("theme", { evening: "Dark after 6 pm", auto: "Like my phone", light: "Light", dark: "Dark" }, localStorage.getItem("hub.theme") || "evening")}</div></section>
     ${API.mode === "live" ? `<section class="panel">${hd("lock", "Password", "var(--amber)")}<form id="pwf"><p class="mute small">Set a password so you can sign in without waiting for an email.</p>
       <label class="l" for="np">New password (at least 8 characters)</label><input id="np" type="password" autocomplete="new-password" minlength="8" required>
       <div class="acts"><button class="btn">Save password</button></div></form></section>` : ""}
@@ -1323,6 +1326,7 @@ const A = {
   async demoAs(el) { await API.signInAs(el.dataset.id); await start(); },
   async reload() { await refresh(true); render(); toast("Up to date"); },
   async signOut() { if (API.mode !== "demo" && API.pending() && !confirmAsk(`${API.pending()} changes have not reached the server yet. Sign out anyway?`)) return; await API.signOut(); ME = null; location.hash = ""; await start(); },
+  theme(c) { localStorage.setItem("hub.theme", c.dataset.v); window.applyTheme && window.applyTheme(); },
   async resetDemo() { if (!confirmAsk("Reset all demo data on this device?")) return; API.reset(); location.hash = ""; location.reload(); },
   async shareApp() { const url = location.href.split("#")[0]; if (navigator.share) navigator.share({ title: "Khelum Huddle", url }).catch(() => {}); else { await navigator.clipboard.writeText(url); toast("Link copied"); } },
   range(el) { RANGE = el.dataset.v; render(); },
