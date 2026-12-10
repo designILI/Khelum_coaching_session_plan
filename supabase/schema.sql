@@ -144,6 +144,18 @@ create table if not exists public.messages (
 );
 create index if not exists messages_program_time on public.messages (program_id, created_at);
 
+-- topics, coaching points and player questions that coaches add in the session planner; shared with every coach
+create table if not exists public.plan_words (
+  id uuid primary key default gen_random_uuid(),
+  kind text not null check (kind in ('topic', 'point', 'question')),
+  focus text not null default '',   -- attacking, defending or both
+  topic text not null default '',   -- the topic a point or question belongs to
+  text text not null,
+  created_by uuid default auth.uid(),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
 -- ---------- changes for databases made with an earlier version of this file ----------
 alter table public.groups add column if not exists grade text default '';
 alter table public.groups alter column age_group set default '';
@@ -180,7 +192,7 @@ create or replace function public.touch() returns trigger language plpgsql as $$
 begin new.updated_at = now(); return new; end $$;
 
 do $$ declare t text; begin
-  foreach t in array array['profiles','programs','program_members','groups','group_coaches','invites','players','sessions','player_notes','library_items','messages'] loop
+  foreach t in array array['profiles','programs','program_members','groups','group_coaches','invites','players','sessions','player_notes','library_items','messages','plan_words'] loop
     execute format('drop trigger if exists touch_%1$s on public.%1$s; create trigger touch_%1$s before update on public.%1$s for each row execute function public.touch();', t);
   end loop;
 end $$;
@@ -258,6 +270,7 @@ alter table public.sessions enable row level security;
 alter table public.player_notes enable row level security;
 alter table public.library_items enable row level security;
 alter table public.messages enable row level security;
+alter table public.plan_words enable row level security;
 
 do $$ declare r record; begin
   for r in select policyname, tablename from pg_policies where schemaname = 'public' loop
@@ -299,6 +312,11 @@ create policy li_sel on public.library_items for select to authenticated using (
 create policy li_ins on public.library_items for insert to authenticated with check (created_by = auth.uid());
 create policy li_upd on public.library_items for update to authenticated using (created_by = auth.uid() or is_admin());
 create policy li_del on public.library_items for delete to authenticated using (created_by = auth.uid() or is_admin());
+
+create policy pw_sel on public.plan_words for select to authenticated using (true);
+create policy pw_ins on public.plan_words for insert to authenticated with check (created_by = auth.uid());
+create policy pw_upd on public.plan_words for update to authenticated using (created_by = auth.uid() or is_admin());
+create policy pw_del on public.plan_words for delete to authenticated using (created_by = auth.uid() or is_admin());
 
 create policy m_sel on public.messages for select to authenticated using (is_member(program_id));
 create policy m_ins on public.messages for insert to authenticated with check (is_member(program_id) and user_id = auth.uid());

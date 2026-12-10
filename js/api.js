@@ -5,7 +5,9 @@
 (() => {
 const CFG = window.HUB_CONFIG || {};
 const LANDING = location.hash; // read before supabase-js removes a sign-in link's tokens from the address
-const TABLES = ["profiles", "programs", "program_members", "groups", "group_coaches", "invites", "players", "sessions", "player_notes", "library_items"];
+// tables added after launch: the app keeps working before the database is upgraded
+const OPTIONAL = ["plan_words"];
+const TABLES = ["profiles", "programs", "program_members", "groups", "group_coaches", "invites", "players", "sessions", "player_notes", "library_items", "plan_words"];
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16)));
 const now = () => new Date().toISOString();
 const jget = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
@@ -38,6 +40,7 @@ function visible(db, me) {
     sessions: db.sessions.filter(x => canGroup(x.group_id)),
     player_notes: db.player_notes.filter(x => canGroup(x.group_id)),
     library_items: db.library_items.slice(),
+    plan_words: (db.plan_words || []).slice(),
   };
   return JSON.parse(JSON.stringify(out));
 }
@@ -47,6 +50,7 @@ function demoBackend() {
   const KEY = "hub.demo", WHO = "hub.demo.user";
   let db = jget(KEY, null);
   if (!db || !db.v) { db = window.HubSeed(); jset(KEY, db); }
+  TABLES.forEach(t => { db[t] = db[t] || []; }); // demo data saved by an older version lacks newer tables
   const save = () => jset(KEY, db);
   const me = () => localStorage.getItem(WHO);
   // files live in IndexedDB on this device
@@ -86,7 +90,7 @@ function demoBackend() {
     mirror() {},
     async insert(table, row) {
       row = { id: uid(), created_at: now(), updated_at: now(), ...row };
-      if ("created_by" in row || ["programs", "groups", "sessions", "library_items"].includes(table)) row.created_by = row.created_by || me();
+      if ("created_by" in row || ["programs", "groups", "sessions", "library_items", "plan_words"].includes(table)) row.created_by = row.created_by || me();
       if (table === "invites") row.email = String(row.email).trim().toLowerCase();
       db[table].push(row); finish(table, row);
       save(); emit("data"); return row;
@@ -121,6 +125,7 @@ function demoBackend() {
     },
     async chatRemove(id) { jset(chatKey, jget(chatKey, []).filter(m => m.id !== id)); },
     chatSubscribe() { return () => {}; },
+    async aiPlan() { const e = new Error("The AI helper needs the live app. Showing suggestions from the Khelum library."); e.code = "off"; throw e; },
     reset() { localStorage.removeItem(KEY); localStorage.removeItem(chatKey); localStorage.removeItem(WHO); },
   };
 }
@@ -210,7 +215,7 @@ function liveBackend() {
       await flush();
       try {
         // Supabase returns at most 1000 rows per request by default, so read each table in pages
-        const all = async t => { let out = []; for (let i = 0; ; i += 1000) { const { data, error } = await sb.from(t).select("*").order("id").range(i, i + 999); if (error) throw error; out = out.concat(data); if (data.length < 1000) return out; } };
+        const all = async t => { let out = []; for (let i = 0; ; i += 1000) { const { data, error } = await sb.from(t).select("*").order("id").range(i, i + 999); if (error) { if (OPTIONAL.includes(t) && !netErr(error)) return []; throw error; } out = out.concat(data); if (data.length < 1000) return out; } };
         const res = await Promise.all(TABLES.map(all));
         const fresh = Object.fromEntries(TABLES.map((t, i) => [t, res[i]]));
         // keep changes still waiting to be sent on top of what the server returned
@@ -220,7 +225,7 @@ function liveBackend() {
     },
     async insert(table, row) {
       row = { id: uid(), ...row, created_at: now(), updated_at: now() };
-      if (["programs", "groups", "sessions", "library_items"].includes(table)) row.created_by = row.created_by || (me && me.id);
+      if (["programs", "groups", "sessions", "library_items", "plan_words"].includes(table)) row.created_by = row.created_by || (me && me.id);
       if (table === "invites") row.email = String(row.email).trim().toLowerCase();
       await push({ op: "insert", table, row }); return row;
     },
@@ -253,6 +258,21 @@ function liveBackend() {
       const ch = sb.channel("chat-" + pid).on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: "program_id=eq." + pid }, p => cb(p.new)).subscribe();
       return () => sb.removeChannel(ch);
     },
+  };
+  // AI session helper: the plan-helper Edge Function holds the Anthropic key, never this app (see supabase/SETUP.md)
+  api.aiPlan = async body => {
+    if (!navigator.onLine) { const e = new Error("You are offline. Showing suggestions from the Khelum library."); e.code = "off"; throw e; }
+    const { data, error } = await sb.functions.invoke("plan-helper", { body });
+    if (error) {
+      const res = error.context, status = res && res.status;
+      let msg = ""; try { msg = (await res.json()).error || ""; } catch {}
+      const e = new Error(msg || error.message || "The AI helper did not answer.");
+      // not deployed yet, or no key saved: fall back quietly to library suggestions
+      e.code = status === 404 || msg === "not_configured" ? "off" : "fail";
+      if (e.code === "off") e.message = "The AI helper is not switched on yet. Showing suggestions from the Khelum library.";
+      throw e;
+    }
+    return data.result;
   };
   sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") emit("signedout"); if (ev === "SIGNED_IN") emit("signedin"); });
   setInterval(() => { if (outbox.length) flush(); }, 30e3);

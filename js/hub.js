@@ -21,6 +21,59 @@ const STATUS = { unplanned: "Not planned", planned: "Planned", done: "Done", can
 const ROLE = { admin: "Admin", driver: "Driver", coach: "Grid coach" };
 const cap = s => s ? s[0].toUpperCase() + s.slice(1) : "";
 
+// ---------- icons: simple line drawings, 24 x 24 ----------
+const ICONS = {
+  home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+  users: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.2c2.9.2 5 2.6 5 5.8"/>',
+  book: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5M8 7h7M8 11h7"/>',
+  chat: '<path d="M4 5h16v11H9l-5 4z"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/>',
+  spark: '<path d="M11 3l1.9 5.1L18 10l-5.1 1.9L11 17l-1.9-5.1L4 10l5.1-1.9z"/><path d="M18.5 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  share: '<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 10.8l7.6-3.6M8.2 13.2l7.6 3.6"/>',
+  check: '<path d="M4 12.5l5 5L20 6.5"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  upload: '<path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/>',
+  camera: '<path d="M4 8h3l2-3h6l2 3h3v12H4z"/><circle cx="12" cy="13.5" r="3.5"/>',
+  swap: '<path d="M4 9h15l-4-4M20 15H5l4 4"/>',
+  up: '<path d="M12 19V5M6 11l6-6 6 6"/>', down: '<path d="M12 5v14M6 13l6 6 6-6"/>',
+  prev: '<path d="M19 12H5M11 6l-6 6 6 6"/>', next: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
+  shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
+  attack: '<circle cx="8" cy="16" r="5"/><path d="M13 11l7-7M14 4h6v6"/>',
+  ball: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5l4 2.9-1.5 4.6h-5L8 10.4z"/><path d="M12 3v4.5M16 10.4l4.3-1.4M14.5 15l2.7 3.7M9.5 15l-2.7 3.7M8 10.4L3.7 9"/>',
+  flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+  bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/>',
+  ask: '<path d="M4 4h16v12H10l-5 4v-4H4z"/><path d="M10 8.5a2 2 0 1 1 2.8 1.8c-.5.3-.8.7-.8 1.2M12 13.5h.01"/>',
+  list: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',
+  heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+  star: '<path d="M12 3l2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 17l-5.4 2.8 1.1-6.1-4.5-4.3 6.1-.8z"/>',
+  trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4v1a3 3 0 0 0 4 3M16 6h4v1a3 3 0 0 1-4 3M12 13v4M8 21h8M9.5 17h5v4"/>',
+  hello: '<circle cx="12" cy="12" r="9"/><path d="M8.5 14a4 4 0 0 0 7 0M9 9.5h.01M15 9.5h.01"/>',
+  cone: '<path d="M10 4h4l4.5 14h-13z"/><path d="M8 11h8M3 20h18"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  file: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>',
+  refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+  present: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6 1.6 0 3 .6 4.1 1.6"/><path d="M15 17l2 2 4-4"/>',
+  out: '<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>',
+  clip: '<path d="M20 11l-8.5 8.5a5 5 0 0 1-7-7L13 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L14 7"/>',
+  send: '<path d="M4 12l16-8-6 16-3-7z"/>',
+  stop: '<rect x="7" y="7" width="10" height="10" rx="2"/>',
+  ear: '<path d="M7 9a5 5 0 0 1 10 0c0 3-3 4-3 7a3 3 0 0 1-5.5 1.6"/><path d="M10 9.5a2 2 0 0 1 4 0"/>',
+};
+const ico = (n, c = "") => `<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ""}</svg>`;
+// a heading with a round colour badge; text must already be escaped
+const hd = (icon, text, c = "var(--pitch)", tagn = "h2", cls = "hd") => `<${tagn} class="${cls}"><span class="badge" style="--c:${c}">${ico(icon)}</span>${text}</${tagn}>`;
+const KIND_ICO = { onboarding: ["hello", "var(--sky)"], training: ["cone", "var(--pitch)"], gameday: ["trophy", "var(--cone)"] };
+const STATUS_ICO = { unplanned: "clock", planned: "list", done: "check", cancelled: "x" };
+const LIFE_ICO = { Teamwork: "users", Focus: "target", Respect: "heart", Communication: "chat", Leadership: "flag", "Emotional Control": "hello" };
+
 // ---------- dates (local time) ----------
 const DN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], MN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const ds = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -77,10 +130,11 @@ function topicBits(p) {
   p.questions = (young(p.age) ? t.young : t.older).slice(0, planAge(p.age) === "U8" ? 2 : 3);
   p.takeaway = t.takeaway;
 }
-function candidates(slot, p) {
+const rnd = k => { let h = 2166136261; for (const c of k) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0) / 4294967296; };
+function candidates(slot, p, seed) {
   const yg = young(p.age), inTheme = a => a.categories.includes(p.theme), age = planAge(p.age);
   return allActs().filter(a => a.ages.includes(age)).map(a => {
-    let s = Math.random();
+    let s = seed ? rnd(seed + a.id) : Math.random();
     if (slot === "warm") {
       if (!(a.kind === "Warm-up" || a.kind === "Fun Game")) return null;
       s += (a.kind === "Warm-up" ? 2 : 0) + (inTheme(a) ? 3 : 0);
@@ -118,14 +172,14 @@ function modal(html, mount) {
   mount && mount(d); return d;
 }
 const closeModal = () => { const d = $("#dlg"); if (d.open) d.close(); };
-const dhead = (title, sub) => `<div class="dh"><div><h2>${esc(title)}</h2>${sub ? `<p class="mute">${sub}</p>` : ""}</div><button type="button" class="x" data-act="close" aria-label="Close">×</button></div>`;
-const chips = (name, opts, sel, multi) => `<div class="chips" data-chips="${name}" ${multi ? "data-multi" : ""}>${Object.entries(opts).map(([v, l]) => `<button type="button" class="chip" data-v="${esc(v)}" aria-pressed="${multi ? (sel || []).includes(v) : sel === v}">${esc(l)}</button>`).join("")}</div>`;
+const dhead = (title, sub) => `<div class="dh"><div><h2>${esc(title)}</h2>${sub ? `<p class="mute">${sub}</p>` : ""}</div><button type="button" class="x" data-act="close" aria-label="Close">${ico("x")}</button></div>`;
+const chips = (name, opts, sel, multi, icons, extra = "") => `<div class="chips" data-chips="${name}" ${multi ? "data-multi" : ""} ${extra}>${Object.entries(opts).map(([v, l]) => `<button type="button" class="chip" data-v="${esc(v)}" aria-pressed="${multi ? (sel || []).includes(v) : sel === v}">${icons && icons[v] ? ico(icons[v]) : ""}${esc(l)}</button>`).join("")}</div>`;
 const chipVal = (root, name) => { const c = $(`[data-chips="${name}"]`, root); const on = $$(".chip[aria-pressed=true]", c).map(b => b.dataset.v); return c.hasAttribute("data-multi") ? on : on[0]; };
 const go = h => { if (location.hash === h) render(); else location.hash = h; };
 const opts = (o, sel) => Object.entries(o).map(([v, l]) => `<option value="${esc(v)}" ${v === sel ? "selected" : ""}>${esc(l)}</option>`).join("");
 const tag = (t, c = "") => `<span class="tag ${c}">${esc(t)}</span>`;
 const empty = (msg, btn = "") => `<div class="empty"><p>${msg}</p>${btn}</div>`;
-const back = (h, label) => `<a class="back" href="${h}">‹ ${esc(label)}</a>`;
+const back = (h, label) => `<a class="back" href="${h}">${ico("prev")}${esc(label)}</a>`;
 const confirmAsk = msg => window.confirm(msg);
 function download(name, text, type = "text/csv") { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
 
@@ -223,10 +277,11 @@ function nameScreen() {
 
 function sessionRow(s, showGroup = true) {
   const g = group(s.group_id) || {}, { n, of } = numberOf(s), ps = playersOf(s.group_id).length;
-  return `<a class="srow ${s.status}" href="#/s/${s.id}">
+  const [ki, kc] = KIND_ICO[s.kind] || KIND_ICO.training;
+  return `<a class="srow ${s.status}" href="#/s/${s.id}"><span class="kic" style="--c:${kc}" title="${KINDS[s.kind]}">${ico(ki)}</span>
     <span class="when"><b>${esc(when(s.date))}</b><small>${esc(s.start_time || "")}</small></span>
     <span class="what"><b>${showGroup ? esc(g.name) : `Session ${n} of ${of}`}</b><small>${showGroup ? `Session ${s.status === "cancelled" ? "–" : n} of ${of} · ` : ""}${KINDS[s.kind]}${s.status === "done" ? ` · ${present(s)}/${ps} here` : hasPlan(s) && s.status !== "cancelled" ? " · plan ready" : ""}</small></span>
-    <span class="st ${s.status}">${STATUS[s.status]}</span></a>`;
+    <span class="st ${s.status}">${ico(STATUS_ICO[s.status])}<span>${STATUS[s.status]}</span></span></a>`;
 }
 
 function homeScreen() {
@@ -237,15 +292,15 @@ function homeScreen() {
   const toClose = mine.filter(s => s.date < t && s.date >= addDays(t, -14) && ["unplanned", "planned"].includes(s.status));
   let h = `<div class="hi"><h1>Hello, ${esc((p.full_name || "coach").split(" ")[0])}</h1><p class="mute">${esc(nice(t))}${progs.length ? " · " + progs.map(x => esc(x.name)).join(", ") : ""}</p></div>`;
   if (!progs.length) {
-    h += isAdmin() ? empty("No programmes yet. Start with one, for example a winter camp.", `<button class="btn go" data-act="newProgram">New programme</button>`)
-      : empty(`You are not in a programme yet. Ask your driver or admin to invite <b>${esc(ME.email)}</b>, then tap below.`, `<button class="btn" data-act="reload">Check again</button>`);
+    h += isAdmin() ? empty("No programmes yet. Start with one, for example a winter camp.", `<button class="btn go" data-act="newProgram">${ico("plus")}New programme</button>`)
+      : empty(`You are not in a programme yet. Ask your driver or admin to invite <b>${esc(ME.email)}</b>, then tap below.`, `<button class="btn" data-act="reload">${ico("refresh")}Check again</button>`);
     view.innerHTML = h; return;
   }
   if (myGroups().length || !progs.some(x => isDriver(x.id))) {
-    h += `<h2 class="sh">Today</h2>${todays.length ? todays.map(s => sessionRow(s)).join("") : `<p class="mute">No sessions today.</p>`}`;
-    if (toClose.length) h += `<h2 class="sh">To finish</h2><p class="mute small">Past sessions not marked done or cancelled.</p>${toClose.map(s => sessionRow(s)).join("")}`;
-    h += `<h2 class="sh">Coming up</h2>${next.length ? next.map(s => sessionRow(s)).join("") : `<p class="mute">Nothing scheduled.</p>`}`;
-    if (!myGroups().length) h += empty("You have no grid yet.", progs.filter(x => roleIn(x.id) === "coach").length ? `<a class="btn go" href="#/groups">Create your team</a>` : "");
+    h += `${hd("sun", "Today", "var(--amber)", "h2", "sh")}${todays.length ? todays.map(s => sessionRow(s)).join("") : `<p class="mute">No sessions today.</p>`}`;
+    if (toClose.length) h += `${hd("check", "To finish", "var(--cone)", "h2", "sh")}<p class="mute small">Past sessions not marked done or cancelled.</p>${toClose.map(s => sessionRow(s)).join("")}`;
+    h += `${hd("cal", "Coming up", "var(--sky)", "h2", "sh")}${next.length ? next.map(s => sessionRow(s)).join("") : `<p class="mute">Nothing scheduled.</p>`}`;
+    if (!myGroups().length) h += empty("You have no grid yet.", progs.filter(x => roleIn(x.id) === "coach").length ? `<a class="btn go" href="#/groups">${ico("plus")}Create your team</a>` : "");
   }
   for (const pr of progs.filter(x => isDriver(x.id))) h += trackPanel(pr);
   view.innerHTML = h;
@@ -264,7 +319,7 @@ function trackPanel(pr) {
   });
   const sum = k => rows.reduce((a, r) => a + r[k], 0), att = rows.filter(r => r.att != null);
   const todayAll = DB.sessions.filter(s => s.date === t && gs.some(g => g.id === s.group_id)).sort((a, b) => a.start_time.localeCompare(b.start_time));
-  return `<section class="panel track"><div class="row"><h2>${esc(pr.name)}</h2><a class="btn sm" href="#/p/${pr.id}">Manage</a></div>
+  return `<section class="panel track"><div class="row">${hd("flag", esc(pr.name), "var(--grape)")}<a class="btn sm" href="#/p/${pr.id}">${ico("edit")}Manage</a></div>
     ${chips("range", { week: "This week", month: "This month", all: "Whole programme" }, RANGE)}
     <div class="kpis"><div class="kpi"><b>${sum("done")}<small>/${sum("due")}</small></b><span>sessions done</span></div>
       <div class="kpi"><b>${att.length ? Math.round(att.reduce((a, r) => a + r.att, 0) / att.length) + "%" : "–"}</b><span>attendance</span></div>
@@ -277,12 +332,12 @@ function trackPanel(pr) {
 
 function groupsScreen() {
   const progs = myPrograms();
-  let h = `<div class="row"><h1>Grids</h1>${isAdmin() ? `<button class="btn" data-act="newProgram">New programme</button>` : ""}</div>`;
+  let h = `<div class="row">${hd("users", "Grids", "var(--pitch)", "h1")}${isAdmin() ? `<button class="btn" data-act="newProgram">${ico("plus")}Programme</button>` : ""}</div>`;
   if (!progs.length) h += empty(isAdmin() ? "Create a programme first." : `You are not in a programme yet. Ask your driver or admin to invite ${esc(ME.email)}.`);
   for (const pr of progs) {
     const role = roleIn(pr.id), gs = DB.groups.filter(g => g.program_id === pr.id && (isDriver(pr.id) || iCoach(g.id)));
     h += `<section class="prog"><div class="row"><div><h2>${esc(pr.name)}</h2><p class="mute small">${ROLE[role]}${pr.start_date ? ` · ${esc(niceY(pr.start_date))} – ${esc(niceY(pr.end_date))}` : ""}</p></div>
-      <div class="acts0">${isDriver(pr.id) ? `<a class="btn sm" href="#/p/${pr.id}">Manage</a>` : ""}<button class="btn sm go" data-act="newGroup" data-pid="${pr.id}">New grid</button></div></div>
+      <div class="acts0">${isDriver(pr.id) ? `<a class="btn sm" href="#/p/${pr.id}">${ico("edit")}Manage</a>` : ""}<button class="btn sm go" data-act="newGroup" data-pid="${pr.id}">${ico("plus")}New grid</button></div></div>
       <div class="gcards">${gs.map(gcard).join("") || `<p class="mute">No grids yet.</p>`}</div></section>`;
   }
   view.innerHTML = h;
@@ -291,8 +346,8 @@ function gcard(g) {
   const n = playersOf(g.id).length, nx = sessionsOf(g.id).find(s => s.date >= today() && s.status !== "cancelled");
   return `<a class="gcard" href="#/g/${g.id}"><h3>${esc(g.name)}</h3>
     <p>${gridTags(g)}</p>
-    <p class="mute small">${n}/${g.max_players} players · ${coachesOf(g.id).map(nameOf).map(esc).join(", ") || "no coach yet"}</p>
-    <p class="small">${nx ? `Next: ${esc(when(nx.date))} ${esc(nx.start_time)} · ${KINDS[nx.kind]}` : "No upcoming sessions"}</p></a>`;
+    <p class="mute small">${ico("users")} ${n}/${g.max_players} · ${ico("user")} ${coachesOf(g.id).map(nameOf).map(esc).join(", ") || "no coach yet"}</p>
+    <p class="small">${ico("cal")} ${nx ? `${esc(when(nx.date))} ${esc(nx.start_time)} · ${KINDS[nx.kind]}` : "No upcoming sessions"}</p></a>`;
 }
 
 function groupForm(g, pid) {
@@ -317,8 +372,8 @@ function programScreen(pid) {
   const inv = DB.invites.filter(i => i.program_id === pid && !i.accepted_at);
   let h = `${back("#/groups", "Grids")}<div class="row"><div><h1>${esc(pr.name)}</h1><p class="mute">${pr.start_date ? `${esc(niceY(pr.start_date))} – ${esc(niceY(pr.end_date))}` : "No dates set"}${pr.description ? " · " + esc(pr.description) : ""}</p></div>
     ${drv ? `<button class="btn sm" data-act="editProgram" data-pid="${pid}">Edit</button>` : ""}</div>`;
-  h += `<section class="panel"><div class="row"><h2>Grids</h2><button class="btn sm go" data-act="newGroup" data-pid="${pid}">New grid</button></div><div class="gcards">${gs.map(gcard).join("") || `<p class="mute">No grids yet.</p>`}</div></section>`;
-  h += `<section class="panel"><div class="row"><h2>People</h2>${drv ? `<button class="btn sm go" data-act="invite" data-pid="${pid}">Invite</button>` : ""}</div>
+  h += `<section class="panel"><div class="row">${hd("users", "Grids")}<button class="btn sm go" data-act="newGroup" data-pid="${pid}">${ico("plus")}New grid</button></div><div class="gcards">${gs.map(gcard).join("") || `<p class="mute">No grids yet.</p>`}</div></section>`;
+  h += `<section class="panel"><div class="row">${hd("user", "People", "var(--grape)")}${drv ? `<button class="btn sm go" data-act="invite" data-pid="${pid}">${ico("plus")}Invite</button>` : ""}</div>
     <ul class="plist">${members.sort((a, b) => a.role.localeCompare(b.role) || nameOf(a.user_id).localeCompare(nameOf(b.user_id))).map(m => {
       const theirs = gs.filter(g => coachesOf(g.id).includes(m.user_id)).map(g => g.name);
       const canRelease = drv && m.user_id !== ME.id && (isAdmin() || m.role === "coach");
@@ -345,22 +400,22 @@ function groupScreen(gid, tab = "sessions") {
   const n = playersOf(gid).length;
   let h = `${back("#/groups", pr.name || "Grids")}<div class="ghead"><h1>${esc(g.name)}</h1>
     <p>${gridTags(g)}${tag(`${n}/${g.max_players} players`)}</p></div>
-    <nav class="seg3">${[["sessions", "Sessions"], ["players", "Players"], ["info", "Info"]].map(([k, l]) => `<a href="#/g/${gid}/${k}" aria-current="${tab === k}">${l}</a>`).join("")}</nav>`;
+    <nav class="seg3">${[["sessions", "Sessions", "cal"], ["players", "Players", "users"], ["info", "Info", "info"]].map(([k, l, i]) => `<a href="#/g/${gid}/${k}" aria-current="${tab === k}">${ico(i)}${l}</a>`).join("")}</nav>`;
   if (tab === "players") {
     const ps = playersOf(gid);
-    h += `<div class="acts">${ed ? `<button class="btn go" data-act="csv" data-gid="${gid}">Upload CSV</button><button class="btn" data-act="addPlayer" data-gid="${gid}">Add player</button>` : ""}</div>
+    h += `<div class="acts">${ed ? `<button class="btn go" data-act="addPlayer" data-gid="${gid}">${ico("plus")}Add player</button><button class="btn" data-act="csv" data-gid="${gid}">${ico("upload")}CSV</button>` : ""}</div>
       ${n > g.max_players ? `<p class="warn">${n} players, over the maximum of ${g.max_players}.</p>` : ""}
       ${ps.length ? `<ul class="plist">${ps.map(p => {
         const done = sessionsOf(gid).filter(s => s.status === "done"), came = done.filter(s => (s.attendance || {})[p.id]).length;
         const notes = DB.player_notes.filter(x => x.player_id === p.id).length;
         return `<li><a class="grow pl" href="#/pl/${p.id}"><span class="av ${p.gender}">${esc(p.full_name.split(" ").map(w => w[0]).join("").slice(0, 2))}</span><span class="grow"><b>${esc(p.full_name)}</b><small>${PGENDER[p.gender]} · came ${came}/${done.length}${notes ? ` · ${notes} note${notes > 1 ? "s" : ""}` : ""}</small></span><span class="chev">›</span></a></li>`;
-      }).join("")}</ul>` : empty("No players yet. Upload a CSV file with each player's full name and gender, or add them one by one.", ed ? `<div class="acts"><button class="btn go" data-act="addPlayer" data-gid="${gid}">Add a player</button><button class="btn" data-act="csvTemplate">Download sample CSV</button></div>` : "")}`;
+      }).join("")}</ul>` : empty("No players yet. Upload a CSV file with each player's full name and gender, or add them one by one.", ed ? `<div class="acts"><button class="btn go" data-act="addPlayer" data-gid="${gid}">${ico("plus")}Add a player</button><button class="btn" data-act="csvTemplate">${ico("file")}Sample CSV</button></div>` : "")}`;
   } else if (tab === "info") {
     const cs = coachesOf(gid), drv = isDriver(g.program_id);
     const pool = DB.program_members.filter(m => m.program_id === g.program_id && !cs.includes(m.user_id));
     h += `<section class="panel"><dl class="dl"><dt>Programme</dt><dd>${esc(pr.name)}</dd><dt>Ages</dt><dd>${esc(ageText(g))}</dd>${g.grade ? `<dt>Grade</dt><dd>${esc(g.grade)}</dd>` : ""}<dt>Players</dt><dd>${GENDERS[g.gender]}, up to ${g.max_players}</dd><dt>Level</dt><dd>${cap(g.level)}</dd><dt>Venue</dt><dd>${esc(g.venue) || "–"}</dd></dl>
-      ${ed ? `<div class="acts"><button class="btn" data-act="editGroup" data-gid="${gid}">Edit</button></div>` : ""}</section>
-      <section class="panel"><h2>Coaches</h2><ul class="plist">${cs.map(u => `<li><span class="av">${esc(initials(u))}</span><span class="grow"><b>${esc(nameOf(u))}</b><small>${esc(prof(u).email)}</small></span>${drv ? `<button class="btn sm" data-act="unassign" data-gid="${gid}" data-uid="${u}">Remove</button>` : ""}</li>`).join("") || `<li class="mute">No coach yet.</li>`}</ul>
+      ${ed ? `<div class="acts"><button class="btn" data-act="editGroup" data-gid="${gid}">${ico("edit")}Edit</button></div>` : ""}</section>
+      <section class="panel">${hd("user", "Coaches", "var(--grape)")}<ul class="plist">${cs.map(u => `<li><span class="av">${esc(initials(u))}</span><span class="grow"><b>${esc(nameOf(u))}</b><small>${esc(prof(u).email)}</small></span>${drv ? `<button class="btn sm" data-act="unassign" data-gid="${gid}" data-uid="${u}">Remove</button>` : ""}</li>`).join("") || `<li class="mute">No coach yet.</li>`}</ul>
       ${drv && pool.length ? `<div class="row2 mt"><select id="addC">${pool.map(m => `<option value="${m.user_id}">${esc(nameOf(m.user_id))} (${ROLE[m.role]})</option>`).join("")}</select><button class="btn" data-act="assign" data-gid="${gid}">Add coach</button></div>` : ""}
       ${drv ? `<p class="mute small">To add someone new, invite them from the <a href="#/p/${g.program_id}">programme page</a>.</p>` : ""}</section>
       ${drv ? `<div class="acts"><button class="btn danger" data-act="delGroup" data-gid="${gid}">Delete grid</button></div>` : ""}`;
@@ -368,11 +423,11 @@ function groupScreen(gid, tab = "sessions") {
     const ss = sessionsOf(gid), t = today();
     const up = ss.filter(s => s.date >= t), past = ss.filter(s => s.date < t).reverse();
     const done = ss.filter(s => s.status === "done").length, all = ss.filter(s => s.status !== "cancelled").length;
-    h += `<div class="acts">${isDriver(g.program_id) ? `<button class="btn go" data-act="calendar" data-gid="${gid}">Build calendar</button>` : ""}${ed ? `<button class="btn" data-act="addSession" data-gid="${gid}">Add one session</button>` : ""}</div>
+    h += `<div class="acts">${isDriver(g.program_id) ? `<button class="btn go" data-act="calendar" data-gid="${gid}">${ico("cal")}Build calendar</button>` : ""}${ed ? `<button class="btn" data-act="addSession" data-gid="${gid}">${ico("plus")}One session</button>` : ""}</div>
       ${all ? `<div class="prog-bar" role="img" aria-label="${done} of ${all} sessions done"><i style="width:${Math.round(100 * done / all)}%"></i></div><p class="mute small">${done} of ${all} sessions done</p>` : ""}
       ${!ss.length ? empty(isDriver(g.program_id) ? "No sessions yet. Build the calendar: dates, days, time and number of sessions." : "No sessions yet. Your driver builds the calendar, or add a session yourself.") : ""}
-      ${up.length ? `<h2 class="sh">Upcoming</h2>${up.map(s => sessionRow(s, false)).join("")}` : ""}
-      ${past.length ? `<h2 class="sh">Past</h2>${past.map(s => sessionRow(s, false)).join("")}` : ""}`;
+      ${up.length ? `${hd("cal", "Upcoming", "var(--sky)", "h2", "sh")}${up.map(s => sessionRow(s, false)).join("")}` : ""}
+      ${past.length ? `${hd("clock", "Past", "var(--mute)", "h2", "sh")}${past.map(s => sessionRow(s, false)).join("")}` : ""}`;
   }
   view.innerHTML = h;
 }
@@ -400,48 +455,41 @@ function sessionScreen(sid) {
   const g = group(s.group_id) || {}, ed = canEdit(s.group_id), { n, of } = numberOf(s), ps = playersOf(s.group_id);
   const p = s.plan, att = s.attendance || {};
   let h = `${back(`#/g/${g.id}`, g.name || "Grid")}
-    <div class="shead ${s.status}"><p class="mute small">${s.status === "cancelled" ? "Cancelled" : `Session ${n} of ${of}`} · ${esc(ageText(g))}${g.grade ? " · " + esc(g.grade) : ""} · ${GENDERS[g.gender] || ""}</p>
+    <div class="shead ${s.status} ${s.kind}"><p class="mute small">${s.status === "cancelled" ? "Cancelled" : `Session ${n} of ${of}`} · ${esc(ageText(g))}${g.grade ? " · " + esc(g.grade) : ""} · ${GENDERS[g.gender] || ""}</p>
     <h1>${esc(nice(s.date))}${s.start_time ? ` · ${esc(s.start_time)}${s.end_time ? "–" + esc(s.end_time) : ""}` : ""}</h1>
-    ${ed ? chips("kind", KINDS, s.kind) : `<p>${tag(KINDS[s.kind])}</p>`}
-    <p class="small"><span class="st ${s.status}">${STATUS[s.status]}</span>${ed ? ` <button class="lnk" data-act="editTime" data-sid="${sid}">Change date or time</button>` : ""}</p></div>`;
+    ${ed ? chips("kind", KINDS, s.kind, false, Object.fromEntries(Object.entries(KIND_ICO).map(([k, v]) => [k, v[0]]))) : `<p>${tag(KINDS[s.kind])}</p>`}
+    <p class="small"><span class="st ${s.status}">${ico(STATUS_ICO[s.status])}${STATUS[s.status]}</span>${ed ? ` <button class="lnk" data-act="editTime" data-sid="${sid}">${ico("cal")}Change</button>` : ""}</p></div>`;
 
-  // plan
-  h += `<section class="panel"><div class="row"><h2>Plan</h2>${p ? `<span class="mute small">${planMinutes(p)} min</span>` : ""}</div>`;
-  if (!p || !(p.warm.length + p.core.length)) {
-    h += ed ? `<p class="mute">Build the plan in one tap, choose drills from the library, or upload a photo or PDF of a written plan.</p>
-      <div class="row2"><div><label class="l" for="ptopic">Life skill</label><select id="ptopic">${opts(Object.fromEntries(TOPICS.map(t => [t, t])), (p || {}).topic || "Teamwork")}</select></div>
-      <div><label class="l" for="ptheme">Football theme</label><select id="ptheme">${opts(Object.fromEntries(K.themes.map(t => [t, t])), (p || {}).theme || "Ball Mastery")}</select></div></div>
-      <div class="choice"><button data-act="fullPlan" data-sid="${sid}"><b>Full plan</b><span>Warm-up, core activities, reflection and takeaway, picked for ${esc(planAge(g.age_group) === "U13" ? "U13 and older" : AGE_LABEL[planAge(g.age_group)])}.</span></button>
-      <button data-act="pickPlan" data-sid="${sid}"><b>Pick from library</b><span>Start empty and add the drills you want.</span></button></div>` : `<p class="mute">No plan yet.</p>`;
+  // plan: the coach chooses how to build it; the plan itself is edited in the step-by-step planner
+  const has = !!(p && hasActs(p));
+  h += `<section class="panel"><div class="row">${hd("list", "Plan", "var(--grape)")}${has ? `<span class="mute small">${ico("clock")} ${planMinutes(p)} min</span>` : ""}</div>`;
+  if (!has) {
+    h += ed ? `<div class="tiles">
+        <a class="tile" style="--c:var(--grape)" href="#/ai/${sid}"><span class="badge">${ico("spark")}</span><b>Plan with the helper</b><small>Talk or type what you want. It suggests, you decide.</small></a>
+        <button class="tile" style="--c:var(--pitch)" data-act="pNew" data-sid="${sid}"><span class="badge">${ico("list")}</span><b>Step by step</b><small>Focus, points, activities, questions.</small></button>
+        <label class="tile" style="--c:var(--sky)"><input type="file" class="sr" accept="image/*,application/pdf" multiple data-act="planFiles" data-sid="${sid}"><span class="badge">${ico("camera")}</span><b>Photo or PDF</b><small>Of a plan written on paper.</small></label></div>` : `<p class="mute">No plan yet.</p>`;
   } else {
-    const block = (key, label, cls) => `<div class="blk ${cls}"><div class="bh"><h3>${label}</h3>${ed ? `<button class="btn sm" data-act="addAct" data-sid="${sid}" data-slot="${key}">+ Add</button>` : ""}</div>
-      ${(p[key] || []).map((it, i) => `<div class="it"><button class="lnk grow" data-act="showAct" data-id="${esc(it.id)}">${esc(it.title)}</button>
-        ${ed ? `<span class="mins"><button class="btn sm" data-act="mins" data-sid="${sid}" data-slot="${key}" data-i="${i}" data-d="-5" aria-label="5 minutes less">−</button><output>${it.min}′</output><button class="btn sm" data-act="mins" data-sid="${sid}" data-slot="${key}" data-i="${i}" data-d="5" aria-label="5 minutes more">+</button>
-        <button class="btn sm" data-act="swap" data-sid="${sid}" data-slot="${key}" data-i="${i}" title="Swap for another">↻</button><button class="btn sm" data-act="rmAct" data-sid="${sid}" data-slot="${key}" data-i="${i}" aria-label="Remove">×</button></span>` : `<span>${it.min}′</span>`}</div>`).join("") || `<p class="mute small">Nothing here yet.</p>`}</div>`;
-    h += `<p class="small">${tag(p.topic)}${tag(p.theme, "k")}${ed ? ` <button class="lnk" data-act="replan" data-sid="${sid}">Change topic or start again</button>` : ""}</p>
-      ${block("warm", "1 · Warm-up and connection", "w")}${block("core", "2 · Core activity", "c")}
-      <div class="blk r"><div class="bh"><h3>3 · Reflection</h3><span>${p.refMin}′</span></div><ul>${(p.questions || []).map(q => `<li>${esc(q)}</li>`).join("")}</ul></div>
-      <div class="blk t"><div class="bh"><h3>4 · Takeaway</h3><span>${p.closeMin}′</span></div><p class="take">“${esc(p.takeaway)}”</p></div>`;
+    h += planView(p) + (ed ? `<div class="acts"><button class="btn go" data-act="pEdit" data-sid="${sid}">${ico("edit")}Edit plan</button><a class="btn" href="#/ai/${sid}">${ico("spark")}Helper</a></div>` : "");
   }
   const files = s.attachments || [];
-  h += `<h3 class="sh3">Plan photos and PDFs</h3><div class="files">${files.map((f, i) => `<div class="fbox">${fileView(f)}${ed ? `<button class="x sm" data-act="rmFile" data-sid="${sid}" data-i="${i}" aria-label="Remove ${esc(f.name)}">×</button>` : ""}</div>`).join("")}
-    ${ed ? `<label class="upl"><input type="file" accept="image/*,application/pdf" multiple data-act="planFiles" data-sid="${sid}"><span>+ Photo or PDF</span></label>` : ""}</div>
-    ${!files.length && !ed ? `<p class="mute small">None.</p>` : ""}</section>`;
+  if (files.length || (ed && has)) h += `<h3 class="sh3">${ico("camera")} Photos and PDFs</h3><div class="files">${files.map((f, i) => `<div class="fbox">${fileView(f)}${ed ? `<button class="x sm" data-act="rmFile" data-sid="${sid}" data-i="${i}" aria-label="Remove ${esc(f.name)}">${ico("x")}</button>` : ""}</div>`).join("")}
+    ${ed ? `<label class="upl"><input type="file" accept="image/*,application/pdf" multiple data-act="planFiles" data-sid="${sid}">${ico("camera")}<span>Add</span></label>` : ""}</div>`;
+  h += `</section>`;
 
   // attendance
   const here = ps.filter(x => att[x.id]).length;
-  h += `<section class="panel"><div class="row"><h2>Attendance</h2><span class="big">${here}<small>/${ps.length}</small></span></div>
-    ${ps.length ? `${ed ? `<div class="acts0"><button class="btn sm" data-act="allHere" data-sid="${sid}">Everyone here</button><button class="btn sm" data-act="noneHere" data-sid="${sid}">Clear</button></div>` : ""}
+  h += `<section class="panel"><div class="row">${hd("present", "Attendance")}<span class="big">${here}<small>/${ps.length}</small></span></div>
+    ${ps.length ? `${ed ? `<div class="acts0"><button class="btn sm" data-act="allHere" data-sid="${sid}">${ico("check")}Everyone</button><button class="btn sm" data-act="noneHere" data-sid="${sid}">${ico("x")}Clear</button></div>` : ""}
     <ul class="att">${ps.map(x => {
       const note = DB.player_notes.find(nt => nt.player_id === x.id && nt.date === s.date);
       return `<li><label><input type="checkbox" data-act="mark" data-sid="${sid}" data-pid="${x.id}" ${att[x.id] ? "checked" : ""} ${ed ? "" : "disabled"}><span>${esc(x.full_name)}</span></label>
-        ${ed ? `<button class="nb ${note ? "has" : ""}" data-act="pnote" data-sid="${sid}" data-pid="${x.id}" aria-label="Note on ${esc(x.full_name)}" title="${note ? esc(note.note) : "Add a note"}">${note ? "✎ Note" : "+ Note"}</button>` : ""}</li>`;
-    }).join("")}</ul>` : empty(`No players in this grid yet.`, ed ? `<a class="btn" href="#/g/${g.id}/players">Add players</a>` : "")}</section>`;
+        ${ed ? `<button class="nb ${note ? "has" : ""}" data-act="pnote" data-sid="${sid}" data-pid="${x.id}" aria-label="Note on ${esc(x.full_name)}" title="${note ? esc(note.note) : "Add a note"}">${ico(note ? "edit" : "plus")}Note</button>` : ""}</li>`;
+    }).join("")}</ul>` : empty(`No players in this grid yet.`, ed ? `<a class="btn" href="#/g/${g.id}/players">${ico("plus")}Add players</a>` : "")}</section>`;
 
   // notes + finish
-  h += `<section class="panel"><h2>Session notes</h2>${ed ? `<textarea id="snotes" data-sid="${sid}" placeholder="What went well, what to change next time">${esc(s.notes)}</textarea>` : `<p>${esc(s.notes) || "–"}</p>`}
-    ${ed ? `<div class="acts">${s.status === "done" || s.status === "cancelled" ? `<button class="btn" data-act="status" data-sid="${sid}" data-v="${hasPlan(s) ? "planned" : "unplanned"}">Reopen</button>` : `<button class="btn go" data-act="status" data-sid="${sid}" data-v="done">Mark as done</button><button class="btn" data-act="status" data-sid="${sid}" data-v="cancelled">Cancel session</button>`}
-    <button class="btn" data-act="sharePlan" data-sid="${sid}">Share plan</button><button class="btn danger" data-act="delSession" data-sid="${sid}">Delete</button></div>` : ""}</section>`;
+  h += `<section class="panel">${hd("edit", "Session notes", "var(--amber)")}${ed ? `<textarea id="snotes" data-sid="${sid}" placeholder="What went well, what to change next time">${esc(s.notes)}</textarea>` : `<p>${esc(s.notes) || "–"}</p>`}
+    ${ed ? `<div class="acts">${s.status === "done" || s.status === "cancelled" ? `<button class="btn" data-act="status" data-sid="${sid}" data-v="${hasPlan(s) ? "planned" : "unplanned"}">${ico("refresh")}Reopen</button>` : `<button class="btn go" data-act="status" data-sid="${sid}" data-v="done">${ico("check")}Done</button><button class="btn" data-act="status" data-sid="${sid}" data-v="cancelled">${ico("x")}Cancel session</button>`}
+    <button class="btn" data-act="sharePlan" data-sid="${sid}">${ico("share")}Share</button><button class="btn danger" data-act="delSession" data-sid="${sid}">${ico("trash")}Delete</button></div>` : ""}</section>`;
   view.innerHTML = h;
   fillFiles(view);
   const ta = $("#snotes"); if (ta) ta.onchange = () => save("sessions", sid, { notes: ta.value });
@@ -452,17 +500,346 @@ async function setPlan(s, p) {
   await save("sessions", s.id, patch); render();
 }
 
+// ---------- session planner: five short steps; the coach decides, suggestions only help ----------
+const FOC = window.KHELUM_FOCUS || {};
+const FOCI = { attacking: { icon: "attack", c: "var(--cone)" }, defending: { icon: "shield", c: "var(--sky)" }, both: { icon: "swap", c: "var(--grape)" } };
+const STEPS = [["focus", "Focus", "target"], ["points", "Points", "bulb"], ["acts", "Activities", "cone"], ["ask", "Questions", "ask"], ["review", "Review", "check"]];
+const uniq = a => [...new Set(a.filter(Boolean))];
+const hasActs = p => ((p.warm || []).length + (p.core || []).length) > 0;
+const mins = list => (list || []).reduce((t, x) => t + (x.min || 0), 0);
+// words coaches added: shared with every coach
+const words = (kind, f = {}) => (DB.plan_words || []).filter(w => w.kind === kind && (!f.focus || !w.focus || w.focus === f.focus) && (!f.topic || w.topic === f.topic));
+const topicsFor = focus => [...(FOC[focus] ? FOC[focus].topics : []), ...words("topic", { focus }).map(w => ({ name: w.text, theme: "", points: [], ask: [], own: w }))];
+const topicObj = (focus, name) => topicsFor(focus).find(t => t.name === name) || Object.values(FOC).flatMap(f => f.topics).find(t => t.name === name) || { name, theme: "", points: [], ask: [] };
+const pointSugs = p => uniq([...topicObj(p.focus, p.today).points, ...words("point", { topic: p.today }).map(w => w.text)]);
+const askSugs = p => uniq([...topicObj(p.focus, p.today).ask, ...words("question", { topic: p.today }).map(w => w.text)]);
+const lifeQs = p => { const t = K.topics[p.topic]; return t ? (young(p.age || "") ? t.young : t.older) : []; };
+const refSugs = (p, g) => uniq([...((K.topics[p.topic] || {})[young(g.age_group) ? "young" : "older"] || []), ...words("question", { topic: p.topic }).map(w => w.text)]);
+
+// the plan being edited lives here (and in sessionStorage) until the coach saves it
+let DRAFT = null;
+const draftKey = sid => "hub.draft." + sid;
+function toV2(s) {
+  const g = group(s.group_id) || {};
+  const p = s.plan ? JSON.parse(JSON.stringify(s.plan)) : newPlan(s, false);
+  Object.assign(p, { v: 2, focus: p.focus || "", today: p.today || "", goal: p.goal || "", points: p.points || [], warm: p.warm || [], core: p.core || [], questions: p.questions || [], length: p.length || 60 });
+  if (p.refMin == null) p.refMin = planAge(g.age_group) === "U8" ? 5 : 10;
+  if (p.closeMin == null) p.closeMin = 5;
+  return p;
+}
+function loadDraft(sid) {
+  if (DRAFT && DRAFT.sid === sid) return DRAFT;
+  try { const d = JSON.parse(sessionStorage.getItem(draftKey(sid))); if (d && d.p) return (DRAFT = d); } catch {}
+  return (DRAFT = { sid, p: toV2(DB.sessions.find(x => x.id === sid)), ai: null });
+}
+const keepDraft = () => { try { sessionStorage.setItem(draftKey(DRAFT.sid), JSON.stringify(DRAFT)); } catch {} };
+const dropDraft = sid => { try { sessionStorage.removeItem(draftKey(sid)); } catch {} if (DRAFT && DRAFT.sid === sid) DRAFT = null; };
+const fromAI = t => !!(DRAFT && DRAFT.ai && (DRAFT.ai.marks || []).includes(t));
+const aiTag = t => fromAI(t) ? ` <span class="ai-mark" title="Suggested by the helper">${ico("spark")}</span>` : "";
+const sugBtn = (act, text, extra = "") => `<button class="sug ${fromAI(text) ? "ai" : ""}" data-act="${act}" data-v="${esc(text)}" ${extra}>${ico(fromAI(text) ? "spark" : "plus")}${esc(text)}</button>`;
+const addRow = (kind, ph, extra = "") => `<form class="addrow" data-add="${kind}" ${extra}><input maxlength="120" placeholder="${esc(ph)}" aria-label="${esc(ph)}"><button class="btn go ib" aria-label="Add">${ico("plus")}</button></form>`;
+const moveBtns = (k, i, n, extra = "") => `${i > 0 ? `<button class="btn ib sm" data-act="pMove" data-k="${k}" data-i="${i}" data-d="-1" ${extra} aria-label="Move up">${ico("up")}</button>` : ""}${i < n - 1 ? `<button class="btn ib sm" data-act="pMove" data-k="${k}" data-i="${i}" data-d="1" ${extra} aria-label="Move down">${ico("down")}</button>` : ""}`;
+const SLOTS = { warm: ["Warm-up and connection", "w", "sun"], core: ["Core: practise, then play", "c", "cone"] };
+
+function timeBar(p) {
+  const w = mins(p.warm), c = mins(p.core), tot = w + c + p.refMin + p.closeMin, L = p.length, max = Math.max(L, tot);
+  const seg = (k, m) => m ? `<i class="${k}" style="width:${(100 * m / max).toFixed(1)}%"></i>` : "";
+  return `<div class="tbar ${tot > L ? "over" : ""}" role="img" aria-label="${tot} of ${L} minutes planned">${seg("w", w)}${seg("c", c)}${seg("r", p.refMin)}${seg("t", p.closeMin)}</div>
+    <div class="row small"><div class="legend"><span style="--k:var(--sky)">Warm-up ${w}′</span><span style="--k:var(--pitch)">Core ${c}′</span><span style="--k:var(--bib)">Reflection ${p.refMin}′</span><span style="--k:var(--cone)">Takeaway ${p.closeMin}′</span></div><b class="${tot > L ? "warn" : ""}">${tot} / ${L} min</b></div>`;
+}
+// a saved plan, read-only (session screen and the review step)
+function planView(p) {
+  const F = p.focus && FOC[p.focus];
+  const acts = (k, n) => { const [label, cls, icon] = SLOTS[k]; return `<div class="blk ${cls}"><div class="bh"><h3>${ico(icon)}${n} · ${label}</h3><span>${mins(p[k])}′</span></div>
+    ${(p[k] || []).map(it => `<div class="it">${it.id && act(it.id) ? `<button class="lnk grow" data-act="showAct" data-id="${esc(it.id)}">${esc(it.title)}</button>` : `<b class="grow">${esc(it.title)}</b>`}<span>${it.min}′</span>
+      ${it.how ? `<p class="how">${esc(it.how)}</p>` : ""}${(it.ask || []).length ? `<ul class="asks">${it.ask.map(q => `<li>${ico("ask")}<span>${esc(q)}</span></li>`).join("")}</ul>` : ""}</div>`).join("") || `<p class="mute small">Nothing here yet.</p>`}</div>`; };
+  return `${p.focus || p.today || (p.points || []).length ? `<div class="blk f"><div class="bh"><h3>${ico(F ? FOCI[p.focus].icon : "target")}${esc(p.today || (F ? F.label : "Focus"))}</h3>${F ? tag(F.label, "p") : ""}</div>
+      ${p.goal ? `<p class="small">${ico("target")} <b>Players get better at:</b> ${esc(p.goal)}</p>` : ""}
+      ${(p.points || []).length ? `<ol class="pts">${p.points.map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}</div>` : ""}
+    <p class="small">${p.topic ? tag(p.topic) : ""}${p.theme ? tag(p.theme, "k") : ""}</p>
+    ${acts("warm", 1)}${acts("core", 2)}
+    <div class="blk r"><div class="bh"><h3>${ico("ask")}3 · Reflection</h3><span>${p.refMin}′</span></div><ul>${(p.questions || []).map(q => `<li>${esc(q)}</li>`).join("")}</ul></div>
+    <div class="blk t"><div class="bh"><h3>${ico("star")}4 · Takeaway</h3><span>${p.closeMin}′</span></div><p class="take">“${esc(p.takeaway)}”</p></div>
+    ${p.tip ? `<p class="note small">${ico("bulb")} ${esc(p.tip)}</p>` : ""}`;
+}
+
+function planScreen(sid, step = "focus") {
+  const s = DB.sessions.find(x => x.id === sid); if (!s) return notFound();
+  if (!canEdit(s.group_id)) return go(`#/s/${sid}`);
+  const g = group(s.group_id) || {}, d = loadDraft(sid), p = d.p;
+  const si = Math.max(0, STEPS.findIndex(x => x[0] === step)), ready = [!!(p.focus && p.today), p.points.length > 0, hasActs(p), true, true];
+  let h = `${back(`#/s/${sid}`, `${g.name} · ${nice(s.date)}`)}
+    <ol class="steps">${STEPS.map(([k, l, ic], i) => `<li class="${i === si ? "now" : ready[i] && i < si ? "done" : ""}"><a href="#/plan/${sid}/${k}" aria-label="Step ${i + 1}: ${l}" ${i === si ? 'aria-current="step"' : ""}>${ico(ic)}</a>${l}</li>`).join("")}</ol>`;
+  if (d.ai && si > 0 && si < 4) h += `<div class="banner">${ico("spark")}<p>${d.ai.source === "ai" ? `The helper made a first draft from what you said. Items marked ${ico("spark")} are its suggestions: keep, change or remove anything.` : "This first draft comes from the Khelum library: keep, change or remove anything."} It's your session.</p></div>`;
+
+  if (step === "focus") {
+    h += `<p class="wq">What will players work on?</p><p class="wsub">Pick the moment of the game, then today's topic.</p>
+      <div class="tiles three">${Object.entries(FOC).map(([k, f]) => `<button class="tile" style="--c:${FOCI[k].c}" data-act="pFocus" data-v="${k}" aria-pressed="${p.focus === k}"><span class="badge">${ico(FOCI[k].icon)}</span><b>${esc(f.label)}</b><small>${esc(f.hint)}</small></button>`).join("")}</div>`;
+    if (p.focus) {
+      const ts = topicsFor(p.focus); if (p.today && !ts.some(t => t.name === p.today)) ts.push({ name: p.today });
+      h += `<h3 class="sh3">${ico("ball")} Topic of the day</h3>${chips("pToday", Object.fromEntries(ts.map(t => [t.name, t.name])), p.today)}${addRow("topic", "Add your own topic")}`;
+    }
+    h += `<h3 class="sh3">${ico("heart")} Life skill</h3>${chips("pLife", Object.fromEntries(TOPICS.map(t => [t, t])), p.topic, false, LIFE_ICO)}
+      <h3 class="sh3">${ico("clock")} Length</h3>${chips("pLen", { 45: "45′", 60: "60′", 75: "75′", 90: "90′" }, String(p.length))}
+      <label class="l" for="pgoal">${ico("target")} Players will get better at <span class="mute small">(optional)</span></label><input id="pgoal" data-draft="goal" maxlength="200" value="${esc(p.goal)}" placeholder="e.g. finding a free teammate">`;
+  } else if (step === "points") {
+    const sugs = uniq([...(d.ai && d.ai.points || []), ...pointSugs(p)]).filter(x => !p.points.includes(x));
+    h += `<p class="wq">Coaching points</p><p class="wsub">What will you look for and praise? Pick 1 to 3: fewer points, better learning.</p>
+      <ol class="chosen">${p.points.map((t, i) => `<li><span class="n">${i + 1}</span><span class="t">${esc(t)}${aiTag(t)}</span>${moveBtns("points", i, p.points.length)}<button class="btn ib sm" data-act="pDel" data-k="points" data-i="${i}" aria-label="Remove">${ico("x")}</button></li>`).join("") || `<li class="mute">None yet. Tap a suggestion below.</li>`}</ol>
+      ${p.points.length > 3 ? `<p class="warn">${ico("info")} That's a lot for one session. Players remember two or three.</p>` : ""}
+      <h3 class="sh3">${ico("spark")} Suggestions${p.today ? ` for ${esc(p.today)}` : ""}</h3>
+      <div class="sugs">${sugs.map(x => sugBtn("pAddPoint", x)).join("") || `<span class="mute small">No more suggestions. Add your own below.</span>`}</div>
+      ${addRow("point", "Add your own point")}<p class="mute small">${ico("users")} Points and topics you add are shared with all coaches.</p>`;
+  } else if (step === "acts") {
+    const used = [...p.warm, ...p.core].map(x => x.id).filter(Boolean);
+    h += `<p class="wq">Activities</p><p class="wsub">Start with a game, practise the topic, finish with a match.</p>${timeBar(p)}
+      ${!hasActs(p) ? `<div class="acts"><button class="btn go" data-act="pQuick" data-sid="${sid}">${ico("spark")}Suggest activities for me</button></div>` : ""}`;
+    for (const k of ["warm", "core"]) {
+      const [label, cls, icon] = SLOTS[k], list = p[k];
+      const cands = candidates(k, { theme: topicObj(p.focus, p.today).theme || p.theme, age: g.age_group }, sid).filter(a => !used.includes(a.id)).slice(0, 3);
+      h += `<div class="blk ${cls}"><div class="bh"><h3>${ico(icon)}${label}</h3><span class="mute small">${mins(list)}′</span></div>
+        ${list.map((it, i) => `<div class="it"><button class="lnk grow" data-act="${it.id && act(it.id) ? "showAct" : "pOwnAct"}" data-id="${esc(it.id || "")}" data-slot="${k}" data-i="${i}">${esc(it.title)}${aiTag(it.title)}</button>
+          <span class="mins"><button class="btn ib sm" data-act="pMin" data-slot="${k}" data-i="${i}" data-d="-5" aria-label="5 minutes less">${ico("minus")}</button><output>${it.min}′</output><button class="btn ib sm" data-act="pMin" data-slot="${k}" data-i="${i}" data-d="5" aria-label="5 minutes more">${ico("plus")}</button></span>
+          ${moveBtns(k, i, list.length)}<button class="btn ib sm" data-act="pDel" data-k="${k}" data-i="${i}" aria-label="Remove ${esc(it.title)}">${ico("trash")}</button>
+          ${it.how ? `<p class="how">${esc(it.how)}</p>` : ""}</div>`).join("") || `<p class="mute small">Nothing yet.</p>`}
+        <div class="sugs">${cands.map(a => `<button class="sug" data-act="pAddAct" data-slot="${k}" data-id="${esc(a.id)}">${ico("plus")}${esc(a.title)} <span class="mute">${a.minutes || 10}′</span></button>`).join("")}</div>
+        <div class="acts0"><button class="btn sm" data-act="pBrowse" data-slot="${k}" data-sid="${sid}">${ico("book")}Library</button><button class="btn sm" data-act="pOwnAct" data-slot="${k}">${ico("edit")}Your own</button></div></div>`;
+    }
+  } else if (step === "ask") {
+    h += `<p class="wq">Questions for players</p><p class="wsub">Ask, don't tell: freeze the game and let players find the answer.</p>`;
+    for (const k of ["warm", "core"]) p[k].forEach((it, i) => {
+      const asks = it.ask || [], sugs = uniq([...askSugs(p)]).filter(q => !asks.includes(q)).slice(0, 4);
+      h += `<div class="blk ${SLOTS[k][1]}"><div class="bh"><h3>${ico(SLOTS[k][2])}${esc(it.title)}</h3><span>${it.min}′</span></div>
+        <ul class="chosen">${asks.map((q, j) => `<li><span class="t">${esc(q)}${aiTag(q)}</span><button class="btn ib sm" data-act="pDelAsk" data-slot="${k}" data-i="${i}" data-j="${j}" aria-label="Remove">${ico("x")}</button></li>`).join("")}</ul>
+        <div class="sugs">${sugs.map(q => sugBtn("pAddAsk", q, `data-slot="${k}" data-i="${i}"`)).join("")}</div>${addRow("question", "Your own question", `data-slot="${k}" data-i="${i}"`)}</div>`;
+    });
+    if (!hasActs(p)) h += `<p class="mute">Add activities first.</p>`;
+    const rs = refSugs(p, g).filter(q => !p.questions.includes(q));
+    h += `<div class="blk r"><div class="bh"><h3>${ico("ask")}Reflection: ${esc(p.topic || "life skill")}</h3><span class="mins"><button class="btn ib sm" data-act="pMin" data-slot="refMin" data-d="-5" aria-label="5 minutes less">${ico("minus")}</button><output>${p.refMin}′</output><button class="btn ib sm" data-act="pMin" data-slot="refMin" data-d="5" aria-label="5 minutes more">${ico("plus")}</button></span></div>
+        <ul class="chosen">${p.questions.map((q, j) => `<li><span class="t">${esc(q)}${aiTag(q)}</span>${moveBtns("questions", j, p.questions.length)}<button class="btn ib sm" data-act="pDel" data-k="questions" data-i="${j}" aria-label="Remove">${ico("x")}</button></li>`).join("")}</ul>
+        <div class="sugs">${rs.map(q => sugBtn("pAddRef", q)).join("")}</div>${addRow("question", "Your own question", `data-slot="ref"`)}</div>
+      <div class="blk t"><div class="bh"><h3>${ico("star")}Takeaway</h3><span>${p.closeMin}′</span></div><input data-draft="takeaway" maxlength="80" value="${esc(p.takeaway)}" aria-label="Takeaway">
+        ${K.topics[p.topic] && K.topics[p.topic].takeaway !== p.takeaway ? `<div class="sugs">${sugBtn("pTake", K.topics[p.topic].takeaway)}</div>` : ""}</div>`;
+  } else {
+    h += `<p class="wq">Your session</p><p class="wsub">Check it, then save. You can change it any time.</p>${timeBar(p)}${planView(p)}`;
+  }
+  h += `<div class="wfoot">${si > 0 ? `<a class="btn" href="#/plan/${sid}/${STEPS[si - 1][0]}">${ico("prev")}Back</a>` : `<a class="btn" href="#/s/${sid}">${ico("x")}Cancel</a>`}
+    ${si < 4 ? `<button class="btn go" data-act="pNext" data-sid="${sid}" data-i="${si}">Next${ico("next")}</button>` : `<button class="btn go" data-act="pSave" data-sid="${sid}">${ico("check")}Save plan</button>`}</div>`;
+  view.innerHTML = h;
+  $$("[data-draft]", view).forEach(i => i.oninput = () => { DRAFT.p[i.dataset.draft] = i.value; keepDraft(); });
+}
+const redraw = () => { keepDraft(); render(); };
+// activities for an empty plan, with questions from the topic
+function quickActs(s, p) {
+  const np = newPlan({ ...s, plan: { topic: p.topic, theme: topicObj(p.focus, p.today).theme || p.theme || "Ball Mastery", length: p.length } }, true);
+  const qs = askSugs(p);
+  [...np.warm, ...np.core].forEach((x, i) => x.ask = qs.length ? [qs[i % qs.length]] : []);
+  return np;
+}
+
+// ---------- AI session helper: the coach talks or types; the helper listens, checks back, then drafts ----------
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const LANGS = { "en-IN": "English", "hi-IN": "हिन्दी", "ne-NP": "नेपाली" };
+const EXAMPLES = ["They all chase the ball and never pass", "They dive in and get beaten 1 v 1", "We need more shooting and scoring", "Shy players hardly touch the ball"];
+let AIS = null, REC = null;
+function aiContext(s) {
+  const g = group(s.group_id) || {}, length = (s.plan && s.plan.length) || 60, ref = planAge(g.age_group) === "U8" ? 5 : 10;
+  return {
+    grid: { ages: ageText(g), grade: g.grade || "", level: g.level || "", players: String(playersOf(g.id).length), length, activity_minutes: length - ref - 5, kind: KINDS[s.kind] },
+    topics: Object.fromEntries(Object.keys(FOC).map(f => [f, topicsFor(f).map(t => t.name)])), life_skills: TOPICS,
+  };
+}
+function fixHeard(r) {
+  const H = { heard: String(r.heard || ""), focus: FOC[r.focus] ? r.focus : "attacking", topic: String(r.topic || ""), goal: String(r.goal || ""),
+    life_skill: TOPICS.includes(r.life_skill) ? r.life_skill : TOPICS[0], points: (r.points || []).map(String).slice(0, 6),
+    questions: (r.questions || []).slice(0, 2).map(q => ({ question: String(q.question || ""), options: (q.options || []).map(String).slice(0, 4) })).filter(q => q.question && q.options.length), answers: {} };
+  return H;
+}
+function aiScreen(sid) {
+  const s = DB.sessions.find(x => x.id === sid); if (!s) return notFound();
+  if (!canEdit(s.group_id)) return go(`#/s/${sid}`);
+  const g = group(s.group_id) || {};
+  if (!AIS || AIS.sid !== sid) AIS = { sid, step: "talk", text: "", lang: localStorage.getItem("hub.lang") || "en-IN" };
+  let h = `${back(`#/s/${sid}`, `${g.name} · ${nice(s.date)}`)}${hd("spark", "Plan with the helper", "var(--grape)", "h1")}`;
+  if (AIS.step === "think") { view.innerHTML = h + `<div class="thinking">${ico("spark")}<p>${esc(AIS.msg)}</p></div>`; return; }
+  if (AIS.step === "talk") {
+    h += `<p class="wsub">What do you want to work on today? What do players find hard? Any game you want to use? Talk or type.</p>
+      <div class="talk">${SR ? `<button class="mic" id="mic" data-act="aiMic" aria-label="Start talking">${ico("mic")}</button><span class="mute small" id="micMsg">Tap and talk</span>${chips("aiLang", LANGS, AIS.lang)}` : `<p class="mute small">${ico("mic")} To talk, tap the microphone on your keyboard.</p>`}</div>
+      <textarea id="aitext" maxlength="3000" placeholder="e.g. My U10s all chase the ball together and never pass. I want them to spread out and find a free teammate.">${esc(AIS.text)}</textarea>
+      <div class="sugs">${EXAMPLES.map(x => `<button class="sug" data-act="aiEx" data-v="${esc(x)}">${ico("plus")}${esc(x)}</button>`).join("")}</div>
+      <p class="small mute">${ico("users")} ${esc(g.name)} · ${esc(ageText(g))} · ${esc(cap(g.level))} · ${playersOf(g.id).length} players${SR ? ` · ${ico("info")} Voice typing uses your phone's speech service.` : ""}</p>
+      <div class="wfoot"><a class="btn" href="#/s/${sid}">${ico("x")}Cancel</a><button class="btn ai" data-act="aiHear" data-sid="${sid}">${ico("spark")}Next</button></div>`;
+    view.innerHTML = h;
+    $("#aitext").oninput = e => { AIS.text = e.target.value; };
+    return;
+  }
+  // step "heard": the coach checks and corrects before anything is designed
+  const H = AIS.heard, ts = topicsFor(H.focus).map(t => t.name);
+  if (H.topic && !ts.includes(H.topic)) ts.unshift(H.topic);
+  h += `<div class="heard">${ico("ear")} ${esc(H.heard || "Here is what I understood.")}</div>
+    ${AIS.note ? `<p class="mute small">${ico("info")} ${esc(AIS.note)}</p>` : ""}
+    <p class="wq mt">Is this right?</p><p class="wsub">Change anything, then the helper designs a first draft.</p>
+    <div class="tiles three">${Object.entries(FOC).map(([k, f]) => `<button class="tile" style="--c:${FOCI[k].c}" data-act="aiFocus" data-v="${k}" aria-pressed="${H.focus === k}"><span class="badge">${ico(FOCI[k].icon)}</span><b>${esc(f.label)}</b></button>`).join("")}</div>
+    <h3 class="sh3">${ico("ball")} Topic of the day</h3>${chips("aiTopic", Object.fromEntries(ts.map(t => [t, t])), H.topic)}
+    <label class="l" for="aigoal">${ico("target")} Players will get better at</label><input id="aigoal" maxlength="200" value="${esc(H.goal)}">
+    <h3 class="sh3">${ico("heart")} Life skill</h3>${chips("aiLife", Object.fromEntries(TOPICS.map(t => [t, t])), H.life_skill, false, LIFE_ICO)}
+    ${H.questions.map((q, i) => `<h3 class="sh3">${ico("ask")} ${esc(q.question)}</h3>${chips("aiAns", Object.fromEntries(q.options.map(o => [o, o])), H.answers[i], false, null, `data-q="${i}"`)}`).join("")}
+    <div class="wfoot"><button class="btn" data-act="aiBack">${ico("prev")}Back</button><button class="btn ai" data-act="aiDesign" data-sid="${sid}">${ico("spark")}Design it</button></div>`;
+  view.innerHTML = h;
+  $("#aigoal").oninput = e => { H.goal = e.target.value; };
+}
+// the library's suggestion when the AI is off: same shape as the AI's draft
+function localDesign(s, H) {
+  const g = group(s.group_id) || {}, t = topicObj(H.focus, H.topic);
+  const p = { ...toV2({ ...s, plan: null }), focus: H.focus, today: H.topic, topic: H.life_skill };
+  const np = quickActs(s, p), newbies = /new/i.test(Object.values(H.answers).join(" ")) || g.level === "beginner";
+  const a = x => ({ library_id: x.id, title: x.title, minutes: x.min, how: "", ask: x.ask || [] });
+  return { summary: "", points: (t.points.length ? t.points : H.points).slice(0, newbies ? 2 : 3), warm: np.warm.map(a), core: np.core.map(a),
+    reflection: np.questions, takeaway: np.takeaway, coach_tip: "" };
+}
+function draftFrom(s, H, r, source) {
+  const p = toV2({ ...s, plan: s.plan ? { length: s.plan.length } : null });
+  Object.assign(p, { focus: H.focus, today: H.topic, goal: H.goal, topic: H.life_skill, theme: topicObj(H.focus, H.topic).theme || p.theme, intent: AIS.text, ai: source === "ai" });
+  const t = K.topics[p.topic]; if (t) { p.questions = (young(group(s.group_id).age_group) ? t.young : t.older).slice(0, 3); p.takeaway = t.takeaway; }
+  const one = x => { const lib = x.library_id && act(x.library_id); return { id: lib ? lib.id : "", title: lib ? lib.title : String(x.title || "Activity"), min: Math.max(5, Math.min(60, Math.round((+x.minutes || 10) / 5) * 5)), how: String(x.how || ""), ask: (x.ask || []).map(String).slice(0, 3) }; };
+  p.points = (r.points || []).map(String).slice(0, 4);
+  p.warm = (r.warm || []).slice(0, 2).map(one); p.core = (r.core || []).slice(0, 3).map(one);
+  if ((r.reflection || []).length) p.questions = r.reflection.map(String).slice(0, 3);
+  if (r.takeaway) p.takeaway = String(r.takeaway);
+  p.tip = String(r.coach_tip || "");
+  const marks = source === "ai" ? uniq([...p.points, ...p.warm.map(x => x.title), ...p.core.map(x => x.title), ...p.warm.concat(p.core).flatMap(x => x.ask), ...p.questions, p.takeaway]) : [];
+  return { sid: s.id, p, ai: { source, marks, points: source === "ai" ? H.points : [] } };
+}
+// library picker shared by the planner
+function libPicker(g, slot, onPick) {
+  const age = planAge(g.age_group), f = { q: "", age: agesOf(g).length === 1 ? age : "", theme: "", mine: false };
+  modal(`${dhead(slot === "warm" ? "Add a warm-up" : "Add a core activity", f.age ? `Drills for ${age === "U13" ? "U13 and older" : AGE_LABEL[age]}. Tap one to add it.` : `For ${esc(ageText(g))}. Tap a drill to add it.`)}${libBar(f)}<div class="libgrid" id="pg"></div>`, d => {
+    const draw = () => { const list = filterActs(f).filter(a => slot === "core" || ["Warm-up", "Fun Game"].includes(a.kind)); $("#pg", d).innerHTML = list.map(a => libCard(a, true)).join("") || empty("Nothing matches."); fillFiles(d); };
+    bindLibBar(f, draw, d); draw();
+    A.pickAct = b => { const a = act(b.dataset.id); closeModal(); onPick(a); };
+  });
+}
+async function addWord(row) {
+  if ((DB.plan_words || []).some(w => w.kind === row.kind && w.text.toLowerCase() === row.text.toLowerCase() && (w.topic || "") === (row.topic || ""))) return;
+  try { await add("plan_words", { ...row, created_by: ME.id }); } catch { /* still used in this plan */ }
+}
+const PA = {
+  pNew(el) { dropDraft(el.dataset.sid); go(`#/plan/${el.dataset.sid}/focus`); },
+  pEdit(el) { dropDraft(el.dataset.sid); go(`#/plan/${el.dataset.sid}/review`); },
+  pFocus(el) { const p = DRAFT.p; if (p.focus !== el.dataset.v) { p.focus = el.dataset.v; if (!topicsFor(p.focus).some(t => t.name === p.today)) p.today = ""; } redraw(); },
+  pToday(c) { const p = DRAFT.p; p.today = c.dataset.v; p.theme = topicObj(p.focus, p.today).theme || p.theme; keepDraft(); },
+  pLife(c) { const p = DRAFT.p, t = K.topics[c.dataset.v], g = group(DB.sessions.find(x => x.id === DRAFT.sid).group_id) || {}; p.topic = c.dataset.v;
+    if (t) { p.questions = (young(g.age_group) ? t.young : t.older).slice(0, planAge(g.age_group) === "U8" ? 2 : 3); p.takeaway = t.takeaway; } keepDraft(); },
+  pLen(c) { DRAFT.p.length = +c.dataset.v; keepDraft(); },
+  pAddPoint(el) { DRAFT.p.points.push(el.dataset.v); redraw(); },
+  pDel(el) { DRAFT.p[el.dataset.k].splice(+el.dataset.i, 1); redraw(); },
+  pMove(el) { const l = DRAFT.p[el.dataset.k], i = +el.dataset.i, j = i + +el.dataset.d; [l[i], l[j]] = [l[j], l[i]]; redraw(); },
+  pMin(el) { const p = DRAFT.p, d = +el.dataset.d;
+    if (el.dataset.slot === "refMin") p.refMin = Math.max(0, Math.min(30, p.refMin + d));
+    else { const it = p[el.dataset.slot][+el.dataset.i]; it.min = Math.max(5, Math.min(60, it.min + d)); } redraw(); },
+  pAddAct(el) { const a = act(el.dataset.id); if (a) DRAFT.p[el.dataset.slot].push({ id: a.id, title: a.title, min: a.minutes || 10, ask: [] }); redraw(); },
+  pQuick(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid), np = quickActs(s, DRAFT.p); DRAFT.p.warm = np.warm; DRAFT.p.core = np.core; redraw(); },
+  pBrowse(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid), slot = el.dataset.slot;
+    libPicker(group(s.group_id), slot, a => { DRAFT.p[slot].push({ id: a.id, title: a.title, min: a.minutes || 10, ask: [] }); redraw(); toast(`${a.title} added`); }); },
+  pOwnAct(el) {
+    const slot = el.dataset.slot, i = el.dataset.i === undefined || el.dataset.i === "" ? -1 : +el.dataset.i, it = i >= 0 ? DRAFT.p[slot][i] : { title: "", min: 10, how: "" };
+    modal(`<form id="oaf">${dhead(i >= 0 ? "Your activity" : "Add your own activity")}<label class="l" for="oat">${ico("cone")} Name</label><input id="oat" required maxlength="80" value="${esc(it.title)}" placeholder="e.g. Sharks and minnows">
+      <label class="l" for="oam">${ico("clock")} Minutes</label><input id="oam" type="number" min="5" max="60" step="5" value="${it.min}">
+      <label class="l" for="oah">${ico("list")} How it works <span class="mute small">(optional)</span></label><textarea id="oah" maxlength="400" placeholder="Set-up, rules, how to make it harder">${esc(it.how || "")}</textarea>
+      <div class="acts"><button class="btn go">${ico("check")}${i >= 0 ? "Save" : "Add"}</button></div></form>`, d => $("#oaf", d).onsubmit = e => {
+      e.preventDefault(); const v = { title: $("#oat", d).value.trim(), min: Math.max(5, Math.min(60, Math.round((+$("#oam", d).value || 10) / 5) * 5)), how: $("#oah", d).value.trim() };
+      if (i >= 0) Object.assign(DRAFT.p[slot][i], v); else DRAFT.p[slot].push({ id: "", ask: [], ...v });
+      closeModal(); redraw();
+    });
+  },
+  pAddAsk(el) { const it = DRAFT.p[el.dataset.slot][+el.dataset.i]; (it.ask = it.ask || []).push(el.dataset.v); redraw(); },
+  pDelAsk(el) { DRAFT.p[el.dataset.slot][+el.dataset.i].ask.splice(+el.dataset.j, 1); redraw(); },
+  pAddRef(el) { DRAFT.p.questions.push(el.dataset.v); redraw(); },
+  pTake(el) { DRAFT.p.takeaway = el.dataset.v; redraw(); },
+  async addWord(f) {
+    const text = $("input", f).value.trim().replace(/\s+/g, " "); if (!text) return;
+    const p = DRAFT.p, kind = f.dataset.add, slot = f.dataset.slot;
+    if (kind === "topic") { p.today = text; await addWord({ kind, focus: p.focus, topic: "", text }); }
+    else if (kind === "point") { if (!p.points.includes(text)) p.points.push(text); await addWord({ kind, focus: p.focus, topic: p.today, text }); }
+    else if (slot === "ref") { p.questions.push(text); await addWord({ kind, focus: "", topic: p.topic, text }); }
+    else { const it = p[slot][+f.dataset.i]; (it.ask = it.ask || []).push(text); await addWord({ kind, focus: p.focus, topic: p.today, text }); }
+    redraw();
+  },
+  pNext(el) {
+    const p = DRAFT.p, i = +el.dataset.i;
+    if (i === 0 && !p.focus) return toast("Pick attacking, defending or both");
+    if (i === 0 && !p.today) return toast("Pick a topic of the day");
+    if (i === 1 && !p.points.length) return toast("Pick at least one coaching point");
+    if (i === 2 && !hasActs(p)) return toast("Add at least one activity");
+    keepDraft(); go(`#/plan/${el.dataset.sid}/${STEPS[i + 1][0]}`);
+  },
+  async pSave(el) {
+    const s = DB.sessions.find(x => x.id === el.dataset.sid), p = DRAFT.p;
+    if (!hasActs(p)) return go(`#/plan/${s.id}/acts`);
+    const patch = { plan: p }; if (s.status === "unplanned") patch.status = "planned";
+    await save("sessions", s.id, patch); dropDraft(s.id); toast("Plan saved"); go(`#/s/${s.id}`);
+  },
+
+  // AI helper
+  aiMic() {
+    if (REC) { REC.stop(); return; }
+    const r = new SR(); REC = r; r.lang = AIS.lang; r.interimResults = true; r.continuous = true;
+    const ta = $("#aitext"), base = ta.value ? ta.value.replace(/\s*$/, " ") : "";
+    const btn = $("#mic"), msg = $("#micMsg"); btn.classList.add("on"); btn.innerHTML = ico("stop"); msg.textContent = "Listening… tap to stop";
+    r.onresult = e => { let t = ""; for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript; ta.value = base + t; AIS.text = ta.value; };
+    r.onerror = e => { if (e.error === "not-allowed") toast("Allow the microphone to talk, or type instead"); else if (e.error !== "aborted" && e.error !== "no-speech") toast("Voice typing stopped. You can type instead."); };
+    r.onend = () => { REC = null; const b = $("#mic"); if (b) { b.classList.remove("on"); b.innerHTML = ico("mic"); } const m = $("#micMsg"); if (m) m.textContent = "Tap and talk"; };
+    try { r.start(); } catch { REC = null; toast("Voice typing is not available here. Please type."); }
+  },
+  aiLang(c) { AIS.lang = c.dataset.v; localStorage.setItem("hub.lang", AIS.lang); if (REC) REC.abort(); },
+  aiEx(el) { const ta = $("#aitext"); ta.value = (ta.value ? ta.value.replace(/\s*$/, ". ") : "") + el.dataset.v; AIS.text = ta.value; },
+  async aiHear(el) {
+    if (REC) REC.stop();
+    AIS.text = $("#aitext").value.trim(); if (AIS.text.length < 4) return toast("Say or type what you want to work on");
+    const s = DB.sessions.find(x => x.id === el.dataset.sid), ctx = aiContext(s);
+    Object.assign(AIS, { step: "think", msg: "Listening to what you said…", note: "" }); render();
+    let r = null;
+    try { r = await API.aiPlan({ mode: "understand", text: AIS.text, ...ctx }); AIS.source = "ai"; }
+    catch (e) { AIS.source = "library"; AIS.note = e.code === "off" ? e.message : "The helper could not answer just now. Showing suggestions from the Khelum library."; }
+    if (!r) r = window.KhelumHelper.understand(AIS.text, { topics: ctx.topics, lifeSkills: TOPICS });
+    if (!AIS || AIS.sid !== s.id) return;
+    AIS.heard = fixHeard(r); AIS.step = "heard"; render();
+  },
+  aiFocus(el) { const H = AIS.heard; H.focus = el.dataset.v; if (!topicsFor(H.focus).some(t => t.name === H.topic)) H.topic = ""; render(); },
+  aiTopic(c) { AIS.heard.topic = c.dataset.v; },
+  aiLife(c) { AIS.heard.life_skill = c.dataset.v; },
+  aiAns(c) { AIS.heard.answers[c.closest("[data-chips]").dataset.q] = c.dataset.v; },
+  aiBack() { AIS.step = "talk"; render(); },
+  async aiDesign(el) {
+    const H = AIS.heard; H.goal = $("#aigoal").value.trim();
+    if (!H.topic) return toast("Pick a topic of the day");
+    const s = DB.sessions.find(x => x.id === el.dataset.sid), g = group(s.group_id) || {}, age = planAge(g.age_group);
+    Object.assign(AIS, { step: "think", msg: "Designing a first draft for you to shape…" }); render();
+    let r = null, source = AIS.source;
+    if (source === "ai") {
+      const library = allActs().filter(a => a.ages.includes(age)).map(a => ({ id: a.id, title: a.title, kind: a.kind, themes: a.categories, minutes: a.minutes || 10, points: (a.coaching || []).slice(0, 3) }));
+      const answers = H.questions.map((q, i) => ({ question: q.question, answer: H.answers[i] || "" })).filter(x => x.answer);
+      try { r = await API.aiPlan({ mode: "design", text: AIS.text, ...aiContext(s), library, confirmed: { focus: H.focus, topic: H.topic, goal: H.goal, life_skill: H.life_skill, points: H.points, answers } }); }
+      catch (e) { source = "library"; toast(e.code === "off" ? e.message : "The helper could not answer just now. Showing suggestions from the Khelum library.", true); }
+    }
+    if (!r) r = localDesign(s, H);
+    if (!AIS || AIS.sid !== s.id) return;
+    DRAFT = draftFrom(s, H, r, source); DRAFT.ai.points = H.points; keepDraft(); AIS = null;
+    go(`#/plan/${s.id}/points`);
+  },
+};
+
 // ---------- player ----------
 function playerScreen(id) {
   const p = DB.players.find(x => x.id === id); if (!p) return notFound();
   const g = group(p.group_id) || {}, ed = canEdit(p.group_id);
   const done = sessionsOf(p.group_id).filter(s => s.status === "done"), came = done.filter(s => (s.attendance || {})[p.id]);
   const notes = DB.player_notes.filter(x => x.player_id === id).sort((a, b) => b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at));
-  view.innerHTML = `${back(`#/g/${g.id}/players`, g.name || "Players")}<div class="row"><div><h1>${esc(p.full_name)}</h1><p class="mute">${PGENDER[p.gender]} · ${esc(g.name)}</p></div>${ed ? `<button class="btn sm" data-act="editPlayer" data-id="${id}">Edit</button>` : ""}</div>
+  view.innerHTML = `${back(`#/g/${g.id}/players`, g.name || "Players")}<div class="row"><div><h1>${esc(p.full_name)}</h1><p class="mute">${PGENDER[p.gender]} · ${esc(g.name)}</p></div>${ed ? `<button class="btn sm" data-act="editPlayer" data-id="${id}">${ico("edit")}Edit</button>` : ""}</div>
     <div class="kpis"><div class="kpi"><b>${came.length}<small>/${done.length}</small></b><span>sessions attended</span></div><div class="kpi"><b>${done.length ? Math.round(100 * came.length / done.length) + "%" : "–"}</b><span>attendance</span></div><div class="kpi"><b>${notes.length}</b><span>notes</span></div></div>
-    <section class="panel"><h2>Notes</h2>${ed ? `<form id="nf" class="nf"><div class="row2"><input type="date" id="nd" value="${today()}" required><span></span></div><textarea id="nt" required placeholder="How did ${esc(p.full_name.split(" ")[0])} do today?"></textarea><div class="acts"><button class="btn go">Add note</button></div></form>` : ""}
+    <section class="panel">${hd("edit", "Notes", "var(--amber)")}${ed ? `<form id="nf" class="nf"><div class="row2"><input type="date" id="nd" value="${today()}" required><span></span></div><textarea id="nt" required placeholder="How did ${esc(p.full_name.split(" ")[0])} do today?"></textarea><div class="acts"><button class="btn go">${ico("plus")}Add note</button></div></form>` : ""}
     <ul class="notes">${notes.map(n => `<li><small>${esc(nice(n.date))} · ${esc(nameOf(n.author_id))}</small><p>${esc(n.note)}</p>${ed ? `<button class="lnk" data-act="delNote" data-id="${n.id}">Delete</button>` : ""}</li>`).join("") || `<li class="mute">No notes yet.</li>`}</ul></section>
-    <section class="panel"><h2>Attendance</h2><div class="dots">${done.map(s => `<a href="#/s/${s.id}" class="dot ${(s.attendance || {})[p.id] ? "on" : ""}" title="${esc(nice(s.date))}: ${(s.attendance || {})[p.id] ? "here" : "absent"}"></a>`).join("") || `<span class="mute">No sessions done yet.</span>`}</div></section>`;
+    <section class="panel">${hd("present", "Attendance", "var(--pitch)")}<div class="dots">${done.map(s => `<a href="#/s/${s.id}" class="dot ${(s.attendance || {})[p.id] ? "on" : ""}" title="${esc(nice(s.date))}: ${(s.attendance || {})[p.id] ? "here" : "absent"}"></a>`).join("") || `<span class="mute">No sessions done yet.</span>`}</div></section>`;
   const f = $("#nf"); if (f) f.onsubmit = async e => { e.preventDefault(); await add("player_notes", { player_id: id, group_id: p.group_id, date: $("#nd").value, note: $("#nt").value.trim(), author_id: ME.id }); toast("Note saved"); render(); };
 }
 
@@ -502,7 +879,7 @@ const CSV_TEMPLATE = "full_name,gender\n" + ["Asha Rai,female", "Bibek Gurung,ma
 let LQ = { q: "", age: "", theme: "", mine: false };
 function libraryScreen() {
   const list = filterActs(LQ);
-  view.innerHTML = `<div class="row"><h1>Library</h1><button class="btn go" data-act="newLib">Add to library</button></div>
+  view.innerHTML = `<div class="row">${hd("book", "Library", "var(--sky)", "h1")}<button class="btn go" data-act="newLib">${ico("plus")}Add</button></div>
     <p class="mute">${BUILT.length} Khelum drills and games${DB.library_items.length ? ` and ${DB.library_items.length} added by coaches` : ""}. Use them in any session plan.</p>
     ${libBar(LQ)}<div class="libgrid" id="lg">${list.map(a => libCard(a)).join("") || empty("Nothing matches.")}</div>`;
   bindLibBar(LQ, () => { $("#lg").innerHTML = filterActs(LQ).map(a => libCard(a)).join("") || empty("Nothing matches."); });
@@ -555,15 +932,15 @@ function libForm() {
 function chatListScreen() {
   const progs = myPrograms();
   if (progs.length === 1) return go(`#/chat/${progs[0].id}`);
-  view.innerHTML = `<h1>Chat</h1><p class="mute">One chat per programme, for everyone in it.</p>${progs.map(p => `<a class="srow" href="#/chat/${p.id}"><span class="what"><b>${esc(p.name)}</b><small>${DB.program_members.filter(m => m.program_id === p.id).length} people</small></span><span class="chev">›</span></a>`).join("") || empty("You are not in a programme yet.")}`;
+  view.innerHTML = `${hd("chat", "Chat", "var(--berry)", "h1")}<p class="mute">One chat per programme, for everyone in it.</p>${progs.map(p => `<a class="srow" href="#/chat/${p.id}"><span class="what"><b>${esc(p.name)}</b><small>${DB.program_members.filter(m => m.program_id === p.id).length} people</small></span><span class="chev">›</span></a>`).join("") || empty("You are not in a programme yet.")}`;
 }
 async function chatScreen(pid) {
   const pr = program(pid); if (!pr) return notFound();
   const multi = myPrograms().length > 1;
   view.innerHTML = `<div class="chat">${multi ? back("#/chat", "Chats") : ""}<div class="row"><h1>${esc(pr.name)}</h1><span class="mute small">${DB.program_members.filter(m => m.program_id === pid).length} people</span></div>
     <div class="msgs" id="msgs" aria-live="polite"><p class="mute">Loading…</p></div>
-    <form class="composer" id="cmp"><label class="att1" title="Attach a photo, PDF or video"><input type="file" id="cfile" accept="image/*,video/*,application/pdf"><span aria-hidden="true">＋</span><span class="sr">Attach</span></label>
-      <textarea id="ctext" rows="1" placeholder="Message" aria-label="Message"></textarea><button class="btn go" id="csend">Send</button></form><p class="small mute" id="cpend"></p></div>`;
+    <form class="composer" id="cmp"><label class="att1" title="Attach a photo, PDF or video"><input type="file" id="cfile" accept="image/*,video/*,application/pdf">${ico("clip")}<span class="sr">Attach</span></label>
+      <textarea id="ctext" rows="1" placeholder="Message" aria-label="Message"></textarea><button class="btn go ib" id="csend" aria-label="Send">${ico("send")}</button></form><p class="small mute" id="cpend"></p></div>`;
   let msgs = [];
   const box = $("#msgs");
   const draw = () => {
@@ -605,20 +982,20 @@ async function chatScreen(pid) {
 function meScreen() {
   const p = myProfile(), roles = myPrograms().map(pr => `${esc(pr.name)}: ${ROLE[roleIn(pr.id)]}`);
   const url = location.href.split("#")[0];
-  view.innerHTML = `<h1>Me</h1>
+  view.innerHTML = `${hd("user", esc(p.full_name || "Me"), "var(--grape)", "h1")}
     <section class="panel"><form id="mf"><label class="l" for="mn">Name</label><input id="mn" value="${esc(p.full_name)}" required>
       <label class="l" for="mp">Phone</label><input id="mp" type="tel" value="${esc(p.phone)}">
       <p class="mute small">Signed in as ${esc(p.email || ME.email)}${isAdmin() ? " · Admin" : ""}</p>
       ${roles.length ? `<p class="small">${roles.join("<br>")}</p>` : ""}
-      <div class="acts"><button class="btn go">Save</button><button type="button" class="btn" data-act="signOut">${API.mode === "demo" ? "Switch person" : "Sign out"}</button></div></form></section>
-    ${API.mode === "live" ? `<section class="panel"><h2>Password</h2><form id="pwf"><p class="mute small">Set a password so you can sign in without waiting for an email.</p>
+      <div class="acts"><button class="btn go">${ico("check")}Save</button><button type="button" class="btn" data-act="signOut">${ico("out")}${API.mode === "demo" ? "Switch person" : "Sign out"}</button></div></form></section>
+    ${API.mode === "live" ? `<section class="panel">${hd("lock", "Password", "var(--amber)")}<form id="pwf"><p class="mute small">Set a password so you can sign in without waiting for an email.</p>
       <label class="l" for="np">New password (at least 8 characters)</label><input id="np" type="password" autocomplete="new-password" minlength="8" required>
       <div class="acts"><button class="btn">Save password</button></div></form></section>` : ""}
-    <section class="panel"><h2>Share Khelum Huddle</h2><p class="mute">Coaches open this link on their phone, then add it to the home screen. It works offline once opened.</p>
+    <section class="panel">${hd("share", "Share Khelum Huddle", "var(--sky)")}<p class="mute">Coaches open this link on their phone, then add it to the home screen. It works offline once opened.</p>
       <div class="qr" id="qr"></div><p class="small"><a href="${esc(url)}">${esc(url)}</a></p>
-      <div class="acts"><button class="btn" data-act="shareApp">Share link</button></div>
+      <div class="acts"><button class="btn" data-act="shareApp">${ico("share")}Share link</button></div>
       <details><summary>How to install on a phone</summary><ul class="small"><li>Android (Chrome): menu ⋮ → Add to Home screen.</li><li>iPhone (Safari): Share → Add to Home Screen.</li></ul></details></section>
-    <section class="panel"><h2>Session guide</h2><p class="mute">Every Khelum session has four parts.</p><ol>${K.flow.map(f => `<li>${esc(f)}</li>`).join("")}</ol>
+    <section class="panel">${hd("bulb", "Session guide", "var(--pitch)")}<p class="mute">Every Khelum session has four parts.</p><ol>${K.flow.map(f => `<li>${esc(f)}</li>`).join("")}</ol>
       <details><summary>What each age group works on</summary>${K.ages.map(a => `<h4>${esc(a.label)} · ${esc(a.years)}</h4><p class="small"><b>${esc(a.focus)}.</b> ${a.outcomes.map(esc).join(" ")}</p>`).join("")}</details></section>
     ${API.mode === "demo" ? `<section class="panel"><h2>Demo mode</h2><p class="mute">Everything is saved on this device only. Set up Supabase to share data between coaches (see supabase/SETUP.md).</p><div class="acts"><button class="btn danger" data-act="resetDemo">Reset demo data</button></div></section>` : ""}
     <footer class="foot">${partners()}<p>Khelum Huddle</p></footer>`;
@@ -631,6 +1008,7 @@ function notFound() { view.innerHTML = empty("This page is not available. It may
 
 // ================= actions =================
 const A = {
+  ...PA,
   close: closeModal,
   async demoAs(el) { await API.signInAs(el.dataset.id); await start(); },
   async reload() { await refresh(true); render(); toast("Up to date"); },
@@ -736,40 +1114,7 @@ const A = {
     await save("sessions", s.id, { status: v }); toast(v === "done" ? "Session done. Well coached!" : STATUS[v]); render();
   },
   async delSession(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid); if (!confirmAsk("Delete this session?")) return; await del("sessions", s.id); go(`#/g/${s.group_id}`); },
-  async fullPlan(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid); const p = newPlan({ ...s, plan: { topic: $("#ptopic").value, theme: $("#ptheme").value } }, true); await setPlan(s, p); },
-  async pickPlan(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid); const p = newPlan({ ...s, plan: { topic: $("#ptopic").value, theme: $("#ptheme").value } }, false); await save("sessions", s.id, { plan: p }); render(); A.addAct({ dataset: { sid: s.id, slot: "warm" } }); },
-  replan(el) {
-    const s = DB.sessions.find(x => x.id === el.dataset.sid), p = s.plan || {};
-    modal(`<form id="rf">${dhead("Topic and plan")}<label class="l" for="rt">Life skill</label><select id="rt">${opts(Object.fromEntries(TOPICS.map(t => [t, t])), p.topic)}</select>
-      <label class="l" for="rh">Football theme</label><select id="rh">${opts(Object.fromEntries(K.themes.map(t => [t, t])), p.theme)}</select>
-      <label class="l" for="rl">Length</label><select id="rl">${opts({ 45: "45 min", 60: "60 min", 75: "75 min", 90: "90 min" }, String(p.length || 60))}</select>
-      <div class="acts"><button class="btn go" name="keep">Keep my drills</button><button class="btn" name="full" value="1">Build a new full plan</button><button class="btn danger" name="clear" value="1">Clear plan</button></div></form>`, d => $("#rf", d).onsubmit = async e => {
-      e.preventDefault(); const b = e.submitter && e.submitter.name, base = { ...s, plan: { topic: $("#rt", d).value, theme: $("#rh", d).value, length: +$("#rl", d).value } };
-      let np;
-      if (b === "clear") np = null;
-      else if (b === "full") np = newPlan(base, true);
-      else { np = planOf(s); Object.assign(np, base.plan); const t = newPlan(base, false); np.questions = t.questions; np.takeaway = t.takeaway; }
-      closeModal(); if (np) await setPlan(s, np); else { await save("sessions", s.id, { plan: null, status: (s.attachments || []).length ? s.status : "unplanned" }); render(); }
-    });
-  },
-  addAct(el) {
-    const s = DB.sessions.find(x => x.id === el.dataset.sid), slot = el.dataset.slot, g = group(s.group_id);
-    const age = planAge(g.age_group);
-    const f = { q: "", age: agesOf(g).length === 1 ? age : "", theme: "", mine: false };
-    modal(`${dhead(slot === "warm" ? "Add a warm-up" : "Add a core activity", f.age ? `Showing drills for ${age === "U13" ? "U13 and older" : AGE_LABEL[age]}. Tap one to add it.` : `For ${esc(ageText(g))}. Tap a drill to add it.`)}${libBar(f)}<div class="libgrid" id="pg"></div>`, d => {
-      const draw = () => { const list = filterActs(f).filter(a => slot === "core" || ["Warm-up", "Fun Game"].includes(a.kind)); $("#pg", d).innerHTML = list.map(a => libCard(a, true)).join("") || empty("Nothing matches."); fillFiles(d); };
-      bindLibBar(f, draw, d); draw();
-      A.pickAct = async b => { const a = act(b.dataset.id), p = planOf(DB.sessions.find(x => x.id === s.id)); p[slot].push({ id: a.id, title: a.title, min: a.minutes || 10 }); closeModal(); await setPlan(s, p); toast(`${a.title} added`); };
-    });
-  },
   showAct(el) { const a = act(el.dataset.id); if (!a) return toast("This drill is no longer in the library"); modal(actDetail(a), fillFiles); },
-  async mins(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid), p = planOf(s), it = p[el.dataset.slot][+el.dataset.i]; it.min = Math.max(5, Math.min(60, it.min + +el.dataset.d)); await save("sessions", s.id, { plan: p }); render(); },
-  async rmAct(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid), p = planOf(s); p[el.dataset.slot].splice(+el.dataset.i, 1); await save("sessions", s.id, { plan: p }); render(); },
-  async swap(el) {
-    const s = DB.sessions.find(x => x.id === el.dataset.sid), p = planOf(s), slot = el.dataset.slot, i = +el.dataset.i, g = group(s.group_id);
-    const used = [...p.warm, ...p.core].map(x => x.id), c = candidates(slot, { ...p, age: g.age_group }).find(a => !used.includes(a.id));
-    if (!c) return toast("No other drill fits"); p[slot][i] = { id: c.id, title: c.title, min: p[slot][i].min }; await save("sessions", s.id, { plan: p }); render();
-  },
   async rmFile(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid), a = (s.attachments || []).slice(); a.splice(+el.dataset.i, 1); await save("sessions", s.id, { attachments: a }); render(); },
   async mark(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid), a = { ...(s.attendance || {}) }; if (el.checked) a[el.dataset.pid] = true; else delete a[el.dataset.pid]; await save("sessions", s.id, { attendance: a }); const big = $(".big"); if (big) big.innerHTML = `${present(DB.sessions.find(x => x.id === s.id))}<small>/${playersOf(s.group_id).length}</small>`; },
   async allHere(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid); await save("sessions", s.id, { attendance: Object.fromEntries(playersOf(s.group_id).map(p => [p.id, true])) }); render(); },
@@ -788,7 +1133,14 @@ const A = {
   sharePlan(el) {
     const s = DB.sessions.find(x => x.id === el.dataset.sid), g = group(s.group_id), p = s.plan;
     const lines = [`Khelum Huddle · ${g.name} · ${nice(s.date)} ${s.start_time} · ${KINDS[s.kind]}`];
-    if (p) { lines.push(`Topic: ${p.topic} · Theme: ${p.theme}`, "", "1. Warm-up", ...p.warm.map(x => `  • ${x.title} (${x.min} min)`), "2. Core", ...p.core.map(x => `  • ${x.title} (${x.min} min)`), `3. Reflection (${p.refMin} min)`, ...(p.questions || []).map(q => `  • ${q}`), `4. Takeaway: "${p.takeaway}"`); }
+    if (p) {
+      if (p.today) lines.push(`Today: ${p.today}${p.focus && FOC[p.focus] ? ` (${FOC[p.focus].label})` : ""}`);
+      if (p.goal) lines.push(`Players get better at: ${p.goal}`);
+      if ((p.points || []).length) lines.push("Coaching points:", ...p.points.map((x, i) => `  ${i + 1}. ${x}`));
+      lines.push(`Life skill: ${p.topic}`, "");
+      const item = x => [`  • ${x.title} (${x.min} min)`, ...(x.ask || []).map(q => `      ? ${q}`)];
+      lines.push("1. Warm-up", ...p.warm.flatMap(item), "2. Core", ...p.core.flatMap(item), `3. Reflection (${p.refMin} min)`, ...(p.questions || []).map(q => `  • ${q}`), `4. Takeaway: "${p.takeaway}"`);
+    }
     else lines.push("No plan yet.");
     const text = lines.join("\n");
     if (navigator.share) navigator.share({ title: "Session plan", text }).catch(() => {}); else navigator.clipboard.writeText(text).then(() => toast("Plan copied, paste it anywhere"));
@@ -890,11 +1242,12 @@ document.addEventListener("change", async e => {
     if (up.length) { const now = DB.sessions.find(x => x.id === s.id); await save("sessions", s.id, { attachments: [...(now.attachments || []), ...up], ...(now.status === "unplanned" ? { status: "planned" } : {}) }); render(); }
   }
 });
+document.addEventListener("submit", e => { const f = e.target.closest("form[data-add]"); if (!f) return; e.preventDefault(); A.addWord(f); });
 $("#dlg").addEventListener("click", e => { if (e.target.id === "dlg") closeModal(); });
 
 // ================= routing and start =================
 function setNav() {
-  const tab = { home: "home", groups: "groups", p: "groups", g: "groups", s: "groups", pl: "groups", lib: "lib", chat: "chat", me: "me" }[ROUTE[0]] || "home";
+  const tab = { home: "home", groups: "groups", p: "groups", g: "groups", s: "groups", plan: "groups", ai: "groups", pl: "groups", lib: "lib", chat: "chat", me: "me" }[ROUTE[0]] || "home";
   $$("#tabs a").forEach(a => a.setAttribute("aria-current", a.dataset.tab === tab ? "page" : "false"));
 }
 function render() {
@@ -903,9 +1256,10 @@ function render() {
   if (!myProfile().full_name) return nameScreen();
   ROUTE = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
   if (ROUTE[0] !== "chat" && chatOff) { chatOff(); chatOff = null; }
+  if (ROUTE[0] !== "ai" && REC) { REC.abort(); REC = null; }
   setNav(); syncPill();
   const [r, a, b] = ROUTE, y = window.scrollY, same = render.last === location.hash;
-  ({ home: homeScreen, groups: groupsScreen, p: () => programScreen(a), g: () => groupScreen(a, b), s: () => sessionScreen(a), pl: () => playerScreen(a), lib: libraryScreen, chat: () => a ? chatScreen(a) : chatListScreen(), me: meScreen }[r] || homeScreen)();
+  ({ home: homeScreen, groups: groupsScreen, p: () => programScreen(a), g: () => groupScreen(a, b), s: () => sessionScreen(a), plan: () => planScreen(a, b), ai: () => aiScreen(a), pl: () => playerScreen(a), lib: libraryScreen, chat: () => a ? chatScreen(a) : chatListScreen(), me: meScreen }[r] || homeScreen)();
   fillFiles(view);
   if (same) window.scrollTo(0, y); else window.scrollTo(0, 0);
   render.last = location.hash;

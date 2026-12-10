@@ -61,6 +61,20 @@ The anon key is safe to publish: what each person can see is decided by the rule
 
 3. Reload the app. You can now create programmes and invite drivers and coaches.
 
+## 6. Turn on the session helper (AI)
+
+The planner works without this: it then suggests from the Khelum library. To let the helper listen to a coach and draft a session:
+
+1. **Run the new table.** If you set up the database before the helper existed, run [`schema.sql`](schema.sql) again in **SQL Editor** (it is safe to re-run). This adds `plan_words`, where coaches' own topics, points and questions are shared.
+2. **Get an Anthropic API key** at [console.anthropic.com](https://console.anthropic.com) → **API keys**. Add a few dollars of credit and set a monthly spend limit there.
+3. **Add the key to Supabase, not to the app.** **Edge Functions → Secrets** → add `ANTHROPIC_API_KEY` with the key. Never put it in `js/config.js` or in chat.
+4. **Deploy the function.** **Edge Functions → Deploy a new function → Via editor**, name it `plan-helper`, paste [`functions/plan-helper/index.ts`](functions/plan-helper/index.ts) and **Deploy**. Or, with the Supabase CLI: `supabase functions deploy plan-helper`.
+5. Reload the app, open a session and tap **Plan with the helper**. If it says the helper is not switched on, check the function name and the secret.
+
+Only signed-in coaches can use it. Each plan is two short requests (understand, then design); expect roughly 5 to 15 US cents per plan. If the main model declines a request, a fallback model answers instead.
+
+Voice typing uses the phone's own speech service (Chrome or Safari), so speech goes to Google or Apple. Coaches can always type instead.
+
 ## How people join
 
 - **Admin** creates a programme (for example *Winter MCFC Program TNA*) and invites its **driver** by email.

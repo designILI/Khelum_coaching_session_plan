@@ -25,7 +25,8 @@ The database enforces these rules itself (row level security in [supabase/schema
 - **Grids**: grid name, one or more age bands (U6 to adults, or none for any age), an optional grade or class, boys, girls or mixed, maximum players, level (beginner, foundation, advanced), venue.
 - **Players**: upload a CSV with full name and gender, or add players one by one in the app (type a name, pick boy or girl, tap Add, repeat; duplicates are caught). A 16-player sample is at [data/demo-players.csv](data/demo-players.csv) and under "Download sample CSV" in the app. Names already in the grid are skipped.
 - **Calendar**: the driver sets the first date, days, start and end time and number of sessions. Each session shows "Session 3 of 18". The coach sets its type: onboarding, training or game day.
-- **Session plan**: one tap for a full Khelum plan (warm-up, core activity, reflection, takeaway) for the grid's ages, life-skill topic and football theme. Or pick drills from the library one by one, or upload photos or a PDF of a written plan.
+- **Session plan**: five short steps, one screen each: **focus** (attacking, defending or both, topic of the day, life skill, length), **coaching points** (pick 1 to 3), **activities** (warm-up and core, with a time bar), **questions** for players (ask, don't tell), and **review**. Every step offers suggestions; the coach picks, reorders, changes or adds their own. Topics, points and questions a coach adds are shared with all coaches. Or upload photos or a PDF of a written plan.
+- **Session helper**: the coach talks (English, Hindi or Nepali) or types what they want players to get better at. The helper says back what it heard and asks one or two questions, the coach corrects it, then it drafts an inquiry-based plan that opens in the same five steps, with its suggestions marked ✨. Nothing is saved until the coach saves it. Without the AI switched on (and in demo mode) the draft comes from the Khelum library. See [supabase/SETUP.md](supabase/SETUP.md) step 6.
 - **Attendance and notes**: tick who came, add a note on any player for the day, and write session notes. Mark the session done.
 - **Library**: 55 Khelum drills and games with set-up diagrams, plus drills any coach adds with photos or PDFs.
 - **Chat**: one chat per programme, with photos, PDFs and videos up to 50 MB.
@@ -43,6 +44,9 @@ Everything works offline. Changes are saved on the phone and sent when it is bac
 
 - `index.html`: page and styles
 - `js/hub.js`: screens and actions
+- `js/helper.js`: reads a coach's words without AI (offline and demo fallback)
+- `data/topics.js`: attacking and defending topics with coaching points and player questions
+- `supabase/functions/plan-helper/`: the AI session helper (Supabase Edge Function)
 - `js/api.js`: data layer: Supabase (live) or this device (demo), with offline queue
 - `js/config.js`: Supabase project URL and anon key (empty = demo mode)
 - `js/seed.js`: demo data
