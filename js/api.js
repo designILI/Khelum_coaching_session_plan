@@ -4,6 +4,7 @@
 // Both keep a copy of everything the person may see, so the app opens and works offline.
 (() => {
 const CFG = window.HUB_CONFIG || {};
+const LANDING = location.hash; // read before supabase-js removes a sign-in link's tokens from the address
 const TABLES = ["profiles", "programs", "program_members", "groups", "group_coaches", "invites", "players", "sessions", "player_notes", "library_items"];
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16)));
 const now = () => new Date().toISOString();
@@ -124,7 +125,8 @@ function demoBackend() {
 
 // ---------------- live backend (Supabase) ----------------
 function liveBackend() {
-  const sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
+  const sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "implicit" } });
+  // the sign-in email can carry a link as well as a code: the link brings people back here already signed in
   const CACHE = "hub.cache", OUT = "hub.outbox";
   let cache = jget(CACHE, null) || emptyDb();
   let outbox = jget(OUT, []);
@@ -178,7 +180,7 @@ function liveBackend() {
       return me;
     },
     async sendCode(email) {
-      const { error } = await sb.auth.signInWithOtp({ email: email.trim().toLowerCase(), options: { shouldCreateUser: true } });
+      const { error } = await sb.auth.signInWithOtp({ email: email.trim().toLowerCase(), options: { shouldCreateUser: true, emailRedirectTo: location.origin + location.pathname } });
       if (error) throw error;
     },
     async verifyCode(email, code) {
@@ -244,7 +246,7 @@ function liveBackend() {
       return () => sb.removeChannel(ch);
     },
   };
-  sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") emit("signedout"); });
+  sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") emit("signedout"); if (ev === "SIGNED_IN") emit("signedin"); });
   setInterval(() => { if (outbox.length) flush(); }, 30e3);
   return api;
 }
@@ -252,6 +254,7 @@ function liveBackend() {
 const live = !!(CFG.SUPABASE_URL && CFG.SUPABASE_ANON_KEY && window.supabase);
 const api = live ? liveBackend() : demoBackend();
 api.on = f => (listeners.add(f), () => listeners.delete(f));
+api.landing = LANDING;
 api.uid = uid;
 api.safeName = safeName;
 api.visible = visible;

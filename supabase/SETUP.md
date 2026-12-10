@@ -16,19 +16,23 @@ Supabase's free plan is enough for a pilot (500 MB database, 1 GB of files, 50,0
 
 This creates the tables, the role rules (who can see and change what), a private `media` storage bucket for photos, PDFs and videos (50 MB per file), and live chat. Running it again later is safe.
 
-## 3. Turn on sign-in by email code
+## 3. Turn on sign-in by email
 
 1. **Authentication → Sign In / Providers → Email**: make sure Email is enabled.
-2. **Authentication → Emails → Templates**: edit both **Magic Link** and **Confirm signup** so the email contains the code. For example:
+2. **Authentication → URL Configuration**: set **Site URL** to the app's address, for example `https://designili.github.io/khelum_coaching_session_plan/`. The sign-in link in the email brings people back here.
 
-   ```html
-   <h2>Your Khelum Huddle code</h2>
-   <p>Enter this code in the app: <b style="font-size:24px">{{ .Token }}</b></p>
-   <p>It works for one hour. If you did not ask for it, ignore this email.</p>
-   ```
+That is enough to start: Supabase's default email has a **sign-in link**, and tapping it on the phone signs the coach in.
 
-3. **Authentication → URL Configuration**: set **Site URL** to the app's address, for example `https://designili.github.io/khelum_coaching_session_plan/`.
-4. **Emails for more than a few people:** Supabase's built-in email sender only sends a few emails an hour and is meant for testing. Before inviting coaches, add your own email service under **Authentication → Emails → SMTP Settings**. Any SMTP provider works: Brevo, Resend, Amazon SES, or a Google Workspace account.
+**Before inviting coaches, add your own email sender.** Supabase's built-in sender sends only a couple of emails an hour, and it doesn't let you change the email. Under **Authentication → Emails → SMTP Settings** (or **Set up SMTP**), add any SMTP service: Brevo (free, 300 emails a day), Resend, Amazon SES, or a Google Workspace account with an app password. Then, under **Authentication → Emails → Templates**, edit **Magic Link** and **Confirm signup** so the email also carries a 6-digit code. A code is easier on phones where the app is installed on the home screen, because a link may open in the browser instead:
+
+```html
+<h2>Your Khelum Huddle code</h2>
+<p>Enter this code in the app: <b style="font-size:24px">{{ .Token }}</b></p>
+<p>Or tap to sign in on this phone: <a href="{{ .ConfirmationURL }}">Sign in</a></p>
+<p>If you did not ask for this, ignore this email.</p>
+```
+
+Also raise **Authentication → Rate Limits → emails per hour** once SMTP is set up.
 
 ## 4. Connect the app
 

@@ -168,9 +168,9 @@ function signInScreen() {
     return;
   }
   view.innerHTML = `<section class="hero">${brand()}
-    <form class="card" id="signin"><h2>Sign in</h2><p class="mute">We email you a 6-digit code. No password needed.</p>
+    <form class="card" id="signin"><h2>Sign in</h2><p class="mute">We email you a sign-in link or code. No password needed.</p>${LINKERR ? `<p class="warn">${esc(LINKERR)}</p>` : ""}
       <label class="l" for="em">Email</label><input id="em" type="email" autocomplete="email" required placeholder="you@example.org">
-      <div id="codeBox" hidden><label class="l" for="code">Code from the email</label><input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456"></div>
+      <div id="codeBox" hidden><label class="l" for="code">Code from the email (if it has one)</label><input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456"></div>
       <div class="acts"><button class="btn go" id="sBtn">Send code</button></div>
       <p class="mute small" id="sMsg"></p></form></section>`;
   const f = $("#signin");
@@ -181,7 +181,7 @@ function signInScreen() {
     try {
       if ($("#codeBox").hidden) {
         await API.sendCode(email); $("#codeBox").hidden = false; $("#em").readOnly = true; btn.textContent = "Sign in"; $("#code").focus();
-        msg.textContent = `Code sent to ${email}. It can take a minute; check spam too.`;
+        msg.textContent = `Email sent to ${email}. Open its sign-in link on this device, or type the code if it has one. It can take a minute; check spam too.`;
       } else { await API.verifyCode(email, code); await start(); }
     } catch (err) { msg.textContent = err.message || String(err); }
     btn.disabled = false;
@@ -868,8 +868,14 @@ function syncPill() {
   el.hidden = API.mode === "demo" ? false : !(off || n);
   el.textContent = API.mode === "demo" ? "Demo" : off ? `Offline${n ? ` · ${n} to send` : ""}` : `${n} to send`;
 }
+let LINKERR = "";
 async function start() {
+  // coming back from the email's sign-in link: the session or an error arrives in the address
+  const h = new URLSearchParams((start.done ? "" : API.landing || "").replace(/^#/, "")); start.done = true;
+  if (h.get("error_description")) LINKERR = h.get("error_code") === "otp_expired" ? "That sign-in link has expired or was already used. Ask for a new one." : h.get("error_description");
+  const fromLink = h.has("access_token") || h.has("error_description");
   ME = await API.user();
+  if (fromLink || /access_token|error_description/.test(location.hash)) history.replaceState(null, "", location.pathname + location.search + (ME ? "#/home" : ""));
   if (ME) { DB = API.cached(); if (API.mode === "live") { try { await API.acceptInvites(); } catch {} } await refresh(true); }
   render();
 }
@@ -879,6 +885,7 @@ API.on(w => {
   if (w && w.error) toast(w.error, 6000);
   if (w === "sync") syncPill();
   if (w === "signedout") { ME = null; render(); }
+  if (w === "signedin" && !ME) start();
 });
 document.addEventListener("visibilitychange", () => { if (!document.hidden && ME && API.mode === "live" && ROUTE[0] !== "chat") refresh(true).then(() => { if (!$("#dlg").open && !document.activeElement.matches("textarea,input")) render(); }); });
 start();
