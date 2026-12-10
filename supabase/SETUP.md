@@ -19,7 +19,7 @@ This creates the tables, the role rules (who can see and change what), a private
 ## 3. Turn on sign-in by email
 
 1. **Authentication → Sign In / Providers → Email**: make sure Email is enabled.
-2. **Authentication → URL Configuration**: set **Site URL** to the app's address, for example `https://designili.github.io/khelum_coaching_session_plan/`. The sign-in link in the email brings people back here.
+2. **Authentication → URL Configuration**: set **Site URL** to the app's address, for example `https://designili.github.io/Khelum_coaching_session_plan/`. The sign-in link in the email brings people back here.
 
 That is enough to start: Supabase's default email has a **sign-in link**, and tapping it on the phone signs the coach in.
 
