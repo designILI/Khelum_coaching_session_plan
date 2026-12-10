@@ -298,7 +298,7 @@ function homeScreen() {
   const todays = mine.filter(s => s.date === t).sort((a, b) => a.start_time.localeCompare(b.start_time));
   const next = mine.filter(s => s.date > t && s.status !== "cancelled").sort((a, b) => (a.date + a.start_time).localeCompare(b.date + b.start_time)).slice(0, 4);
   const toClose = mine.filter(s => s.date < t && s.date >= addDays(t, -14) && ["unplanned", "planned"].includes(s.status));
-  let h = `<div class="hi"><h1>Hello, ${esc((p.full_name || "coach").split(" ")[0])}</h1><p class="mute">${esc(nice(t))}${progs.length ? " · " + progs.map(x => esc(x.name)).join(", ") : ""}</p></div>${roleCard()}`;
+  let h = `<div class="hi"><h1>Hello, ${esc((p.full_name || "coach").split(" ")[0])}</h1><p class="mute">${esc(nice(t))}${progs.length === 1 ? " · " + esc(progs[0].name) : ""}</p></div>${roleCard()}`;
   if (!progs.length) {
     h += isAdmin() ? empty("No programmes yet. Start with one, for example a winter camp.", `<button class="btn go" data-act="newProgram">${ico("plus")}New programme</button>`)
       : empty(`You are not in a programme yet. Ask your driver or admin to invite <b>${esc(ME.email)}</b>, then tap below.`, `<button class="btn" data-act="reload">${ico("refresh")}Check again</button>`);
@@ -316,12 +316,13 @@ function homeScreen() {
     h += `${hd("cal", "Coming up", "var(--sky)", "h2", "sh")}${next.length ? next.map(s => sessionRow(s)).join("") : `<p class="mute">Nothing scheduled.</p>`}`;
     if (!myGroups().length) h += empty("You have no grid yet.", progs.filter(x => roleIn(x.id) === "coach").length ? `<a class="btn go" href="#/groups">${ico("plus")}Create your team</a>` : "");
   }
-  for (const pr of progs.filter(x => isDriver(x.id))) h += trackPanel(pr);
+  const led = progs.filter(x => isDriver(x.id) && progStatus(x) !== "past"); // finished ones live on the Programmes page
+  led.forEach((pr, i) => { h += trackPanel(pr, led.length > 1, i === 0); });
   view.innerHTML = h;
 }
 
 let RANGE = "week";
-function trackPanel(pr) {
+function trackPanel(pr, folded, open) {
   const t = today(), gs = DB.groups.filter(g => g.program_id === pr.id);
   const from = RANGE === "week" ? monday(t) : RANGE === "month" ? t.slice(0, 8) + "01" : (pr.start_date || "2000-01-01");
   const inR = s => s.date >= from && s.date <= t;
@@ -333,15 +334,17 @@ function trackPanel(pr) {
   });
   const sum = k => rows.reduce((a, r) => a + r[k], 0), att = rows.filter(r => r.att != null);
   const todayAll = DB.sessions.filter(s => s.date === t && gs.some(g => g.id === s.group_id)).sort((a, b) => a.start_time.localeCompare(b.start_time));
-  return `<section class="panel track"><div class="row">${hd("flag", esc(pr.name), "var(--grape)")}<a class="btn sm" href="#/p/${pr.id}">${ico("edit")}Manage</a></div>
+  const top = `${hd("flag", esc(pr.name), "var(--grape)")}<a class="btn sm" href="#/p/${pr.id}">${ico("edit")}Manage</a>`;
+  return `${folded ? `<details class="panel track tfold" ${open ? "open" : ""}><summary>${top}<span class="chev">${ico("down")}</span></summary>` : `<section class="panel track"><div class="row">${top}</div>`}
     ${chips("range", { week: "This week", month: "This month", all: "Whole programme" }, RANGE)}
     <div class="kpis"><div class="kpi"><b>${sum("done")}<small>/${sum("due")}</small></b><span>sessions done</span></div>
       <div class="kpi"><b>${att.length ? Math.round(att.reduce((a, r) => a + r.att, 0) / att.length) + "%" : "–"}</b><span>attendance</span></div>
       <div class="kpi"><b>${sum("ready")}<small>/${sum("up")}</small></b><span>plans ready, next 7 days</span></div></div>
     ${todayAll.length ? `<h3 class="sh3">Today</h3>${todayAll.map(s => sessionRow(s)).join("")}` : ""}
-    <div class="scroll"><table class="t"><thead><tr><th>Grid</th><th>Coach</th><th class="n">Done</th><th class="n">Attend.</th><th>Last done</th></tr></thead><tbody>
+    ${fold("users", `By grid`, `<div class="scroll"><table class="t"><thead><tr><th>Grid</th><th>Coach</th><th class="n">Done</th><th class="n">Attend.</th><th>Last done</th></tr></thead><tbody>
     ${rows.map(r => `<tr data-href="#/g/${r.g.id}"><td><a href="#/g/${r.g.id}">${esc(r.g.name)}</a></td><td>${coachesOf(r.g.id).map(nameOf).map(esc).join(", ") || `<span class="warn">none</span>`}</td><td class="n">${r.done}/${r.due}</td><td class="n">${r.att == null ? "–" : r.att + "%"}</td><td>${r.last ? esc(nice(r.last)) : "–"}</td></tr>`).join("") || `<tr><td colspan="5" class="mute">No grids yet.</td></tr>`}
-    </tbody></table></div></section>`;
+    </tbody></table></div>`, false, "var(--pitch)", `<span class="cnt">${rows.length}</span>${rows.some(r => !coachesOf(r.g.id).length) ? `<span class="warn small">${rows.filter(r => !coachesOf(r.g.id).length).length} without coach</span>` : ""}`)}
+    ${folded ? "</details>" : "</section>"}`;
 }
 
 function groupsScreen() {
@@ -392,12 +395,6 @@ function parseLoc(text) {
 const mapQuery = d => d.map && d.map.lat != null ? `${d.map.lat},${d.map.lng}` : (d.venue || "");
 const mapDir = q => `${MAPS}/dir/?api=1&destination=${encodeURIComponent(q)}`;
 const mapOpen = (d, q) => d.map && d.map.link ? d.map.link : `${MAPS}/search/?api=1&query=${encodeURIComponent(q)}`;
-function mapPanel(d, title) {
-  const q = mapQuery(d); if (!q) return "";
-  return `<section class="panel">${hd("pin", "Map", "var(--sky)")}
-    ${navigator.onLine ? `<div class="mapbox"><iframe src="https://maps.google.com/maps?q=${encodeURIComponent(q)}&z=15&output=embed" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Map: ${esc(title)}"></iframe></div>` : `<p class="mute small">${ico("info")} The map shows when you are online.</p>`}
-    <div class="acts0"><a class="btn sm go" href="${esc(mapDir(q))}" target="_blank" rel="noopener">${ico("next")}Directions</a><a class="btn sm" href="${esc(mapOpen(d, q))}" target="_blank" rel="noopener">${ico("pin")}Open in Maps</a></div></section>`;
-}
 // ---------- all programmes: running, coming up, finished, archived ----------
 function progCard(pr) {
   const gs = DB.groups.filter(g => g.program_id === pr.id), gids = gs.map(g => g.id), d = detailsOf(pr);
@@ -407,9 +404,9 @@ function progCard(pr) {
   const coaches = DB.program_members.filter(m => m.program_id === pr.id && m.role === "coach").length, kids = DB.players.filter(x => gids.includes(x.group_id) && x.active !== false).length;
   return `<div class="pcard" style="--c:${PSTAT[progStatus(pr)][1]}"><div class="row0">${d.logo ? `<img class="plogo sm" data-file="${esc(d.logo.path)}" alt="">` : `<span class="plogo sm none">${ico("flag")}</span>`}
     <div class="grow">${statusTag(pr)}<h3><a href="#/p/${pr.id}">${esc(pr.name)}</a></h3><p class="small mute">${ico("cal")} ${pr.start_date ? `${esc(niceY(pr.start_date))} – ${esc(niceY(pr.end_date))}` : "No dates"}${d.venue ? ` · ${esc(d.venue)}` : ""}</p></div></div>
-    <div class="pstats"><span>${ico("users")}<b>${gs.length}</b> grids</span><span>${ico("cone")}<b>${coaches}</b> coaches</span><span>${ico("user")}<b>${kids}</b> players</span><span>${ico("check")}<b>${done}/${ses.length}</b> sessions</span></div>
+    <p class="small">${ico("users")} ${gs.length} grids · ${coaches} coaches · ${kids} players · ${done}/${ses.length} sessions done</p>
     <p class="small">${ico("flag")} Driver: ${[...drivers, ...dInv].map(esc).join(", ") || `<span class="warn">none yet</span>`}</p>
-    <div class="acts0"><a class="btn sm go" href="#/p/${pr.id}">${ico("next")}Open</a>${mapQuery(d) ? `<a class="btn sm" href="${esc(mapDir(mapQuery(d)))}" target="_blank" rel="noopener">${ico("pin")}Map</a>` : ""}${isAdmin() ? (pr.archived ? `<button class="btn sm" data-act="unarchive" data-pid="${pr.id}">${ico("refresh")}Restore</button>` : `<button class="btn sm" data-act="archive" data-pid="${pr.id}">${ico("file")}Archive</button>`) : ""}</div></div>`;
+    <div class="acts0"><a class="btn sm go" href="#/p/${pr.id}">${ico("next")}Open</a>${mapQuery(d) ? `<a class="btn sm" href="${esc(mapOpen(d, mapQuery(d)))}" target="_blank" rel="noopener">${ico("pin")}Map</a>` : ""}${isAdmin() ? (pr.archived ? `<button class="btn sm" data-act="unarchive" data-pid="${pr.id}">${ico("refresh")}Restore</button>` : `<button class="btn sm" data-act="archive" data-pid="${pr.id}">${ico("file")}Archive</button>`) : ""}</div></div>`;
 }
 function programsScreen() {
   const all = myPrograms(true);
@@ -442,35 +439,67 @@ function roleRow(r, showProg) {
 }
 const contact = (email, phone) => phone || email ? `<span class="ct">${phone ? `<a href="tel:${esc(phone.replace(/\s+/g, ""))}">${ico("phone")}${esc(phone)}</a>` : ""}${email ? `<a href="mailto:${esc(email)}">${ico("mail")}${esc(email)}</a>` : ""}</span>` : "";
 
-function programScreen(pid) {
+// programme page in four tabs, so nothing is on one long screen
+const PTABS = [["overview", "Overview", "info"], ["grids", "Grids", "users"], ["people", "People", "user"], ["roles", "Roles", "flag"]];
+const mapChip = d => mapQuery(d) ? `<a class="mapchip" href="${esc(mapOpen(d, mapQuery(d)))}" target="_blank" rel="noopener">${ico("pin")}<span><b>${esc(d.venue || "Venue")}</b><small>Open in Google Maps</small></span>${ico("next")}</a>` : "";
+const fold = (icon, title, body, open, c = "var(--pitch)", extra = "") => `<details class="fold" style="--c:${c}" ${open ? "open" : ""}><summary><span class="badge">${ico(icon)}</span><b>${title}</b>${extra}<span class="chev">${ico("down")}</span></summary><div class="fb">${body}</div></details>`;
+function programScreen(pid, tab = "overview") {
   const pr = program(pid); if (!pr) return notFound();
+  if (!PTABS.some(t => t[0] === tab)) tab = "overview";
   const drv = isDriver(pid), d = detailsOf(pr), members = DB.program_members.filter(m => m.program_id === pid);
   const gs = DB.groups.filter(g => g.program_id === pid && (drv || iCoach(g.id)));
-  const inv = DB.invites.filter(i => i.program_id === pid && !i.accepted_at);
-  let h = `${back("#/groups", "Grids")}<div class="phead">${d.logo ? `<img class="plogo" data-file="${esc(d.logo.path)}" alt="${esc(pr.name)} logo">` : `<span class="plogo none">${ico("flag")}</span>`}
-    <div class="grow">${roleBadge(roleIn(pid) || "none", "sm")}<h1>${esc(pr.name)}</h1><p class="small">${ico("cal")} ${pr.start_date ? `${esc(niceY(pr.start_date))} – ${esc(niceY(pr.end_date))}` : "No dates set"}</p>
-    ${d.venue ? `<p class="small">${ico("pin")} <a href="${esc(mapDir(mapQuery(d)))}" target="_blank" rel="noopener">${esc(d.venue)}</a></p>` : ""}${d.schedule ? `<p class="small">${ico("clock")} ${esc(d.schedule)}</p>` : ""}</div>
-    ${drv ? `<button class="btn ib" data-act="editProgram" data-pid="${pid}" aria-label="Edit programme details">${ico("edit")}</button>` : ""}</div>
-    ${pr.description ? `<p class="about">${esc(pr.description)}</p>` : ""}`;
-  h += `<p class="small">${statusTag(pr)}</p>`;
+  const inv = DB.invites.filter(i => i.program_id === pid && !i.accepted_at), roles = rolesOf(pid);
+  const late = roles.filter(r => roleState(r) === "late").length;
+  const count = { grids: gs.length, people: members.length + (drv ? inv.length : 0), roles: roles.filter(r => !r.done).length };
+  let h = `${back("#/progs", "Programmes")}<div class="phead">${d.logo ? `<img class="plogo sm" data-file="${esc(d.logo.path)}" alt="${esc(pr.name)} logo">` : `<span class="plogo sm none">${ico("flag")}</span>`}
+    <div class="grow"><p class="badges">${roleBadge(roleIn(pid) || "none", "sm")}${statusTag(pr)}</p><h1>${esc(pr.name)}</h1>
+    <p class="small">${ico("cal")} ${pr.start_date ? `${esc(niceY(pr.start_date))} – ${esc(niceY(pr.end_date))}` : "No dates set"}</p>${d.schedule ? `<p class="small">${ico("clock")} ${esc(d.schedule)}</p>` : ""}</div>
+    ${drv ? `<button class="btn ib" data-act="editProgram" data-pid="${pid}" aria-label="Edit programme details">${ico("edit")}</button>` : ""}</div>${mapChip(d)}
+    <nav class="seg3 seg4">${PTABS.map(([k, l, i]) => `<a href="#/p/${pid}/${k}" aria-current="${tab === k}">${ico(i)}<span>${l}${count[k] ? ` <small>${count[k]}</small>` : ""}${k === "roles" && late ? `<i class="dot" title="${late} late"></i>` : ""}</span></a>`).join("")}</nav>`;
   if (pr.archived) h += `<div class="banner">${ico("file")}<p>This programme is archived: it is hidden from Home, Grids and Chat. Nothing was deleted.</p>${isAdmin() ? `<button class="btn sm" data-act="unarchive" data-pid="${pid}">${ico("refresh")}Restore</button>` : ""}</div>`;
-  else if (drv && !d.venue && !(d.goals || []).length) h += `<div class="banner">${ico("info")}<p>Set up this programme: tap ${ico("edit")} for logo, venue and time, then add goals, coaching principles, non-negotiables, roles and coaches below.</p></div>`;
-  h += mapPanel(d, pr.name);
-  h += `<section class="panel">${hd("star", "How we coach", "var(--amber)")}${Object.entries(GUIDE).map(([k, [label, icon, c]]) => `<div class="gblk" style="--c:${c}"><div class="row"><h3>${ico(icon)}${label}</h3>${drv ? `<button class="btn ib sm" data-act="pList" data-pid="${pid}" data-k="${k}" aria-label="Edit ${label}">${ico((d[k] || []).length ? "edit" : "plus")}</button>` : ""}</div>
-    ${(d[k] || []).length ? `<ol>${d[k].map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : `<p class="mute small">Not set yet.</p>`}</div>`).join("")}</section>`;
-  const roles = rolesOf(pid);
-  h += `<section class="panel"><div class="row">${hd("flag", "Roles and deadlines", "var(--berry)")}${drv ? `<button class="btn sm go" data-act="roleForm" data-pid="${pid}">${ico("plus")}Role</button>` : ""}</div>
-    ${roles.length ? `<ul class="plist roles">${roles.map(r => roleRow(r)).join("")}</ul>` : `<p class="mute small">${drv ? "Give people a role, a deadline and one line on what you expect." : "No roles yet."}</p>`}</section>`;
-  h += `<section class="panel"><div class="row">${hd("users", "Grids")}<button class="btn sm go" data-act="newGroup" data-pid="${pid}">${ico("plus")}Grid</button></div><div class="gcards">${gs.map(gcard).join("") || `<p class="mute">No grids yet.</p>`}</div></section>`;
-  h += `<section class="panel"><div class="row">${hd("user", "People", "var(--grape)")}${drv ? `<div class="acts0"><button class="btn sm go" data-act="invite" data-pid="${pid}">${ico("plus")}Person</button><button class="btn sm" data-act="peopleCsv" data-pid="${pid}">${ico("upload")}CSV</button></div>` : ""}</div>
-    <ul class="plist">${members.sort((a, b) => a.role.localeCompare(b.role) || nameOf(a.user_id).localeCompare(nameOf(b.user_id))).map(m => {
-      const theirs = DB.groups.filter(g => g.program_id === pid && coachesOf(g.id).includes(m.user_id)).map(g => g.name), P = prof(m.user_id);
-      const canRelease = drv && m.user_id !== ME.id && (isAdmin() || m.role === "coach");
-      return `<li><span class="av">${esc(initials(m.user_id))}</span><span class="grow"><b>${esc(nameOf(m.user_id))}</b><small>${ROLE[m.role]}${theirs.length ? " · " + theirs.map(esc).join(", ") : ""}${contact(P.email, P.phone)}</small></span>
-        ${canRelease ? `<button class="btn sm" data-act="release" data-id="${m.id}">Release</button>` : ""}</li>`;
-    }).join("") || `<li class="mute">Nobody yet. Add a driver and coaches.</li>`}</ul>
-    ${inv.length && drv ? `<h3 class="sh3">${ico("mail")} Invited, not signed in yet</h3><ul class="plist">${inv.map(i => `<li><span class="av ghost">${ico("mail")}</span><span class="grow"><b>${esc(i.full_name || i.email)}</b><small>${ROLE[i.role]}${i.group_id && group(i.group_id) ? " · " + esc(group(i.group_id).name) : ""}${contact(i.email, i.phone)}</small></span>${isAdmin() || i.role === "coach" ? `<button class="btn sm" data-act="uninvite" data-id="${i.id}">Cancel</button>` : ""}</li>`).join("")}</ul>` : ""}
-    <details class="who small"><summary>${ico("info")} Who does what</summary><ul>${Object.entries(ROLE_INFO).map(([k, v]) => `<li><b>${k === "coach" ? "Grid coach" : cap(k)}</b>: ${v}</li>`).join("")}</ul>${drv ? `<p class="mute">People sign in with the email you add here and join right away.</p>` : ""}</details></section>`;
+
+  if (tab === "overview") {
+    // a driver sets the programme up in five steps, one at a time
+    if (drv && !pr.archived) {
+      const steps = [["Details: logo, venue, time", "edit", !!(d.venue || d.schedule || d.logo), `data-act="editProgram" data-pid="${pid}"`],
+        ["Goals and coaching principles", "star", !!((d.goals || []).length || (d.principles || []).length), `data-act="pList" data-pid="${pid}" data-k="${(d.goals || []).length ? "principles" : "goals"}"`],
+        ["Grids", "users", gs.length > 0, `href="#/p/${pid}/grids"`],
+        ["Coaches", "user", members.some(m => m.role === "coach") || inv.some(i => i.role === "coach"), `href="#/p/${pid}/people"`],
+        ["Roles and deadlines", "flag", roles.length > 0, `href="#/p/${pid}/roles"`]];
+      const left = steps.filter(x => !x[2]).length, next = steps.findIndex(x => !x[2]);
+      if (left) h += `<section class="panel setup"><div class="row">${hd("list", "Set up", "var(--grape)")}<span class="mute small">${5 - left} of 5 done</span></div><div class="pbar"><i style="width:${(5 - left) * 20}%"></i></div>
+        <ol class="steps5">${steps.map(([l, ic, ok, a], i) => `<li class="${ok ? "ok" : i === next ? "next" : ""}"><${a.startsWith("href") ? "a" : "button"} ${a}><span class="n">${ok ? ico("check") : i + 1}</span><span class="grow">${l}</span>${i === next ? `<b class="go">Start${ico("next")}</b>` : ""}</${a.startsWith("href") ? "a" : "button"}></li>`).join("")}</ol></section>`;
+    }
+    const mine = roles.filter(r => r.user_id === ME.id && !r.done);
+    if (mine.length) h += `<section class="panel">${hd("flag", "My roles here", "var(--berry)")}<ul class="plist roles">${mine.map(r => roleRow(r, false)).join("")}</ul></section>`;
+    if (pr.description) h += `<p class="about">${esc(pr.description)}</p>`;
+    const firstFull = Object.keys(GUIDE).find(k => (d[k] || []).length);
+    h += `<h2 class="sh">${ico("star")} How we coach</h2>` + Object.entries(GUIDE).map(([k, [label, icon, c]]) => {
+      const list = d[k] || [];
+      return fold(icon, label, `${list.length ? `<ol>${list.map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : `<p class="mute small">Not set yet.</p>`}${drv ? `<button class="btn sm" data-act="pList" data-pid="${pid}" data-k="${k}">${ico(list.length ? "edit" : "plus")}${list.length ? "Edit" : "Add"}</button>` : ""}`, k === firstFull, c, `<span class="cnt">${list.length || ""}</span>`);
+    }).join("");
+  } else if (tab === "grids") {
+    h += `<div class="row">${hd("users", "Grids")}<button class="btn sm go" data-act="newGroup" data-pid="${pid}">${ico("plus")}Grid</button></div><div class="gcards">${gs.map(gcard).join("") || empty("No grids yet. A grid is a group of players with their coach, for example U10 girls.")}</div>`;
+  } else if (tab === "people") {
+    h += `<div class="row">${hd("user", "People", "var(--grape)")}${drv ? `<div class="acts0"><button class="btn sm go" data-act="invite" data-pid="${pid}">${ico("plus")}Person</button><button class="btn sm" data-act="peopleCsv" data-pid="${pid}">${ico("upload")}CSV</button></div>` : ""}</div>`;
+    for (const role of ["driver", "coach"]) {
+      const list = members.filter(m => m.role === role).sort((a, b) => nameOf(a.user_id).localeCompare(nameOf(b.user_id)));
+      h += fold(ROLE_LOOK[role][0], role === "driver" ? "Drivers" : "Grid coaches", `<ul class="plist">${list.map(m => {
+        const theirs = DB.groups.filter(g => g.program_id === pid && coachesOf(g.id).includes(m.user_id)).map(g => g.name), P = prof(m.user_id);
+        const canRelease = drv && m.user_id !== ME.id && (isAdmin() || m.role === "coach");
+        return `<li><span class="av">${esc(initials(m.user_id))}</span><span class="grow"><b>${esc(nameOf(m.user_id))}</b><small>${theirs.length ? theirs.map(esc).join(", ") : role === "coach" ? "No grid yet" : ""}${contact(P.email, P.phone)}</small></span>
+          ${canRelease ? `<button class="btn sm" data-act="release" data-id="${m.id}">Release</button>` : ""}</li>`;
+      }).join("") || `<li class="mute">Nobody yet.</li>`}</ul>`, true, ROLE_LOOK[role][1], `<span class="cnt">${list.length}</span>`);
+    }
+    if (inv.length && drv) h += fold("mail", "Invited, not signed in yet", `<ul class="plist">${inv.map(i => `<li><span class="av ghost">${ico("mail")}</span><span class="grow"><b>${esc(i.full_name || i.email)}</b><small>${ROLE[i.role]}${i.group_id && group(i.group_id) ? " · " + esc(group(i.group_id).name) : ""}${contact(i.email, i.phone)}</small></span>${isAdmin() || i.role === "coach" ? `<button class="btn sm" data-act="uninvite" data-id="${i.id}">Cancel</button>` : ""}</li>`).join("")}</ul>
+      <p class="mute small">They join when they sign in with this email.</p>`, false, "var(--amber)", `<span class="cnt">${inv.length}</span>`);
+    h += fold("info", "Who does what", `<ul class="who">${Object.entries(ROLE_INFO).map(([k, v]) => `<li>${roleBadge(k, "sm")} ${esc(v)}</li>`).join("")}</ul>`, false, "var(--sky)");
+  } else {
+    const open = roles.filter(r => !r.done), done = roles.filter(r => r.done);
+    h += `<div class="row">${hd("flag", "Roles and deadlines", "var(--berry)")}${drv ? `<button class="btn sm go" data-act="roleForm" data-pid="${pid}">${ico("plus")}Role</button>` : ""}</div>
+      ${open.length ? `<ul class="plist roles card">${open.map(r => roleRow(r)).join("")}</ul>` : empty(drv ? "Give people a role, a deadline and one line on what you expect." : "No open roles.")}
+      ${done.length ? fold("check", "Done", `<ul class="plist roles">${done.map(r => roleRow(r)).join("")}</ul>`, false, "var(--pitch)", `<span class="cnt">${done.length}</span>`) : ""}`;
+  }
   view.innerHTML = h;
 }
 function programForm(p) {
@@ -1456,7 +1485,7 @@ function render() {
   if (ROUTE[0] !== "ai" && REC) { REC.abort(); REC = null; }
   setNav(); syncPill(); syncWho();
   const [r, a, b] = ROUTE, y = window.scrollY, same = render.last === location.hash;
-  ({ home: homeScreen, groups: groupsScreen, p: () => programScreen(a), progs: programsScreen, g: () => groupScreen(a, b), s: () => sessionScreen(a), plan: () => planScreen(a, b), ai: () => aiScreen(a), pl: () => playerScreen(a), lib: libraryScreen, chat: () => a ? chatScreen(a) : chatListScreen(), me: meScreen }[r] || homeScreen)();
+  ({ home: homeScreen, groups: groupsScreen, p: () => programScreen(a, b), progs: programsScreen, g: () => groupScreen(a, b), s: () => sessionScreen(a), plan: () => planScreen(a, b), ai: () => aiScreen(a), pl: () => playerScreen(a), lib: libraryScreen, chat: () => a ? chatScreen(a) : chatListScreen(), me: meScreen }[r] || homeScreen)();
   fillFiles(view);
   if (same) window.scrollTo(0, y); else window.scrollTo(0, 0);
   render.last = location.hash;
