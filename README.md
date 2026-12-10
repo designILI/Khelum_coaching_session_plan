@@ -50,7 +50,7 @@ Everything works offline. Changes are saved on the phone and sent when it is bac
 - `data/activities.js`: activities extracted from the *KF_ Logbook* documents
 - `data/khelum.js`: age-group focus and outcomes (from *KF_ Session topic and rules*), life-skill topics with reflection questions and takeaways. Edit to change the guidance.
 - `img/`: set-up diagrams
-- `lib/supabase.js` (supabase-js 2.45.4, MIT), `lib/qrcode.js` (Kazuhiko Arase, MIT)
+- `lib/supabase.js` (supabase-js 2.120.0, MIT), `lib/qrcode.js` (Kazuhiko Arase, MIT)
 - `manifest.webmanifest`, `sw.js`, `icons/`: installable app that works offline
 - `tools/`: scripts that extracted the logbooks and drew replacement diagrams
 
