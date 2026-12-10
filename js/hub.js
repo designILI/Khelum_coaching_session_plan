@@ -12,7 +12,7 @@ const AGES = ["U6", "U8", "U10", "U12", "U14", "U16", "U18", "Adults"];
 const AGE_LABEL = { U6: "U6", U8: "U8", U10: "U10", U12: "U12", U13: "U13", U14: "U14", U15: "U15", U16: "U16", U17: "U17", U18: "U18", Adults: "Adults" };
 const agesOf = g => String((g && g.age_group) || "").split(",").map(x => x.trim()).filter(Boolean);
 const ageText = g => agesOf(g).map(a => AGE_LABEL[a] || a).join(", ") || "All ages";
-const gridTags = g => `${tag(ageText(g))}${g.grade ? tag(g.grade) : ""}${tag(GENDERS[g.gender])}${tag(cap(g.level), "k")}`;
+const gridTags = g => `<span class="meta">${[ageText(g), g.grade, GENDERS[g.gender], cap(g.level)].filter(Boolean).map(esc).join(" · ")}</span>`;
 const LEVELS = ["beginner", "foundation", "advanced"];
 const GENDERS = { boys: "Boys", girls: "Girls", mixed: "Mixed" };
 const PGENDER = { male: "Boy", female: "Girl", other: "Other" };
@@ -289,7 +289,7 @@ function sessionRow(s, showGroup = true) {
   const d = pd(s.date), rel = when(s.date), named = /^(Today|Tomorrow|Yesterday)$/.test(rel), time = [named && rel, s.start_time].filter(Boolean).map(esc).join(" · ");
   return `<a class="srow ${s.status}" href="#/s/${s.id}"><span class="dt${s.date === today() ? " today" : ""}" aria-hidden="true"><small>${DN[d.getDay()]}</small><b>${d.getDate()}</b><small>${MN[d.getMonth()]}</small></span><span class="sr">${esc(nice(s.date))}</span>
     <span class="what"><b>${showGroup ? esc(g.name) : `Session ${n} of ${of}`}</b>${time ? `<small class="when"><b>${time}</b></small>` : ""}<small>${showGroup ? `Session ${s.status === "cancelled" ? "–" : n} of ${of} · ` : ""}<span class="kind" style="--c:${kc}">${ico(ki)}${KINDS[s.kind]}</span>${s.status === "done" ? ` · ${present(s)}/${ps} here` : hasPlan(s) && s.status !== "cancelled" ? " · plan ready" : ""}</small></span>
-    <span class="st ${s.status}">${ico(STATUS_ICO[s.status])}<span>${STATUS[s.status]}</span></span></a>`;
+    ${s.status === "unplanned" && s.date > addDays(today(), 2) ? "" : `<span class="st ${s.status}">${ico(STATUS_ICO[s.status])}<span>${STATUS[s.status]}</span></span>`}</a>`;
 }
 
 function homeScreen() {
@@ -298,7 +298,7 @@ function homeScreen() {
   const todays = mine.filter(s => s.date === t).sort((a, b) => a.start_time.localeCompare(b.start_time));
   const next = mine.filter(s => s.date > t && s.status !== "cancelled").sort((a, b) => (a.date + a.start_time).localeCompare(b.date + b.start_time)).slice(0, 4);
   const toClose = mine.filter(s => s.date < t && s.date >= addDays(t, -14) && ["unplanned", "planned"].includes(s.status));
-  let h = `<div class="hi"><h1>Hello, ${esc((p.full_name || "coach").split(" ")[0])}</h1><p class="mute">${esc(nice(t))}${progs.length === 1 ? " · " + esc(progs[0].name) : ""}</p></div>${roleCard()}`;
+  let h = `<div class="hi"><h1>Hello, ${esc((p.full_name || "coach").split(" ")[0])}</h1><p class="mute">${myRole() === "none" ? "" : roleBadge(myRole(), "sm")} ${esc(nice(t))}${progs.length === 1 ? " · " + esc(progs[0].name) : ""}</p></div>`;
   if (!progs.length) {
     h += isAdmin() ? empty("No programmes yet. Start with one, for example a winter camp.", `<button class="btn go" data-act="newProgram">${ico("plus")}New programme</button>`)
       : empty(`You are not in a programme yet. Ask your driver or admin to invite <b>${esc(ME.email)}</b>, then tap below.`, `<button class="btn" data-act="reload">${ico("refresh")}Check again</button>`);
@@ -311,7 +311,7 @@ function homeScreen() {
   const myRoles = (DB.program_roles || []).filter(r => r.user_id === ME.id && !r.done).sort((a, b) => (a.due || "9").localeCompare(b.due || "9"));
   if (myRoles.length) h += `${hd("flag", "My roles", "var(--berry)", "h2", "sh")}<ul class="plist roles card">${myRoles.map(r => roleRow(r, true)).join("")}</ul>`;
   if (myGroups().length || !progs.some(x => isDriver(x.id))) {
-    h += `${hd("sun", "Today", "var(--amber)", "h2", "sh")}${todays.length ? todays.map(s => sessionRow(s)).join("") : `<p class="mute">No sessions today.</p>`}`;
+    if (todays.length) h += `${hd("sun", "Today", "var(--amber)", "h2", "sh")}${todays.map(s => sessionRow(s)).join("")}`;
     if (toClose.length) h += `${hd("check", "To finish", "var(--cone)", "h2", "sh")}<p class="mute small">Past sessions not marked done or cancelled.</p>${toClose.map(s => sessionRow(s)).join("")}`;
     h += `${hd("cal", "Coming up", "var(--sky)", "h2", "sh")}${next.length ? next.map(s => sessionRow(s)).join("") : `<p class="mute">Nothing scheduled.</p>`}`;
     if (!myGroups().length) h += empty("You have no grid yet.", progs.filter(x => roleIn(x.id) === "coach").length ? `<a class="btn go" href="#/groups">${ico("plus")}Create your team</a>` : "");
@@ -336,7 +336,7 @@ function trackPanel(pr, folded, open) {
   const todayAll = DB.sessions.filter(s => s.date === t && gs.some(g => g.id === s.group_id)).sort((a, b) => a.start_time.localeCompare(b.start_time));
   const top = `${hd("flag", esc(pr.name), "var(--grape)")}<a class="btn sm" href="#/p/${pr.id}">${ico("edit")}Manage</a>`;
   return `${folded ? `<details class="panel track tfold" ${open ? "open" : ""}><summary>${top}<span class="chev">${ico("down")}</span></summary>` : `<section class="panel track"><div class="row">${top}</div>`}
-    ${chips("range", { week: "This week", month: "This month", all: "Whole programme" }, RANGE)}
+    ${chips("range", { week: "This week", month: "This month", all: "All" }, RANGE)}
     <div class="kpis"><div class="kpi"><b>${sum("done")}<small>/${sum("due")}</small></b><span>sessions done</span></div>
       <div class="kpi"><b>${att.length ? Math.round(att.reduce((a, r) => a + r.att, 0) / att.length) + "%" : "–"}</b><span>attendance</span></div>
       <div class="kpi"><b>${sum("ready")}<small>/${sum("up")}</small></b><span>plans ready, next 7 days</span></div></div>
@@ -349,7 +349,7 @@ function trackPanel(pr, folded, open) {
 
 function groupsScreen() {
   const progs = myPrograms();
-  let h = `<div class="row">${hd("users", "Grids", "var(--pitch)", "h1")}<a class="btn" href="#/progs">${ico("flag")}Programmes</a></div>`;
+  let h = `<div class="row">${hd("users", "Grids", "var(--pitch)", "h1")}${isAdmin() || myPrograms(true).length > 1 ? `<a class="btn" href="#/progs">${ico("flag")}Programmes</a>` : ""}</div>`;
   if (!progs.length) h += empty(isAdmin() ? "Create a programme first." : `You are not in a programme yet. Ask your driver or admin to invite ${esc(ME.email)}.`);
   for (const pr of progs) {
     const role = roleIn(pr.id), gs = DB.groups.filter(g => g.program_id === pr.id && (isDriver(pr.id) || iCoach(g.id)));
@@ -434,7 +434,7 @@ const canTick = r => isDriver(r.program_id) || r.user_id === ME.id;
 function roleRow(r, showProg) {
   const st = roleState(r), b = ROLE_BADGE[st];
   return `<li class="role ${st}"><input type="checkbox" data-act="roleDone" data-id="${r.id}" ${r.done ? "checked" : ""} ${canTick(r) ? "" : "disabled"} aria-label="${esc(r.title)} done">
-    <span class="grow"><b>${esc(r.title)}</b><small>${ico("user")} ${esc(roleWho(r))}${r.due ? `<span class="sp"></span>${ico("cal")} by ${esc(nice(r.due))}` : ""}${showProg ? ` · ${esc((program(r.program_id) || {}).name || "")}` : ""}</small>${r.expect ? `<span class="expect">${esc(r.expect)}</span>` : ""}</span>
+    <span class="grow"><b>${esc(r.title)}</b><small>${showProg ? "" : `<span>${ico("user")} ${esc(roleWho(r))}</span>`}${r.due ? `<span>${ico("cal")} by ${esc(nice(r.due))}</span>` : ""}${showProg ? `<span>${esc((program(r.program_id) || {}).name || "")}</span>` : ""}</small>${r.expect ? `<span class="expect">${esc(r.expect)}</span>` : ""}</span>
     ${b ? `<span class="rb ${st}">${ico(b[0])}${b[1]}</span>` : ""}${isDriver(r.program_id) && !showProg ? `<button class="btn ib sm" data-act="roleForm" data-pid="${r.program_id}" data-id="${r.id}" aria-label="Edit ${esc(r.title)}">${ico("edit")}</button>` : ""}</li>`;
 }
 const contact = (email, phone) => phone || email ? `<span class="ct">${phone ? `<a href="tel:${esc(phone.replace(/\s+/g, ""))}">${ico("phone")}${esc(phone)}</a>` : ""}${email ? `<a href="mailto:${esc(email)}">${ico("mail")}${esc(email)}</a>` : ""}</span>` : "";
@@ -452,7 +452,7 @@ function programScreen(pid, tab = "overview") {
   const late = roles.filter(r => roleState(r) === "late").length;
   const count = { grids: gs.length, people: members.length + (drv ? inv.length : 0), roles: roles.filter(r => !r.done).length };
   let h = `${back("#/progs", "Programmes")}<div class="phead">${d.logo ? `<img class="plogo sm" data-file="${esc(d.logo.path)}" alt="${esc(pr.name)} logo">` : `<span class="plogo sm none">${ico("flag")}</span>`}
-    <div class="grow"><p class="badges">${roleBadge(roleIn(pid) || "none", "sm")}${statusTag(pr)}</p><h1>${esc(pr.name)}</h1>
+    <div class="grow"><p class="badges">${(roleIn(pid) || "none") !== myRole() ? roleBadge(roleIn(pid) || "none", "sm") : ""}${statusTag(pr)}</p><h1>${esc(pr.name)}</h1>
     <p class="small">${ico("cal")} ${pr.start_date ? `${esc(niceY(pr.start_date))} – ${esc(niceY(pr.end_date))}` : "No dates set"}</p>${d.schedule ? `<p class="small">${ico("clock")} ${esc(d.schedule)}</p>` : ""}</div>
     ${drv ? `<button class="btn ib" data-act="editProgram" data-pid="${pid}" aria-label="Edit programme details">${ico("edit")}</button>` : ""}</div>${mapChip(d)}
     <nav class="seg3 seg4">${PTABS.map(([k, l, i]) => `<a href="#/p/${pid}/${k}" aria-current="${tab === k}">${ico(i)}<span>${l}${count[k] ? ` <small>${count[k]}</small>` : ""}${k === "roles" && late ? `<i class="dot" title="${late} late"></i>` : ""}</span></a>`).join("")}</nav>`;
@@ -650,12 +650,15 @@ const PA2 = {
 };
 
 // ---------- group ----------
+// a long list shows three rows, the rest fold away
+const firstFew = (list, k = 3) => list.slice(0, k).map(s => sessionRow(s, false)).join("") +
+  (list.length > k ? `<details class="more"><summary>${list.length - k} more</summary>${list.slice(k).map(s => sessionRow(s, false)).join("")}</details>` : "");
 function groupScreen(gid, tab = "sessions") {
   const g = group(gid); if (!g) return notFound();
   const pr = program(g.program_id) || {}, ed = canEdit(gid);
   const n = playersOf(gid).length;
   let h = `${back("#/groups", pr.name || "Grids")}<div class="ghead"><h1>${esc(g.name)}</h1>
-    <p>${gridTags(g)}${tag(`${n}/${g.max_players} players`)}</p></div>
+    <p>${gridTags(g)} · ${n}/${g.max_players} players</p></div>
     <nav class="seg3">${[["sessions", "Sessions", "cal"], ["players", "Players", "users"], ["info", "Info", "info"]].map(([k, l, i]) => `<a href="#/g/${gid}/${k}" aria-current="${tab === k}">${ico(i)}${l}</a>`).join("")}</nav>`;
   if (tab === "players") {
     const ps = playersOf(gid);
@@ -682,8 +685,8 @@ function groupScreen(gid, tab = "sessions") {
     h += `<div class="acts">${isDriver(g.program_id) ? `<button class="btn go" data-act="calendar" data-gid="${gid}">${ico("cal")}Build calendar</button>` : ""}${ed ? `<button class="btn" data-act="addSession" data-gid="${gid}">${ico("plus")}One session</button>` : ""}</div>
       ${all ? `<div class="prog-bar" role="img" aria-label="${done} of ${all} sessions done"><i style="width:${Math.round(100 * done / all)}%"></i></div><p class="mute small">${done} of ${all} sessions done</p>` : ""}
       ${!ss.length ? empty(isDriver(g.program_id) ? "No sessions yet. Build the calendar: dates, days, time and number of sessions." : "No sessions yet. Your driver builds the calendar, or add a session yourself.") : ""}
-      ${up.length ? `${hd("cal", "Upcoming", "var(--sky)", "h2", "sh")}${up.map(s => sessionRow(s, false)).join("")}` : ""}
-      ${past.length ? `${hd("clock", "Past", "var(--mute)", "h2", "sh")}${past.map(s => sessionRow(s, false)).join("")}` : ""}`;
+      ${up.length ? `${hd("cal", "Upcoming", "var(--sky)", "h2", "sh")}${firstFew(up)}` : ""}
+      ${past.length ? `${hd("clock", "Past", "var(--mute)", "h2", "sh")}${firstFew(past)}` : ""}`;
   }
   view.innerHTML = h;
 }
@@ -744,8 +747,9 @@ function sessionScreen(sid) {
 
   // notes + finish
   h += `<section class="panel">${hd("edit", "Session notes", "var(--amber)")}${ed ? `<textarea id="snotes" data-sid="${sid}" placeholder="What went well, what to change next time">${esc(s.notes)}</textarea>` : `<p>${esc(s.notes) || "–"}</p>`}
-    ${ed ? `<div class="acts">${s.status === "done" || s.status === "cancelled" ? `<button class="btn" data-act="status" data-sid="${sid}" data-v="${hasPlan(s) ? "planned" : "unplanned"}">${ico("refresh")}Reopen</button>` : `<button class="btn go" data-act="status" data-sid="${sid}" data-v="done">${ico("check")}Done</button><button class="btn" data-act="status" data-sid="${sid}" data-v="cancelled">${ico("x")}Cancel session</button>`}
-    <button class="btn" data-act="sharePlan" data-sid="${sid}">${ico("share")}Share</button><button class="btn danger" data-act="delSession" data-sid="${sid}">${ico("trash")}Delete</button></div>` : ""}</section>`;
+    ${ed ? `<div class="acts">${s.status === "done" || s.status === "cancelled" ? `<button class="btn" data-act="status" data-sid="${sid}" data-v="${hasPlan(s) ? "planned" : "unplanned"}">${ico("refresh")}Reopen</button>` : `<button class="btn go" data-act="status" data-sid="${sid}" data-v="done">${ico("check")}Mark done</button>`}
+    <button class="btn" data-act="sharePlan" data-sid="${sid}">${ico("share")}Share</button></div>
+    <details class="more"><summary>More</summary><div class="acts">${s.status === "done" || s.status === "cancelled" ? "" : `<button class="btn" data-act="status" data-sid="${sid}" data-v="cancelled">${ico("x")}Cancel session</button>`}<button class="btn danger" data-act="delSession" data-sid="${sid}">${ico("trash")}Delete</button></div></details>` : ""}</section>`;
   view.innerHTML = h;
   fillFiles(view);
   const ta = $("#snotes"); if (ta) ta.onchange = () => save("sessions", sid, { notes: ta.value });
@@ -1156,8 +1160,8 @@ function filterActs(f) {
 function libCard(a, pick) {
   const img = a.images[0] ? `<img src="${esc(a.images[0])}" alt="" loading="lazy">` : (a.files || []).find(f => /^image\//.test(f.type)) ? `<img data-file="${esc(a.files.find(f => /^image\//.test(f.type)).path)}" alt="" loading="lazy">` : `<div class="noimg">${esc(a.kind)}</div>`;
   return `<button class="lib" data-act="${pick ? "pickAct" : "showAct"}" data-id="${esc(a.id)}">${img}<h3>${esc(a.title)}</h3>
-    <p class="small mute">${esc(a.kind)} · ${a.minutes || (a.durations || [15])[0]} min · ${a.ages.map(x => AGE_LABEL[x] || x).join(", ")}</p>
-    <p>${a.categories.slice(0, 2).map(c => tag(c)).join("")}${a.custom ? tag("Coach upload", "k") : ""}</p></button>`;
+    <p class="small mute">${esc(a.kind)} · ${a.minutes || (a.durations || [15])[0]} min${a.categories[0] ? ` · ${esc(a.categories[0])}` : ""}</p>
+    ${a.custom ? `<p>${tag("Coach upload", "k")}</p>` : ""}</button>`;
 }
 function actDetail(a) {
   const own = a.custom && (a.row.created_by === ME.id || isAdmin());
@@ -1246,12 +1250,12 @@ function meScreen() {
     ${API.mode === "live" ? `<section class="panel">${hd("lock", "Password", "var(--amber)")}<form id="pwf"><p class="mute small">Set a password so you can sign in without waiting for an email.</p>
       <label class="l" for="np">New password (at least 8 characters)</label><input id="np" type="password" autocomplete="new-password" minlength="8" required>
       <div class="acts"><button class="btn">Save password</button></div></form></section>` : ""}
-    <section class="panel">${hd("share", "Share Khelum Huddle", "var(--sky)")}<p class="mute">Coaches open this link on their phone, then add it to the home screen. It works offline once opened.</p>
+    ${fold("share", "Share Khelum Huddle", `<p class="mute">Coaches open this link on their phone, then add it to the home screen. It works offline once opened.</p>
       <div class="qr" id="qr"></div><p class="small"><a href="${esc(url)}">${esc(url)}</a></p>
       <div class="acts"><button class="btn" data-act="shareApp">${ico("share")}Share link</button></div>
-      <details><summary>How to install on a phone</summary><ul class="small"><li>Android (Chrome): menu ⋮ → Add to Home screen.</li><li>iPhone (Safari): Share → Add to Home Screen.</li></ul></details></section>
-    <section class="panel">${hd("bulb", "Session guide", "var(--pitch)")}<p class="mute">Every Khelum session has four parts.</p><ol>${K.flow.map(f => `<li>${esc(f)}</li>`).join("")}</ol>
-      <details><summary>What each age group works on</summary>${K.ages.map(a => `<h4>${esc(a.label)} · ${esc(a.years)}</h4><p class="small"><b>${esc(a.focus)}.</b> ${a.outcomes.map(esc).join(" ")}</p>`).join("")}</details></section>
+      <p class="small"><b>Install:</b> Android (Chrome): menu ⋮ → Add to Home screen. iPhone (Safari): Share → Add to Home Screen.</p>`, false, "var(--sky)")}
+    ${fold("bulb", "Session guide", `<p class="mute">Every Khelum session has four parts.</p><ol>${K.flow.map(f => `<li>${esc(f)}</li>`).join("")}</ol>
+      ${K.ages.map(a => `<h4>${esc(a.label)} · ${esc(a.years)}</h4><p class="small"><b>${esc(a.focus)}.</b> ${a.outcomes.map(esc).join(" ")}</p>`).join("")}`, false, "var(--pitch)")}
     ${API.mode === "demo" ? `<section class="panel"><h2>Demo mode</h2><p class="mute">Everything is saved on this device only. Set up Supabase to share data between coaches (see supabase/SETUP.md).</p><div class="acts"><button class="btn danger" data-act="resetDemo">Reset demo data</button></div></section>` : ""}
     <footer class="foot">${partners()}<p>Khelum Huddle</p></footer>`;
   const pwf = $("#pwf"); if (pwf) pwf.onsubmit = async e => { e.preventDefault(); try { await API.setPassword($("#np").value); $("#np").value = ""; toast("Password saved"); } catch (err) { toast(err.message || String(err)); } };
