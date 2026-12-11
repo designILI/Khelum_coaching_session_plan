@@ -348,6 +348,12 @@ tr[data-href]{cursor:pointer}
 .bub{background:var(--panel);border-radius:18px 18px 18px 6px;padding:8px 12px;box-shadow:var(--sh)}
 .msg.me .bub{background:color-mix(in srgb,var(--berry) 12%,var(--panel));border-radius:18px 18px 6px 18px}
 .bub b{font-size:14px;color:var(--berry)}.bub p{margin:2px 0;white-space:pre-wrap;overflow-wrap:anywhere}.bub small{color:var(--mute);font-size:12px}
+/* emoji reactions under a chat message */
+.rxs{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.rx{display:inline-flex;align-items:center;gap:3px;min-height:30px;padding:2px 8px;border-radius:999px;border:1.5px solid var(--line);background:var(--panel);font:600 14px Barlow,system-ui,sans-serif;color:var(--ink);cursor:pointer;line-height:1}
+.rx span{font-size:13px;color:var(--mute)}
+.rx.on{border-color:var(--berry);background:color-mix(in srgb,var(--berry) 14%,var(--panel))}.rx.on span{color:var(--berry)}
+.mfoot{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0 -8px -6px 0}.msgmenu{width:40px;height:36px}.msgmenu .i{width:18px;height:18px}
 .bub .fv img,.bub video{width:220px;height:auto;max-height:260px;object-fit:cover;margin:4px 0}
 .bub .fv.doc{width:220px;height:auto;margin:4px 0}
 .day{text-align:center;color:var(--mute);font-size:13px;margin:6px 0}
@@ -580,6 +586,7 @@ select.addsel{margin:8px 0 8px;text-overflow:ellipsis;white-space:nowrap;overflo
 .mkmenu:hover,.mkmenu:focus-within{background:var(--soft)}
 .att .mkmenu{flex:none;min-width:44px;min-height:44px;gap:0}.att .mkon{margin-left:auto}.mk1 .i{display:block;margin:0!important}
 .mkmenu select{position:absolute;inset:0;opacity:0;width:100%;height:100%;min-height:0;cursor:pointer;font-size:16px}
+.libbar{display:block}.libbar .fxrow select{margin-left:auto}.libbar .fxsel{margin-top:10px}.libguide{margin:8px 2px 14px}.libguide .lnk{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:14px}.libguide .i{width:16px;height:16px}
 .rbar .addmenu{margin:0}.rbar p{margin:0}.fxrow span{white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
 .addmenu{flex:none;align-self:flex-start;margin:6px 0 0 auto}.addmenu select{font-size:15px;width:72px!important;text-overflow:clip}
 .mkrule{display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-size:13.5px;color:var(--mute);margin:6px 0}.mkrule .i{width:15px;height:15px;color:#56618a}

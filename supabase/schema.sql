@@ -173,6 +173,18 @@ create table if not exists public.messages (
 );
 create index if not exists messages_program_time on public.messages (program_id, created_at);
 
+-- emoji reactions to chat messages: one row per person, message and emoji
+create table if not exists public.message_reactions (
+  id uuid primary key default gen_random_uuid(),
+  message_id uuid not null references public.messages(id) on delete cascade,
+  program_id uuid not null references public.programs(id) on delete cascade,
+  user_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  emoji text not null check (char_length(emoji) between 1 and 16),
+  created_at timestamptz not null default now(),
+  unique (message_id, user_id, emoji)
+);
+create index if not exists message_reactions_program on public.message_reactions (program_id);
+
 -- topics, coaching points and player questions that coaches add in the session planner; shared with every coach
 create table if not exists public.plan_words (
   id uuid primary key default gen_random_uuid(),
@@ -353,6 +365,7 @@ alter table public.sessions enable row level security;
 alter table public.player_notes enable row level security;
 alter table public.library_items enable row level security;
 alter table public.messages enable row level security;
+alter table public.message_reactions enable row level security;
 alter table public.plan_words enable row level security;
 alter table public.program_roles enable row level security;
 alter table public.player_marks enable row level security;
@@ -416,6 +429,13 @@ create policy m_sel on public.messages for select to authenticated using (is_mem
 create policy m_ins on public.messages for insert to authenticated with check (is_member(program_id) and user_id = auth.uid());
 create policy m_del on public.messages for delete to authenticated using (user_id = auth.uid() or is_driver(program_id));
 
+-- people in the programme see reactions; each person adds and removes only their own, on a message of that programme
+create policy mr_sel on public.message_reactions for select to authenticated using (is_member(program_id));
+create policy mr_ins on public.message_reactions for insert to authenticated with check (
+  user_id = auth.uid() and is_member(program_id)
+  and exists (select 1 from public.messages m where m.id = message_id and m.program_id = message_reactions.program_id));
+create policy mr_del on public.message_reactions for delete to authenticated using (user_id = auth.uid());
+
 -- ---------- file storage: one private bucket, 50 MB per file ----------
 -- paths: programs/<program id>/chat/..., programs/<program id>/sessions/..., library/<user id>/...
 do $$ begin
@@ -445,6 +465,10 @@ do $$ begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
      and not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'player_marks') then
     alter publication supabase_realtime add table public.player_marks;
+  end if;
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+     and not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'message_reactions') then
+    alter publication supabase_realtime add table public.message_reactions;
   end if;
 end $$;
 
