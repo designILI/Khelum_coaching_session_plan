@@ -348,6 +348,28 @@ tr[data-href]{cursor:pointer}
 .bub{background:var(--panel);border-radius:18px 18px 18px 6px;padding:8px 12px;box-shadow:var(--sh)}
 .msg.me .bub{background:color-mix(in srgb,var(--berry) 12%,var(--panel));border-radius:18px 18px 6px 18px}
 .bub b{font-size:14px;color:var(--berry)}.bub p{margin:2px 0;white-space:pre-wrap;overflow-wrap:anywhere}.bub small{color:var(--mute);font-size:12px}
+/* Me: a profile card, then settings lists */
+.mecard{position:relative;display:grid;grid-template-columns:auto 1fr auto;gap:4px 14px;align-items:center;background:var(--panel);border-radius:22px;padding:18px 16px 16px;box-shadow:var(--sh);margin:4px 0 6px;overflow:hidden}
+.mecard::before{content:"";position:absolute;inset:0 0 auto 0;height:6px;background:var(--c)}
+.meav{width:64px;height:64px;border-radius:50%;background:var(--c);color:#fff;display:grid;place-items:center;font:700 24px "Barlow Condensed",sans-serif;box-shadow:0 0 0 4px color-mix(in srgb,var(--c) 18%,var(--panel))}
+.mecard h1{font-size:26px;line-height:1.1;margin:0;overflow-wrap:anywhere}
+.mecard .grow>p{margin:3px 0 0;font-size:14px;overflow-wrap:anywhere}
+.merole{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}.merole a{font-weight:700;font-size:14px}
+.meedit{align-self:start;border:2px solid var(--line);background:var(--panel);display:grid;place-items:center;color:var(--ink);cursor:pointer}.meedit .i{width:18px;height:18px}
+.meinfo{grid-column:1/-1;margin:10px 0 0;padding-top:10px;border-top:1px solid var(--line);font-size:14.5px;color:var(--mute)}
+.meprogs{grid-column:1/-1;list-style:none;margin:6px 0 0;padding:0;display:grid;gap:6px}.meprogs li{display:flex;align-items:center;gap:8px}.meprogs a{font-weight:700}
+.seth{margin:22px 4px 8px;color:var(--mute);font-size:13px;text-transform:uppercase;letter-spacing:.08em}
+.setlist .fxrow>span{display:inline-flex;align-items:center;gap:12px;font-weight:700;white-space:nowrap}
+.sic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 15%,var(--panel));color:var(--c);flex:none}.sic .i{width:19px;height:19px}
+.setlist .fxrow select{margin-left:auto}
+.setlist .fxrow .btn.sm{margin-left:auto;min-height:36px;padding:4px 14px}
+.setbtn{width:100%;border:0;border-top:1px solid var(--line);background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.setlist .setbtn:first-child{border-top:0}.setbtn:hover,.setbtn:focus-visible{background:var(--soft)}
+.setval{margin-left:auto;font-style:normal;color:var(--mute);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.setbtn .chev{color:var(--mute);font-size:22px;font-weight:400;padding:0 8px 0 4px}.setbtn .chev{margin-left:auto}.setbtn .setval+.chev{margin-left:0}
+.dlg .qr{display:flex;justify-content:center}
+.setnote{margin:8px 6px 0;font-size:13.5px;color:var(--mute)}.setnote.center,.center{text-align:center}
+.meout{width:100%;justify-content:center;margin-top:24px;color:var(--danger);border-color:color-mix(in srgb,var(--danger) 30%,var(--line))}
 /* chat: fills the screen between the header and the tab bar; only the messages scroll */
 body.chatmode{padding-bottom:0;overflow:hidden}
 body.chatmode main{padding-top:10px;padding-bottom:0}

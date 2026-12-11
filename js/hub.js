@@ -1872,15 +1872,6 @@ async function pushSync() {
 async function pushOff() {
   try { const reg = await pushReg(); const sub = reg && await reg.pushManager.getSubscription(); if (sub) { await API.pushDrop(sub.endpoint); await sub.unsubscribe(); } } catch {}
 }
-function alertsPanel() {
-  const st = alertState();
-  const msg = { on: `You get a ping for new chat messages and when a player needs a check-in.${API.mode === "live" && !VAPID() ? " For now only while the app is open or in the background; your admin can turn on alerts for a closed app (supabase/SETUP.md, step 8)." : ""}`,
-    off: "Get a ping on this phone for new chat messages and when a player needs a check-in.",
-    blocked: "Notifications are blocked for this app. Allow them in your phone's settings for this site, then come back.",
-    nosupport: isIOS() && !standalone() ? "On iPhone, first add Khelum Huddle to your Home Screen (Share → Add to Home Screen), open it from there, then turn alerts on." : "This browser cannot show notifications." }[st];
-  return `<section class="panel" id="alerts">${hd("bell", "Alerts", "var(--berry)")}<p class="small ${st === "on" ? "" : "mute"}">${st === "on" ? `<span class="st done">${ico("check")}On</span> ` : ""}${esc(msg)}</p>
-    <div class="acts0">${st === "off" ? `<button class="btn go" data-act="alertsOn">${ico("bell")}Turn on</button>` : st === "on" ? `<button class="btn" data-act="alertsTest">${ico("bell")}Send a test</button><button class="btn" data-act="alertsOff">Turn off</button>` : ""}</div></section>`;
-}
 
 // ---------- stars and moons ----------
 // a star: a good day, for skill and for how they behaved. A moon: not their best day. Only coaches and drivers see moons.
@@ -1986,31 +1977,69 @@ const PA4 = {
 
 // ---------- me ----------
 function meScreen() {
-  const p = myProfile();
-  const url = location.href.split("#")[0];
-  view.innerHTML = `${hd("user", esc(p.full_name || "Me"), "var(--grape)", "h1")}${roleCard()}
-    <section class="panel"><form id="mf"><label class="l" for="mn">Name</label><input id="mn" value="${esc(p.full_name)}" required>
-      <label class="l" for="mp">Phone</label><input id="mp" type="tel" value="${esc(p.phone)}">
-      <p class="mute small">Signed in as ${esc(p.email || ME.email)}</p>
-      <div class="acts"><button class="btn go">${ico("check")}Save</button><button type="button" class="btn" data-act="signOut">${ico("out")}${API.mode === "demo" ? "Switch person" : "Sign out"}</button></div></form></section>
-    <section class="panel">${hd("moon", "Look", "var(--sky)")}
-      <div class="look">${chips("theme", { evening: "Dark after 6 pm", auto: "Like my phone", light: "Light", dark: "Dark" }, localStorage.getItem("hub.theme") || "evening")}</div></section>
-    ${alertsPanel()}
-    ${API.mode === "live" ? `<section class="panel">${hd("lock", "Password", "var(--amber)")}<form id="pwf"><p class="mute small">Set a password so you can sign in without waiting for an email.</p>
-      <label class="l" for="np">New password (at least 8 characters)</label><input id="np" type="password" autocomplete="new-password" minlength="8" required>
-      <div class="acts"><button class="btn">Save password</button></div></form></section>` : ""}
-    ${fold("share", "Share Khelum Huddle", `<p class="mute">Coaches open this link on their phone, then add it to the home screen. It works offline once opened.</p>
-      <div class="qr" id="qr"></div><p class="small"><a href="${esc(url)}">${esc(url)}</a></p>
-      <div class="acts"><button class="btn" data-act="shareApp">${ico("share")}Share link</button></div>
-      <p class="small"><b>Install:</b> Android (Chrome): menu ⋮ → Add to Home screen. iPhone (Safari): Share → Add to Home Screen.</p>`, false, "var(--sky)")}
-    ${fold("bulb", "Session guide", `<p class="mute">Every Khelum session has four parts.</p><ol>${K.flow.map(f => `<li>${esc(f)}</li>`).join("")}</ol>
-      ${K.ages.map(a => `<h4>${esc(a.label)} · ${esc(a.years)}</h4><p class="small"><b>${esc(a.focus)}.</b> ${a.outcomes.map(esc).join(" ")}</p>`).join("")}`, false, "var(--pitch)")}
-    ${API.mode === "demo" ? `<section class="panel"><h2>Demo mode</h2><p class="mute">Everything is saved on this device only. Set up Supabase to share data between coaches (see supabase/SETUP.md).</p><div class="acts"><button class="btn danger" data-act="resetDemo">Reset demo data</button></div></section>` : ""}
+  const p = myProfile(), r = myRole(), progs = myPrograms(), st = alertState();
+  const name = p.full_name || "Me", look = localStorage.getItem("hub.theme") || "evening";
+  const LOOK = { evening: "Dark after 6 pm", auto: "Like my phone", light: "Light", dark: "Dark" };
+  const alertCtl = st === "off" ? `<button class="btn sm go" data-act="alertsOn">Turn on</button>`
+    : st === "on" ? `<select data-alerts aria-label="Alerts"><option value="" selected>On</option><option value="test">Send a test</option><option value="off">Turn off</option></select>`
+    : `<em class="setval">${st === "blocked" ? "Blocked" : "Not available"}</em>`;
+  const alertNote = { on: API.mode === "live" && !VAPID() ? "Alerts arrive while the app is open or in the background. Your admin can turn on alerts for a closed app (supabase/SETUP.md, step 8)." : "",
+    off: "A ping for new chat messages and when a player needs a check-in.",
+    blocked: "Notifications are blocked for this app. Allow them in your phone's settings for this site, then come back.",
+    nosupport: isIOS() && !standalone() ? "On iPhone, first add Khelum Huddle to your Home Screen (Share → Add to Home Screen), open it from there, then turn alerts on." : "This browser cannot show notifications." }[st];
+  const row = (act, icon, c, label, val = "") => `<button class="fxrow setbtn" data-act="${act}"><span><i class="sic" style="--c:${c}">${ico(icon)}</i>${label}</span>${val ? `<em class="setval">${val}</em>` : ""}<b class="chev">›</b></button>`;
+  view.innerHTML = `<section class="mecard" style="--c:${ROLE_LOOK[r][1]}">
+      <span class="meav">${esc(initials(ME.id))}</span>
+      <div class="grow"><h1>${esc(name)}</h1><p class="mute">${esc(p.email || ME.email)}</p>${p.phone ? `<p class="mute">${esc(p.phone)}</p>` : ""}
+        <p class="merole">${roleBadge(r, "sm")}${r !== "admin" && progs.length === 1 ? `<a href="#/p/${progs[0].id}">${esc(progs[0].name)}</a>` : ""}</p></div>
+      <button class="ib sm meedit" data-act="meEdit" aria-label="Edit name and phone">${ico("edit")}</button>
+      <p class="meinfo">${r === "none" ? "Ask your driver or admin to add your email." : esc(ROLE_INFO[r])}</p>
+      ${r !== "admin" && progs.length > 1 ? `<ul class="meprogs">${progs.map(pr => `<li>${roleBadge(roleIn(pr.id), "sm")}<a href="#/p/${pr.id}">${esc(pr.name)}</a></li>`).join("")}</ul>` : ""}</section>
+    <h2 class="sh3 seth">Settings</h2>
+    <div class="fxsel setlist">
+      <label class="fxrow"><span><i class="sic" style="--c:var(--sky)">${ico("moon")}</i>Look</span><select data-look aria-label="Look">${opts(LOOK, look)}</select></label>
+      <div class="fxrow" id="alerts"><span><i class="sic" style="--c:var(--berry)">${ico("bell")}</i>Alerts</span>${alertCtl}</div>
+      ${API.mode === "live" ? row("mePw", "lock", "var(--amber)", "Password", "Sign in without email") : ""}
+    </div>${alertNote ? `<p class="setnote">${esc(alertNote)}</p>` : ""}
+    <h2 class="sh3 seth">More</h2>
+    <div class="fxsel setlist">
+      ${row("meShare", "share", "var(--sky)", "Share Khelum Huddle", "QR and link")}
+      ${row("meGuide", "bulb", "var(--pitch)", "Session guide")}
+      ${API.mode === "demo" ? row("resetDemo", "refresh", "var(--danger)", "Reset demo data", "This device") : ""}
+    </div>
+    <button class="btn meout" data-act="signOut">${ico("out")}${API.mode === "demo" ? "Switch person" : "Sign out"}</button>
+    ${API.mode === "demo" ? `<p class="setnote center">Demo mode: everything is saved on this device only.</p>` : ""}
     <footer class="foot">${partners()}<p>Khelum Huddle</p></footer>`;
-  const pwf = $("#pwf"); if (pwf) pwf.onsubmit = async e => { e.preventDefault(); try { await API.setPassword($("#np").value); $("#np").value = ""; toast("Password saved"); } catch (err) { toast(err.message || String(err)); } };
-  $("#mf").onsubmit = async e => { e.preventDefault(); await save("profiles", ME.id, { full_name: $("#mn").value.trim(), phone: $("#mp").value.trim() }); toast("Saved"); };
-  try { const q = window.qrcode(0, "L"); q.addData(url); q.make(); $("#qr").innerHTML = q.createImgTag(5, 8, "QR code for the Khelum Huddle link"); } catch { $("#qr").remove(); }
 }
+// the Me screen's sheets
+const PA_ME = {
+  meEdit() {
+    const p = myProfile();
+    modal(`<form id="mf">${dhead("Your details", "Coaches in your programme see your name and phone.")}
+      <label class="l" for="mn">Name</label><input id="mn" value="${esc(p.full_name)}" required autocomplete="name">
+      <label class="l" for="mp">Phone</label><input id="mp" type="tel" value="${esc(p.phone)}" autocomplete="tel">
+      <div class="acts"><button class="btn go">${ico("check")}Save</button><button type="button" class="btn" data-act="close">Cancel</button></div></form>`,
+      d => $("#mf", d).onsubmit = async e => { e.preventDefault(); await save("profiles", ME.id, { full_name: $("#mn", d).value.trim(), phone: $("#mp", d).value.trim() }); closeModal(); render(); syncWho(); toast("Saved"); });
+  },
+  mePw() {
+    modal(`<form id="pwf">${dhead("Password", "Set a password so you can sign in without waiting for an email.")}
+      <label class="l" for="np">New password (at least 8 characters)</label><input id="np" type="password" autocomplete="new-password" minlength="8" required>
+      <div class="acts"><button class="btn go">Save password</button><button type="button" class="btn" data-act="close">Cancel</button></div></form>`,
+      d => $("#pwf", d).onsubmit = async e => { e.preventDefault(); try { await API.setPassword($("#np", d).value); closeModal(); toast("Password saved"); } catch (err) { toast(err.message || String(err)); } });
+  },
+  meShare() {
+    const url = location.href.split("#")[0];
+    modal(`${dhead("Share Khelum Huddle", "Coaches open this link on their phone, then add it to the home screen. It works offline once opened.")}
+      <div class="qr" id="qr"></div><p class="small center"><a href="${esc(url)}">${esc(url)}</a></p>
+      <div class="acts"><button class="btn go" data-act="shareApp">${ico("share")}Share link</button></div>
+      <p class="small"><b>Install:</b> Android (Chrome): menu ⋮ → Add to Home screen. iPhone (Safari): Share → Add to Home Screen.</p>`,
+      d => { try { const q = window.qrcode(0, "L"); q.addData(url); q.make(); $("#qr", d).innerHTML = q.createImgTag(5, 8, "QR code for the Khelum Huddle link"); } catch { $("#qr", d).remove(); } });
+  },
+  meGuide() {
+    modal(`${dhead("Session guide", "Every Khelum session has four parts.")}<ol>${K.flow.map(f => `<li>${esc(f)}</li>`).join("")}</ol>
+      ${K.ages.map(a => `<h4>${esc(a.label)} · ${esc(a.years)}</h4><p class="small"><b>${esc(a.focus)}.</b> ${a.outcomes.map(esc).join(" ")}</p>`).join("")}`);
+  },
+};
 
 function notFound() { view.innerHTML = empty("This page is not available. It may have been removed, or you may not have access.", `<a class="btn" href="#/home">Home</a>`); }
 
@@ -2021,6 +2050,7 @@ const A = {
   ...PA3,
   ...PA4,
   ...PA5,
+  ...PA_ME,
   close: closeModal,
   jump(el) { const t = $(el.dataset.to); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); },
   async demoAs(el) { await API.signInAs(el.dataset.id); await start(); },
@@ -2233,6 +2263,8 @@ document.addEventListener("change", async e => {
   const el = e.target;
   if (el.dataset.plmenu && el.value) { const v = el.value, pl = DB.players.find(x => x.id === el.dataset.plmenu); el.value = "";
     if (v === "note") noteDialog(pl); else if (v === "edit") A.editPlayer({ dataset: { id: pl.id } }); else A.markKid({ dataset: { k: v, sid: el.dataset.sid, pid: pl.id } }); return; }
+  if (el.hasAttribute("data-look")) { A.theme({ dataset: { v: el.value } }); return; }
+  if (el.hasAttribute("data-alerts") && el.value) { const v = el.value; el.value = ""; if (v === "test") A.alertsTest(); else if (v === "off") A.alertsOff(); return; }
   if (el.dataset.msg && el.value) { const v = el.value, id = el.dataset.msg; el.value = "";
     if (v === "del") chatScreen.ask(id); else if (v === "copy") chatScreen.copy(id); else chatScreen.react(id, v); return; }
   if (el.hasAttribute("data-menu") && el.value) { const v = el.value; el.value = "";
