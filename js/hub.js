@@ -1168,6 +1168,18 @@ function fixPlan(f) {
 }
 
 const FX_STEPS = [["area", "Area"], ["see", "Problem"], ["group", "Group"], ["plan", "Plan"]];
+// group step: one tidy row per question, each a dropdown with today's answer showing
+const FXQ = () => [
+  ["stage", "users", "Age", Object.fromEntries(ST.bands.map(b => [b.id, b.id === "U16" ? "U16+" : b.id]))],
+  ["level", "ball", "With the ball", { new: "Mostly new", mixed: "A mix", exp: "Mostly confident" }],
+  ["kids", "users", "Players", Object.fromEntries(uniq([...Array.from({ length: 37 }, (_, i) => i + 4), FX.kids]).sort((x, y) => x - y).map(n => [n, String(n)]))],
+  ["coaches", "user", "Coaches", { 1: "Just me", 2: "Two", 3: "Three or more" }],
+  ["length", "clock", "Time", { 45: "45 min", 60: "60 min", 75: "75 min", 90: "90 min" }],
+  ["space", "pin", "Space", { small: "Small area", half: "Half pitch", full: "Full pitch" }],
+  ["balls", "ball", "Balls", { each: "One each", pairs: "One per two", few: "Only a few" }],
+];
+const fxRows = () => FXQ().map(([k, ic, label, opts]) => `<label class="fxrow"><span class="badge">${ico(ic)}</span><span class="fxl">${label}</span>
+  <select data-fx="${k}" aria-label="${label}">${Object.entries(opts).map(([v, t]) => `<option value="${v}" ${String(FX[k]) === v ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></label>`).join("");
 function fixScreen(key = "lib", step = "area") {
   const s = key !== "lib" && DB.sessions.find(x => x.id === key);
   if (key !== "lib" && !s) return notFound();
@@ -1191,13 +1203,7 @@ function fixScreen(key = "lib", step = "area") {
       <div class="wfoot"><a class="btn" href="#/fix/${key}/area">${ico("prev")}Back</a></div>`;
   } else if (step === "group") {
     h += `<h1 class="wq">Tell me about the group</h1><p class="wsub">${g ? `From ${esc(g.name)}. ` : ""}Change what's different today.</p>
-      <div class="fxq"><h2 class="sh3">${ico("users")} How old are most players?</h2>${chips("fxStage", Object.fromEntries(ST.bands.map(b => [b.id, b.id === "U16" ? "U16+" : b.id])), FX.stage)}</div>
-      <div class="fxq"><h2 class="sh3">${ico("ball")} How confident are they with the ball?</h2>${chips("fxLevel", { new: "Mostly new", mixed: "A mix", exp: "Mostly confident" }, FX.level)}</div>
-      <div class="fxq"><h2 class="sh3" id="kidsl">${ico("users")} How many players today?</h2><div class="stepper"><button class="btn ib" data-act="fxKids" data-d="-1" aria-label="One fewer">${ico("minus")}</button><output id="fxk" aria-labelledby="kidsl">${FX.kids}</output><button class="btn ib" data-act="fxKids" data-d="1" aria-label="One more">${ico("plus")}</button></div></div>
-      <div class="fxq"><h2 class="sh3">${ico("user")} Coaches</h2>${chips("fxCoaches", { 1: "Just me", 2: "Two", 3: "Three or more" }, String(FX.coaches))}</div>
-      <div class="fxq"><h2 class="sh3">${ico("clock")} Time</h2>${chips("fxLen", { 45: "45 min", 60: "60 min", 75: "75 min", 90: "90 min" }, String(FX.length))}</div>
-      <div class="fxq"><h2 class="sh3">${ico("pin")} Space</h2>${chips("fxSpace", { small: "Small area", half: "Half pitch", full: "Full pitch" }, FX.space)}</div>
-      <div class="fxq"><h2 class="sh3">${ico("ball")} Balls</h2>${chips("fxBalls", { each: "One each", pairs: "One per two", few: "Only a few" }, FX.balls)}</div>
+      <div class="fxsel">${fxRows()}</div>
       <div class="wfoot"><a class="btn" href="#/fix/${key}/see">${ico("prev")}Back</a><a class="btn go" href="#/fix/${key}/plan">${ico("spark")}Show my plan</a></div>`;
   } else {
     const P = fixPlan(FX), pr = P.pr, b = P.b, yg = ["U6", "U8"].includes(FX.stage);
@@ -2106,6 +2112,7 @@ document.addEventListener("click", e => {
 });
 document.addEventListener("change", async e => {
   const el = e.target;
+  if (el.dataset.fx) { const k = el.dataset.fx; FX[k] = ["kids", "coaches", "length"].includes(k) ? +el.value : el.value; return; }
   if (el.dataset.act === "mark") A.mark(el);
   if (el.dataset.act === "roleDone") { await save("program_roles", el.dataset.id, { done: el.checked }); render(); }
   if (el.dataset.act === "planFiles") {
