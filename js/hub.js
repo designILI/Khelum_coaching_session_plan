@@ -443,7 +443,7 @@ function progCard(pr) {
   const drivers = DB.program_members.filter(m => m.program_id === pr.id && m.role === "driver").map(m => nameOf(m.user_id));
   const dInv = DB.invites.filter(i => i.program_id === pr.id && i.role === "driver" && !i.accepted_at).map(i => (i.full_name || i.email) + " (invited)");
   const coaches = DB.program_members.filter(m => m.program_id === pr.id && m.role === "coach").length, kids = DB.players.filter(x => gids.includes(x.group_id) && x.active !== false).length;
-  return `<div class="pcard" style="--c:${PSTAT[progStatus(pr)][1]}"><div class="row0">${d.logo ? `<img class="plogo sm" data-file="${esc(d.logo.path)}" alt="">` : `<span class="plogo sm none${accCls(pr)}"${accentVars(pr)}>${ico("flag")}</span>`}
+  return `<div class="pcard${accCls(pr)}" style="--c:${PSTAT[progStatus(pr)][1]};${accStyle(pr)}"><div class="row0">${d.logo ? `<img class="plogo sm" data-file="${esc(d.logo.path)}" alt="">` : `<span class="plogo sm none${accCls(pr)}">${ico("flag")}</span>`}
     <div class="grow">${statusTag(pr)}<h3><a href="#/p/${pr.id}">${esc(pr.name)}</a></h3><p class="small mute">${ico("cal")} ${pr.start_date ? `${esc(niceY(pr.start_date))} – ${esc(niceY(pr.end_date))}` : "No dates"}${d.venue ? ` · ${esc(d.venue)}` : ""}</p></div></div>
     <p class="small">${ico("users")} ${gs.length} grids · ${coaches} coaches · ${kids} players · ${done}/${ses.length} sessions done</p>
     <p class="small">${ico("flag")} Driver: ${[...drivers, ...dInv].map(esc).join(", ") || `<span class="warn">none yet</span>`}</p>
@@ -474,12 +474,13 @@ const lum = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) 
 const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
 const shadeHex = (h, k) => "#" + [1, 3, 5].map(i => Math.round(parseInt(h.slice(i, i + 2), 16) * k).toString(16).padStart(2, "0")).join("");
 // CSS variables for a programme's accent: text in white or ink, whichever reads; too-light colours are deepened until white text passes 4.5:1
-function accentVars(pr) {
+const accentVars = pr => { const v = accStyle(pr); return v ? ` style="${v}"` : ""; };
+function accStyle(pr) {
   let a = accentOf(pr); if (!a) return "";
   const go = contrast(a, "#f7a734") < 1.6 ? ";--accGo:#17233a;--accGoInk:#ffffff" : ""; // amber main button would vanish on a yellow/orange accent
-  if (contrast(a, "#17233a") >= 4.5 && contrast(a, "#17233a") >= contrast(a, "#ffffff")) return ` style="--acc:${a};--accInk:#17233a${go}"`;
+  if (contrast(a, "#17233a") >= 4.5 && contrast(a, "#17233a") >= contrast(a, "#ffffff")) return `--acc:${a};--accInk:#17233a${go}`;
   for (let i = 0; i < 12 && contrast(a, "#ffffff") < 4.5; i++) a = shadeHex(a, .88);
-  return ` style="--acc:${a};--accInk:#ffffff${go}"`;
+  return `--acc:${a};--accInk:#ffffff${go}`;
 }
 const accCls = pr => accentOf(pr) ? " acc" : "";
 // the logo's main colour: the most common strong hue, ignoring white, black, grey and see-through pixels
