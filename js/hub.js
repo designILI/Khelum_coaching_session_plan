@@ -24,6 +24,7 @@ const cap = s => s ? s[0].toUpperCase() + s.slice(1) : "";
 
 // ---------- icons: simple line drawings, 24 x 24 ----------
 const ICONS = {
+  copy: '<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
   more: '<circle cx="5.5" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="18.5" cy="12" r="1.7" fill="currentColor"/>',
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3z"/>',
   bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
@@ -1644,75 +1645,134 @@ function chatListScreen() {
   view.innerHTML = `${hd("chat", "Chat", "var(--berry)", "h1")}${progs.map(p => `<a class="srow" href="#/chat/${p.id}"><span class="what"><b>${esc(p.name)}</b><small>${DB.program_members.filter(m => m.program_id === p.id).length} people</small></span><span class="ubadge" data-unread="${p.id}" ${UNREAD[p.id] ? "" : "hidden"}>${UNREAD[p.id] || ""}</span><span class="chev">›</span></a>`).join("") || empty("You are not in a programme yet.")}`;
 }
 const RX = { "👍": "Like", "❤️": "Love", "😂": "Funny", "👏": "Well done", "⚽": "Football", "🔥": "On fire", "🙏": "Thanks", "😮": "Wow" };
-// one ⋯ menu per message: react with an emoji, or delete (your own, or any as driver)
+const EMOJI_KB = ["😀", "😂", "😊", "😍", "🤩", "😎", "🤔", "😮", "😢", "😴", "🙌", "👏", "👍", "👎", "🙏", "💪", "🤝", "👋", "❤️", "🔥", "⭐", "🎉", "✅", "❌", "⚽", "🥅", "🏆", "🥇", "🏃", "👟", "🧤", "📣", "⏰", "📍", "🚌", "☔", "☀️", "❄️", "🍎", "💧"];
+const STARTERS = ["👋 Hello team!", "⚽ Ready for training?", "🙌 Great session today!"];
+// a message of only a few emojis is shown large, without a bubble
+const emojiOnly = s => !!s && s.length <= 16 && /\p{Extended_Pictographic}/u.test(s) && /^(?:\p{Extended_Pictographic}|[\u{1F3FB}-\u{1F3FF}\u{1F1E6}-\u{1F1FF}️‍⃣]|\s)+$/u.test(s);
+// one ⋯ menu per message: react, copy, or delete (your own, or any as driver)
 function msgMenu(m, canDel, rx) {
   const had = e => rx.some(r => r.message_id === m.id && r.user_id === ME.id && r.emoji === e);
-  return `<label class="mkmenu msgmenu">${ico("more")}<select data-msg="${m.id}" aria-label="React or more"><option value="" selected>Message</option><optgroup label="React">${Object.entries(RX).map(([e, l]) => `<option value="${e}">${e} ${l}${had(e) ? " ✓" : ""}</option>`).join("")}</optgroup>${canDel ? `<optgroup label="More"><option value="del">Delete message</option></optgroup>` : ""}</select></label>`;
+  return `<label class="mkmenu msgmenu">${ico("more")}<select data-msg="${m.id}" aria-label="React or more"><option value="" selected>Message</option><optgroup label="React">${Object.entries(RX).map(([e, l]) => `<option value="${e}">${e} ${l}${had(e) ? " ✓" : ""}</option>`).join("")}</optgroup><optgroup label="More">${m.body ? `<option value="copy">Copy text</option>` : ""}${canDel ? `<option value="del">Delete message…</option>` : ""}</optgroup></select></label>`;
 }
 // the reactions under one message: a chip per emoji with its count, yours highlighted; tap to add yours or take it back
-function reactRow(m, rx) {
+function reactRow(m, rx, pop) {
   const mine = rx.filter(r => r.message_id === m.id), by = {};
   mine.forEach(r => { (by[r.emoji] = by[r.emoji] || []).push(r.user_id); });
   const chips = Object.entries(by).map(([e, us]) => { const me = us.includes(ME.id), who = us.map(u => u === ME.id ? "You" : nameOf(u)).join(", ");
-    return `<button class="rx${me ? " on" : ""}" data-act="react" data-mid="${m.id}" data-e="${e}" aria-pressed="${me}" title="${esc(who)}" aria-label="${e} ${us.length}: ${esc(who)}${me ? ". Tap to remove yours" : ""}">${e}<span>${us.length}</span></button>`; }).join("");
+    return `<button class="rx${me ? " on" : ""}${pop === m.id + e ? " pop" : ""}" data-act="react" data-mid="${m.id}" data-e="${e}" aria-pressed="${me}" title="${esc(who)}" aria-label="${e} ${us.length}: ${esc(who)}${me ? ". Tap to remove yours" : ""}">${e}<span>${us.length}</span></button>`; }).join("");
   return chips ? `<div class="rxs">${chips}</div>` : "";
+}
+// the chat fills the space between the header and the tab bar (or the keyboard), so the message box sits at the bottom
+function fitChat() {
+  const c = $(".chat"); if (!c) return;
+  const vv = window.visualViewport, h = vv ? vv.height : innerHeight, kb = vv && innerHeight - vv.height > 120;
+  const tabs = $(".tabs"), tb = kb || !tabs ? 0 : tabs.offsetHeight;
+  c.style.height = Math.max(280, h - c.getBoundingClientRect().top - tb - 10) + "px";
 }
 async function chatScreen(pid) {
   const pr = program(pid); if (!pr) return notFound();
-  const multi = myPrograms().length > 1;
-  view.innerHTML = `<div class="chat">${multi ? back("#/chat", "Chats") : ""}<div class="row"><h1>${esc(pr.name)}</h1><span class="mute small">${DB.program_members.filter(m => m.program_id === pid).length} people</span></div>
-    ${alertState() === "off" && localStorage.getItem("hub.alerts.ask") !== "no" ? `<p class="alertbar">${ico("bell")}<span>Get a ping on your phone for new messages.</span><button class="btn sm go" data-act="alertsOn">Turn on</button><button class="lnk" data-act="chatAlertsNo">Not now</button></p>` : ""}
-    <div class="msgs" id="msgs" aria-live="polite"><p class="mute">Loading…</p></div>
-    <form class="composer" id="cmp"><label class="att1" title="Attach a photo, PDF or video"><input type="file" id="cfile" accept="image/*,video/*,application/pdf">${ico("clip")}<span class="sr">Attach</span></label>
-      <textarea id="ctext" rows="1" placeholder="Message" aria-label="Message"></textarea><button class="btn go ib" id="csend" aria-label="Send">${ico("send")}</button></form><p class="small mute" id="cpend"></p></div>`;
-  let msgs = [], rx = [];
-  const box = $("#msgs");
-  const draw = (stay) => { const top = box.scrollTop;
-    let last = "";
-    box.innerHTML = msgs.map(m => {
-      const day = ds(new Date(m.created_at)), mine = m.user_id === ME.id;
-      const sep = day !== last ? `<p class="day">${esc(when(day))}</p>` : ""; last = day;
-      return `${sep}<div class="msg ${mine ? "me" : ""}">${mine ? "" : `<span class="av">${esc(initials(m.user_id))}</span>`}<div class="bub">${mine ? "" : `<b>${esc(nameOf(m.user_id))}</b>`}
-        ${m.file ? fileView(m.file) : ""}${m.body ? `<p>${esc(m.body).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>')}</p>` : ""}${reactRow(m, rx)}<div class="mfoot"><small>${hm(m.created_at)}</small>${msgMenu(m, mine || isDriver(pid), rx)}</div></div></div>`;
-    }).join("") || `<p class="mute">No messages yet. Say hello.</p>`;
-    if (stay) { box.scrollTop = top; return; }
-    box.scrollTop = box.scrollHeight;
-    fillFiles(box).then(() => $$("img,video", box).forEach(m => m.addEventListener(m.tagName === "IMG" ? "load" : "loadedmetadata", () => { box.scrollTop = box.scrollHeight; }, { once: true })));
+  const multi = myPrograms().length > 1, people = DB.program_members.filter(m => m.program_id === pid);
+  document.body.classList.add("chatmode"); scrollTo(0, 0);
+  view.innerHTML = `<div class="chat">
+    <div class="chead">${multi ? `<a class="ib sm cback" href="#/chat" aria-label="All chats">${ico("prev")}</a>` : ""}<div class="ctitle"><h1>${esc(pr.name)}</h1>
+      <p><span class="avs">${people.slice(0, 4).map(m => `<span class="av">${esc(initials(m.user_id))}</span>`).join("")}</span>${people.length} ${people.length === 1 ? "person" : "people"}</p></div></div>
+    ${alertState() === "off" && localStorage.getItem("hub.alerts.ask") !== "no" ? `<div class="alertbar slim">${ico("bell")}<span>Phone alerts for new messages</span><button class="btn sm go" data-act="alertsOn">Turn on</button><button class="ib sm ax" data-act="chatAlertsNo" aria-label="Not now">×</button></div>` : ""}
+    <div class="mwrap"><div class="msgs" id="msgs" aria-live="polite"><p class="mute">Loading…</p></div><button class="newpill" id="newpill" hidden>New message ↓</button></div>
+    <div class="emokb" id="emokb" hidden role="group" aria-label="Emojis">${EMOJI_KB.map(e => `<button type="button" data-act="emoIns" data-e="${e}" aria-label="${e}">${e}</button>`).join("")}</div>
+    <p class="cpend" id="cpend" hidden></p>
+    <form class="composer" id="cmp"><div class="cbar"><label class="att1" title="Attach a photo, PDF or video"><input type="file" id="cfile" accept="image/*,video/*,application/pdf">${ico("clip")}<span class="sr">Attach</span></label>
+      <textarea id="ctext" rows="1" placeholder="Message" aria-label="Message"></textarea>
+      <button type="button" class="emo" data-act="emoKb" aria-expanded="false" aria-controls="emokb" aria-label="Emojis">😊</button></div>
+      <button class="send idle" id="csend" aria-label="Send">${ico("send")}</button></form></div>`;
+  fitChat();
+  let msgs = [], rx = [], tray = "", ask = "", pop = "", first = true;
+  const seen = new Set(), box = $("#msgs"), pill = $("#newpill");
+  const nearEnd = () => box.scrollHeight - box.scrollTop - box.clientHeight < 140;
+  const toEnd = smooth => { box.scrollTo({ top: box.scrollHeight, behavior: smooth && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "auto" }); pill.hidden = true; };
+  const one = m => {
+    const mine = m.user_id === ME.id, canDel = mine || isDriver(pid), big = !m.file && emojiOnly(m.body), isNew = !first && !seen.has(m.id);
+    const body = m.body ? `<p>${esc(m.body).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>')}</p>` : "";
+    const confirm = ask === m.id ? `<div class="delask" role="alertdialog" aria-label="Delete this message?"><span>Delete this message for everyone?</span><div><button class="btn sm" data-act="msgDelNo">Cancel</button><button class="btn sm danger" data-act="msgDelYes" data-id="${m.id}">${ico("trash")}Delete</button></div></div>` : "";
+    const acts = (m.body ? `<button data-act="msgCopy" data-id="${m.id}">${ico("copy")}Copy</button>` : "") + (canDel ? `<button class="del" data-act="msgDelAsk" data-id="${m.id}">${ico("trash")}Delete</button>` : "");
+    const tr = tray === m.id ? `<div class="rxtray" role="group" aria-label="React to this message"><div class="rxe">${Object.entries(RX).map(([e, l]) => `<button data-act="react" data-mid="${m.id}" data-e="${e}" aria-label="${l}" title="${l}">${e}</button>`).join("")}</div>${acts ? `<div class="rxa">${acts}</div>` : ""}</div>` : "";
+    return `<div class="msg${mine ? " me" : ""}${isNew ? " in" : ""}${tray === m.id ? " lift" : ""}" data-mid="${m.id}">${mine ? "" : `<span class="av">${esc(initials(m.user_id))}</span>`}<div class="mcol">
+      <div class="bub${big ? " big" : ""}${ask === m.id ? " asking" : ""}" data-bub="${m.id}">${mine ? "" : `<b>${esc(nameOf(m.user_id))}</b>`}
+        ${m.file ? fileView(m.file) : ""}${body}${reactRow(m, rx, pop)}<div class="mfoot"><small>${hm(m.created_at)}</small>${msgMenu(m, canDel, rx)}</div>${confirm}</div>${tr}</div></div>`;
   };
+  const draw = (stay) => { const top = box.scrollTop, end = nearEnd();
+    let last = "";
+    box.innerHTML = msgs.length ? msgs.map(m => { const day = ds(new Date(m.created_at)); const sep = day !== last ? `<p class="day"><span>${esc(when(day))}</span></p>` : ""; last = day; return sep + one(m); }).join("")
+      : `<div class="chatempty"><div class="wave" aria-hidden="true">👋</div><h2>Say hello to the team</h2><p>Messages here go to everyone in ${esc(pr.name)}.</p>
+        <div class="starters">${STARTERS.map(t => `<button class="chip" data-act="chatStart" data-t="${esc(t)}">${esc(t)}</button>`).join("")}</div></div>`;
+    msgs.forEach(m => seen.add(m.id)); pop = "";
+    if (stay) { box.scrollTop = top; return; }
+    if (first) { first = false; toEnd(false); } else if (end || stay === false) toEnd(true); else pill.hidden = false;
+    fillFiles(box).then(() => $$("img,video", box).forEach(m => m.addEventListener(m.tagName === "IMG" ? "load" : "loadedmetadata", () => { if (nearEnd()) box.scrollTop = box.scrollHeight; }, { once: true })));
+  };
+  pill.onclick = () => toEnd(true);
+  box.addEventListener("scroll", () => { if (nearEnd()) pill.hidden = true; }, { passive: true });
   try { msgs = (await API.chatList(pid)).filter(m => !PENDING_DEL[m.id]); } catch (e) { box.innerHTML = `<p class="warn">${esc(e.message || "Chat needs a connection.")}</p>`; }
   try { rx = await API.reactList(pid); } catch { rx = []; }
   if (ROUTE[0] !== "chat") return;
   draw(); markRead(pid, msgs.length ? msgs[msgs.length - 1].created_at : "");
   if (chatOff) chatOff();
   chatOff = API.chatSubscribe(pid, m => { if (!msgs.some(x => x.id === m.id)) { msgs.push(m); draw(); } if (!document.hidden) markRead(pid, m.created_at); });
-  chatScreen.del = id => { msgs = msgs.filter(m => m.id !== id); draw(); };
-  // reactions: pick an emoji from a message's ⋯ menu, or tap a chip, to add yours or take it back
-  chatScreen.react = async (mid, e) => {
+  chatScreen.del = id => { msgs = msgs.filter(m => m.id !== id); ask = ""; draw(true); };
+  // reactions: hold (or right-click) a message for the emoji tray, double-tap for ❤️, or use the ⋯ menu; tap a chip to add yours or take it back
+  const burst = (mid, e) => { if (matchMedia("(prefers-reduced-motion: reduce)").matches) return; const b = $(`[data-bub="${mid}"]`); if (!b) return; const r = b.getBoundingClientRect();
+    const s = document.createElement("span"); s.className = "burst"; s.textContent = e; s.style.left = (r.left + r.width / 2) + "px"; s.style.top = (r.top + r.height / 2) + "px"; document.body.appendChild(s); setTimeout(() => s.remove(), 800); };
+  chatScreen.react = async (mid, e, only) => {
     const had = rx.find(r => r.message_id === mid && r.user_id === ME.id && r.emoji === e), before = rx;
-    rx = had ? rx.filter(r => r !== had) : [...rx, { id: "", message_id: mid, user_id: ME.id, emoji: e }]; draw(true);
+    tray = ""; if (had && only) { burst(mid, e); draw(true); return; }
+    rx = had ? rx.filter(r => r !== had) : [...rx, { id: "", message_id: mid, user_id: ME.id, emoji: e }]; if (!had) { pop = mid + e; } draw(true); if (!had) burst(mid, e);
     try { await (had ? API.reactRemove(pid, mid, e) : API.reactAdd(pid, mid, e)); } catch (err) { rx = before; draw(true); toast(err.message || "Could not save the reaction"); }
   };
+  chatScreen.tray = mid => { tray = tray === mid ? "" : mid; ask = ""; draw(true); const t = $(".rxtray"); if (t) { t.scrollIntoView({ block: "nearest", behavior: "smooth" }); t.querySelector("button").focus({ preventScroll: true }); } };
+  // deleting takes two steps: ask inside the message, then delete (with Undo for a few seconds)
+  chatScreen.ask = mid => { ask = mid; tray = ""; draw(true); const b = $(".delask [data-act=msgDelNo]"); if (b) { b.focus({ preventScroll: true }); b.closest(".msg").scrollIntoView({ block: "nearest", behavior: "smooth" }); } };
+  chatScreen.unask = () => { ask = ""; draw(true); };
+  chatScreen.copy = mid => { const m = msgs.find(x => x.id === mid); tray = ""; draw(true); if (m && m.body) (navigator.clipboard ? navigator.clipboard.writeText(m.body) : Promise.reject()).then(() => toast("Copied"), () => toast("Could not copy")); };
   if (reactOff) reactOff();
   reactOff = API.reactSubscribe(pid, async gone => {
     if (gone && !rx.some(r => r.id === gone)) return; // a reaction removed in another programme
     try { rx = await API.reactList(pid); if (ROUTE[0] === "chat") draw(true); } catch {}
   });
-  const fileIn = $("#cfile"), ta = $("#ctext");
-  fileIn.onchange = () => { $("#cpend").textContent = fileIn.files[0] ? `Attached: ${fileIn.files[0].name} (${sizeOf(fileIn.files[0].size)})` : ""; };
+  // hold a message, or double-tap it
+  let hold = null, sx = 0, sy = 0, lastTap = { id: "", t: 0 };
+  const skip = t => t.closest("button,a,select,label,video,input,.rxtray,.delask");
+  box.addEventListener("pointerdown", e => { const b = e.target.closest(".bub"); if (!b || skip(e.target)) return; sx = e.clientX; sy = e.clientY;
+    clearTimeout(hold); hold = setTimeout(() => { hold = null; if (navigator.vibrate) navigator.vibrate(12); chatScreen.tray(b.dataset.bub); }, 450); });
+  box.addEventListener("pointermove", e => { if (hold && Math.hypot(e.clientX - sx, e.clientY - sy) > 10) { clearTimeout(hold); hold = null; } }, { passive: true });
+  box.addEventListener("pointerup", e => { const b = e.target.closest(".bub"); const wasHold = !hold; clearTimeout(hold); hold = null; if (!b || skip(e.target) || wasHold) return;
+    const now = Date.now(); if (lastTap.id === b.dataset.bub && now - lastTap.t < 320) { lastTap = { id: "", t: 0 }; chatScreen.react(b.dataset.bub, "❤️", true); } else lastTap = { id: b.dataset.bub, t: now }; });
+  box.addEventListener("pointercancel", () => { clearTimeout(hold); hold = null; });
+  box.addEventListener("contextmenu", e => { const b = e.target.closest(".bub"); if (!b || skip(e.target)) return; e.preventDefault(); clearTimeout(hold); hold = null; if (tray !== b.dataset.bub) chatScreen.tray(b.dataset.bub); });
+  view.addEventListener("pointerdown", e => { if (tray && !e.target.closest(".rxtray,.lift .bub")) { tray = ""; draw(true); } });
+  view.addEventListener("keydown", e => { if (e.key === "Escape") { if (tray || ask) { tray = ""; ask = ""; draw(true); } const k = $("#emokb"); if (k && !k.hidden) chatScreen.emo(false); } });
+  // writing: the box grows with the text, the send button lights up, and an emoji tray inserts at the cursor
+  const fileIn = $("#cfile"), ta = $("#ctext"), send = $("#csend"), pend = $("#cpend"), kb = $("#emokb");
+  const ready = () => { send.classList.toggle("idle", !ta.value.trim() && !fileIn.files.length); ta.style.height = "auto"; ta.style.height = Math.min(140, ta.scrollHeight) + "px"; };
+  ta.addEventListener("input", ready);
+  chatScreen.emo = open => { kb.hidden = !open; $("[data-act=emoKb]").setAttribute("aria-expanded", open); fitChat(); if (open && nearEnd()) toEnd(false); };
+  chatScreen.ins = e => { const a = ta.selectionStart ?? ta.value.length, z = ta.selectionEnd ?? a; ta.value = ta.value.slice(0, a) + e + ta.value.slice(z); const c = a + e.length; ta.setSelectionRange(c, c); ready(); };
+  chatScreen.start = t => { ta.value = t; ready(); ta.focus(); ta.setSelectionRange(t.length, t.length); };
+  const showFile = () => { const f = fileIn.files[0]; pend.hidden = !f; pend.innerHTML = f ? `${ico("clip")}<span>${esc(f.name)} · ${esc(sizeOf(f.size))}</span><button type="button" class="ib sm" id="cunpick" aria-label="Remove attachment">×</button>` : ""; if (f) $("#cunpick").onclick = () => { fileIn.value = ""; showFile(); }; ready(); fitChat(); };
+  fileIn.onchange = showFile;
   ta.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !matchMedia("(pointer:coarse)").matches) { e.preventDefault(); $("#cmp").requestSubmit(); } };
   $("#cmp").onsubmit = async e => {
     e.preventDefault();
-    const body = ta.value.trim(); if (!body && !fileIn.files.length) return;
-    $("#csend").disabled = true;
+    const body = ta.value.trim(); if (!body && !fileIn.files.length) { ta.focus(); return; }
+    send.disabled = true; send.classList.add("going");
     try {
       let file = null;
       if (fileIn.files.length) { const up = await uploadFiles(fileIn, `programs/${pid}/chat`, RX_MEDIA); if (!up.length) throw new Error(""); file = up[0]; }
       const m = await API.chatSend({ program_id: pid, body, file });
       if (!msgs.some(x => x.id === m.id)) msgs.push(m);
-      ta.value = ""; $("#cpend").textContent = ""; draw();
+      ta.value = ""; fileIn.value = ""; showFile(); chatScreen.emo(false); draw(false);
     } catch (err) { if (err.message) toast(err.message); }
-    $("#csend").disabled = false;
+    send.disabled = false; send.classList.remove("going"); ready();
   };
+  if (!fitChat.on) { fitChat.on = true; addEventListener("resize", fitChat); if (window.visualViewport) visualViewport.addEventListener("resize", () => { fitChat(); const b = $("#msgs"); if (b && document.activeElement && document.activeElement.id === "ctext") b.scrollTop = b.scrollHeight; }); }
 }
 
 // ---------- unread chat and phone alerts ----------
@@ -2143,6 +2203,13 @@ const A = {
   },
   async delLib(el) { const it = DB.library_items.find(x => x.id === el.dataset.id); await del("library_items", it.id); closeModal(); render(); undoToast(`${it.title || "Drill"} removed from the library`, async () => { await add("library_items", it); render(); }); },
   react(el) { chatScreen.react && chatScreen.react(el.dataset.mid, el.dataset.e); },
+  msgDelAsk(el) { chatScreen.ask(el.dataset.id); },
+  msgDelNo() { chatScreen.unask(); },
+  msgDelYes(el) { A.delMsg({ dataset: { id: el.dataset.id } }); },
+  msgCopy(el) { chatScreen.copy(el.dataset.id); },
+  emoKb() { const k = $("#emokb"); chatScreen.emo(k.hidden); },
+  emoIns(el) { chatScreen.ins(el.dataset.e); },
+  chatStart(el) { chatScreen.start(el.dataset.t); },
   async delMsg(el) {
     const id = el.dataset.id; chatScreen.del(id);
     const go_ = async () => { delete PENDING_DEL[id]; try { await API.chatRemove(id); } catch (e) { toast(e.message); } };
@@ -2152,9 +2219,8 @@ const A = {
 };
 
 document.addEventListener("click", e => {
-  const chip = e.target.closest(".chip");
-  if (chip) {
-    const box = chip.closest("[data-chips]");
+  const chip = e.target.closest(".chip"), box = chip && chip.closest("[data-chips]");
+  if (box) {
     if (box.hasAttribute("data-multi")) chip.setAttribute("aria-pressed", chip.getAttribute("aria-pressed") !== "true");
     else { $$(".chip", box).forEach(c => c.setAttribute("aria-pressed", c === chip)); if (A[box.dataset.chips] && !box.closest("dialog")) A[box.dataset.chips](chip); }
     return;
@@ -2168,7 +2234,7 @@ document.addEventListener("change", async e => {
   if (el.dataset.plmenu && el.value) { const v = el.value, pl = DB.players.find(x => x.id === el.dataset.plmenu); el.value = "";
     if (v === "note") noteDialog(pl); else if (v === "edit") A.editPlayer({ dataset: { id: pl.id } }); else A.markKid({ dataset: { k: v, sid: el.dataset.sid, pid: pl.id } }); return; }
   if (el.dataset.msg && el.value) { const v = el.value, id = el.dataset.msg; el.value = "";
-    if (v === "del") A.delMsg({ dataset: { id } }); else chatScreen.react && chatScreen.react(id, v); return; }
+    if (v === "del") chatScreen.ask(id); else if (v === "copy") chatScreen.copy(id); else chatScreen.react(id, v); return; }
   if (el.hasAttribute("data-menu") && el.value) { const v = el.value; el.value = "";
     if (v[0] === "#") location.hash = v; else A[v]({ dataset: { ...el.dataset } }); return; }
   if (el.dataset.coach && el.value) { await A.assign({ dataset: { gid: el.dataset.coach, uid: el.value } }); return; }
@@ -2205,6 +2271,7 @@ function render() {
   document.body.dataset.auth = "in";
   if (!myProfile().full_name) return nameScreen();
   ROUTE = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
+  if (ROUTE[0] !== "chat" || !ROUTE[1]) document.body.classList.remove("chatmode");
   if (ROUTE[0] !== "chat") { if (chatOff) { chatOff(); chatOff = null; } if (reactOff) { reactOff(); reactOff = null; } }
   if (!["ai", "fix"].includes(ROUTE[0]) && REC) { REC.abort(); REC = null; }
   setNav(); syncPill(); syncWho();
