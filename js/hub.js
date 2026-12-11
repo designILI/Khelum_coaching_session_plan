@@ -943,7 +943,7 @@ function planScreen(sid, step = "focus") {
   if (d.ai && si > 0 && si < 4) h += `<div class="banner">${ico("spark")}<p>${d.ai.source === "ai" ? `The helper made a first draft from what you said. Items marked ${ico("spark")} are its suggestions: keep, change or remove anything.` : "This first draft comes from the Khelum library: keep, change or remove anything."} It's your session.</p></div>`;
 
   if (step === "focus") {
-    h += `<p class="wq">What will players work on?</p><p class="wsub">Pick the moment of the game, then today's topic.</p>
+    h += `<p class="wq">What will players work on?</p><p class="wsub">Moment of the game, then topic.</p>
       <div class="tiles three">${Object.entries(FOC).map(([k, f]) => `<button class="tile" style="--c:${FOCI[k].c}" data-act="pFocus" data-v="${k}" aria-pressed="${p.focus === k}"><span class="badge">${ico(FOCI[k].icon)}</span><b>${esc(f.label)}</b><small>${esc(f.hint)}</small></button>`).join("")}</div>`;
     if (p.focus) {
       const ts = topicsFor(p.focus); if (p.today && !ts.some(t => t.name === p.today)) ts.push({ name: p.today });
@@ -954,15 +954,15 @@ function planScreen(sid, step = "focus") {
       <label class="l" for="pgoal">${ico("target")} Players will get better at <span class="mute small">(optional)</span></label><input id="pgoal" data-draft="goal" maxlength="200" value="${esc(p.goal)}" placeholder="e.g. finding a free teammate">`;
   } else if (step === "points") {
     const sugs = uniq([...(d.ai && d.ai.points || []), ...pointSugs(p)]).filter(x => !p.points.includes(x));
-    h += `<p class="wq">Coaching points</p><p class="wsub">What will you look for and praise? Pick 1 to 3: fewer points, better learning.</p>
+    h += `<p class="wq">Coaching points</p><p class="wsub">Pick 1–3 to look for and praise.</p>
       <ol class="chosen">${p.points.map((t, i) => `<li><span class="n">${i + 1}</span><span class="t">${esc(t)}${aiTag(t)}</span>${moveBtns("points", i, p.points.length)}<button class="btn ib sm" data-act="pDel" data-k="points" data-i="${i}" aria-label="Remove">${ico("x")}</button></li>`).join("") || `<li class="mute">None yet. Tap a suggestion below.</li>`}</ol>
       ${p.points.length > 3 ? `<p class="warn">${ico("info")} That's a lot for one session. Players remember two or three.</p>` : ""}
       <h3 class="sh3">${ico("spark")} Suggestions${p.today ? ` for ${esc(p.today)}` : ""}</h3>
       <div class="sugs">${sugs.map(x => sugBtn("pAddPoint", x)).join("") || `<span class="mute small">No more suggestions. Add your own below.</span>`}</div>
-      ${addRow("point", "Add your own point")}<p class="mute small">${ico("users")} Points and topics you add are shared with all coaches.</p>`;
+      ${addRow("point", "Add your own point")}`;
   } else if (step === "acts") {
     const used = [...p.warm, ...p.core].map(x => x.id).filter(Boolean);
-    h += `<p class="wq">Activities</p><p class="wsub">Start with a game, practise the topic, finish with a match.</p>${timeBar(p)}
+    h += `<p class="wq">Activities</p><p class="wsub">Game → practice → match.</p>${timeBar(p)}
       ${!hasActs(p) ? `<div class="acts"><button class="btn go" data-act="pQuick" data-sid="${sid}">${ico("spark")}Suggest activities for me</button></div>` : ""}`;
     for (const k of ["warm", "core"]) {
       const [label, cls, icon] = SLOTS[k], list = p[k];
@@ -976,7 +976,7 @@ function planScreen(sid, step = "focus") {
         <div class="acts0"><button class="btn sm" data-act="pBrowse" data-slot="${k}" data-sid="${sid}">${ico("book")}Library</button><button class="btn sm" data-act="pOwnAct" data-slot="${k}">${ico("edit")}Your own</button></div></div>`;
     }
   } else if (step === "ask") {
-    h += `<p class="wq">Questions for players</p><p class="wsub">Ask, don't tell: freeze the game and let players find the answer.</p>`;
+    h += `<p class="wq">Questions for players</p><p class="wsub">Ask, don't tell.</p>`;
     for (const k of ["warm", "core"]) p[k].forEach((it, i) => {
       const asks = it.ask || [], sugs = uniq([...askSugs(p)]).filter(q => !asks.includes(q)).slice(0, 4);
       h += `<div class="blk ${SLOTS[k][1]}"><div class="bh"><h3>${ico(SLOTS[k][2])}${esc(it.title)}</h3><span>${it.min}′</span></div>
@@ -991,7 +991,7 @@ function planScreen(sid, step = "focus") {
       <div class="blk t"><div class="bh"><h3>${ico("star")}Takeaway</h3><span>${p.closeMin}′</span></div><input data-draft="takeaway" maxlength="80" value="${esc(p.takeaway)}" aria-label="Takeaway">
         ${K.topics[p.topic] && K.topics[p.topic].takeaway !== p.takeaway ? `<div class="sugs">${sugBtn("pTake", K.topics[p.topic].takeaway)}</div>` : ""}</div>`;
   } else {
-    h += `<p class="wq">Your session</p><p class="wsub">Check it, then save. You can change it any time.</p>${timeBar(p)}${planView(p)}`;
+    h += `<p class="wq">Your session</p><p class="wsub">Check, then save.</p>${timeBar(p)}${planView(p)}`;
   }
   h += `<div class="wfoot">${si > 0 ? `<a class="btn" href="#/plan/${sid}/${STEPS[si - 1][0]}">${ico("prev")}Back</a>` : `<a class="btn" href="#/s/${sid}">${ico("x")}Cancel</a>`}
     ${si < 4 ? `<button class="btn go" data-act="pNext" data-sid="${sid}" data-i="${si}">Next${ico("next")}</button>` : `<button class="btn go" data-act="pSave" data-sid="${sid}">${ico("check")}Save plan</button>`}</div>`;
@@ -1173,18 +1173,18 @@ function fixScreen(key = "lib", step = "area") {
   if (["group", "plan"].includes(step) && !FX.pid) return go(`#/fix/${key}/see`);
   const g = s ? group(s.group_id) || {} : null, si = FX_STEPS.findIndex(x => x[0] === step);
   let h = `${s ? back(`#/s/${key}`, `${g.name} · ${nice(s.date)}`) : back("#/lib", "Library")}
-    <p class="fxstep" aria-label="Step ${si + 1} of 4">${FX_STEPS.map((x, i) => `<span class="${i === si ? "now" : i < si ? "done" : ""}">${i + 1}</span>`).join("")}<b>${FX_STEPS[si][1]}</b></p>`;
+    <ol class="flow fxflow" aria-label="Step ${si + 1} of 4">${FX_STEPS.map(([k, l], i) => `<li class="${i === si ? "now" : i < si ? "ok" : ""}">${i < si ? `<a href="#/fix/${key}/${k}">` : `<span ${i === si ? 'aria-current="step"' : ""}>`}<span class="fn">${i < si ? ico("check") : i + 1}</span>${l}${i < si ? "</a>" : "</span>"}</li>`).join("")}</ol>`;
   if (step === "area") {
     h += `<h1 class="wq">What do you want to improve?</h1><p class="wsub">Pick one.</p>
       <div class="fxareas">${PB.areas.map(a => `<button class="tile" style="--c:${a.c}" data-act="fxArea" data-v="${a.id}" aria-pressed="${FX.area === a.id}"><span class="badge">${ico(a.icon)}</span><b>${esc(a.label)}</b><small>${esc(a.hint)}</small></button>`).join("")}</div>
       ${s ? `<p class="small mute">${ico("spark")} Not sure? <a href="#/ai/${key}">Tell the helper in your own words</a>.</p>` : ""}`;
   } else if (step === "see") {
     const ar = areaOf(FX.area);
-    h += `<h1 class="wq">What do you see in games?</h1><p class="wsub">${esc(ar.label)}: pick the one that sounds most like your players.</p>
+    h += `<h1 class="wq">What do you see in games?</h1><p class="wsub">Pick the closest.</p>
       <div class="fxlist">${PB.problems.filter(p => p.area === FX.area).map(p => `<button class="fxopt" data-act="fxPick" data-v="${p.id}" aria-pressed="${FX.pid === p.id}"><span>“${esc(p.see)}”</span>${ico("next")}</button>`).join("")}</div>
       <div class="wfoot"><a class="btn" href="#/fix/${key}/area">${ico("prev")}Back</a>${s ? `<a class="btn" href="#/ai/${key}">${ico("spark")}Something else</a>` : ""}</div>`;
   } else if (step === "group") {
-    h += `<h1 class="wq">Tell me about the group</h1><p class="wsub">${g ? `Filled in from ${esc(g.name)}. ` : ""}Change anything that's different today.</p>
+    h += `<h1 class="wq">Tell me about the group</h1><p class="wsub">${g ? `From ${esc(g.name)}. ` : ""}Change what's different today.</p>
       <div class="fxq"><h2 class="sh3">${ico("users")} How old are most players?</h2>${chips("fxStage", Object.fromEntries(ST.bands.map(b => [b.id, b.id === "U16" ? "U16+" : b.id])), FX.stage)}</div>
       <div class="fxq"><h2 class="sh3">${ico("ball")} How confident are they with the ball?</h2>${chips("fxLevel", { new: "Mostly new", mixed: "A mix", exp: "Mostly confident" }, FX.level)}</div>
       <div class="fxq"><h2 class="sh3" id="kidsl">${ico("users")} How many players today?</h2><div class="stepper"><button class="btn ib" data-act="fxKids" data-d="-1" aria-label="One fewer">${ico("minus")}</button><output id="fxk" aria-labelledby="kidsl">${FX.kids}</output><button class="btn ib" data-act="fxKids" data-d="1" aria-label="One more">${ico("plus")}</button></div></div>
