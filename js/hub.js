@@ -410,10 +410,18 @@ function groupsScreen() {
 }
 // one small "Add" pill that opens a short list, instead of a row of buttons.
 // Each option is [value, label]; a value starting with # opens that page, otherwise it runs that action with the menu's data-*.
-function addMenu(opts, data, label) {
-  const d = Object.entries(data).map(([k, v]) => ` data-${k}="${esc(v)}"`).join("");
-  return `<label class="kindsel addmenu">${ico("plus")}<select data-menu${d} aria-label="${esc(label)}"><option value="" selected>Add</option>${opts.map(([v, l]) => `<option value="${esc(v)}">${l}</option>`).join("")}</select></label>`;
+// A value may also be "tel:…" or "mailto:…" (opens the phone or mail app) or "action|key" (runs the action with data-k=key).
+const menuData = data => Object.entries(data).map(([k, v]) => ` data-${k}="${esc(v)}"`).join("");
+const menuOpts = opts => opts.filter(Boolean).map(([v, l]) => `<option value="${esc(v)}">${l}</option>`).join("");
+function addMenu(opts, data, label, icon = "plus", text = "Add", cls = "") {
+  return `<label class="kindsel addmenu ${cls}">${ico(icon)}<select data-menu${menuData(data)} aria-label="${esc(label)}"><option value="" selected>${esc(text)}</option>${menuOpts(opts)}</select></label>`;
 }
+// a ⋯ on one row (a person, a role, a programme) holding what you can do with it, so rows carry no button clutter
+function moreMenu(opts, data, label) {
+  opts = opts.filter(Boolean); if (!opts.length) return "";
+  return `<label class="mkmenu more">${ico("more")}<select data-menu${menuData(data)} aria-label="${esc(label)}"><option value="" selected>${esc(label)}</option>${menuOpts(opts)}</select></label>`;
+}
+const callOpts = (name, email, phone) => [phone && [`tel:${phone.replace(/\s+/g, "")}`, `Call ${esc(name)}`], email && [`mailto:${email}`, `Email ${esc(name)}`]];
 function gcard(g) {
   const n = playersOf(g.id).length, nx = sessionsOf(g.id).find(s => s.date >= today() && s.status !== "cancelled");
   return `<a class="gcard" href="#/g/${g.id}"><h3>${esc(g.name)}</h3>
@@ -458,9 +466,10 @@ function progCard(pr) {
   const coaches = DB.program_members.filter(m => m.program_id === pr.id && m.role === "coach").length, kids = DB.players.filter(x => gids.includes(x.group_id) && x.active !== false).length;
   return `<div class="pcard${accCls(pr)}" style="--c:${PSTAT[progStatus(pr)][1]};${accStyle(pr)}"><div class="row0">${d.logo ? `<img class="plogo sm" data-file="${esc(d.logo.path)}" alt="">` : `<span class="plogo sm none${accCls(pr)}">${ico("flag")}</span>`}
     <div class="grow">${statusTag(pr)}<h3><a href="#/p/${pr.id}">${esc(pr.name)}</a></h3><p class="small mute">${ico("cal")} ${pr.start_date ? `${esc(niceY(pr.start_date))} – ${esc(niceY(pr.end_date))}` : "No dates"}${d.venue ? ` · ${esc(d.venue)}` : ""}</p></div></div>
-    <p class="small">${ico("users")} ${gs.length} grids · ${coaches} coaches · ${kids} players · ${done}/${ses.length} sessions done</p>
+    <p class="small">${ico("users")}<span>${gs.length} grids · ${coaches} coaches · ${kids} players · ${done}/${ses.length} sessions done</span></p>
     <p class="small">${ico("flag")} Driver: ${[...drivers, ...dInv].map(esc).join(", ") || `<span class="warn">none yet</span>`}</p>
-    <div class="acts0"><a class="btn sm go" href="#/p/${pr.id}">${ico("next")}Open</a>${mapQuery(d) ? `<a class="btn sm" href="${esc(mapOpen(d, mapQuery(d)))}" target="_blank" rel="noopener">${ico("pin")}Map</a>` : ""}${isAdmin() ? (pr.archived ? `<button class="btn sm" data-act="unarchive" data-pid="${pr.id}">${ico("refresh")}Restore</button>` : `<button class="btn sm" data-act="archive" data-pid="${pr.id}">${ico("file")}Archive</button>`) : ""}</div></div>`;
+    <div class="pfoot"><a class="btn sm go" href="#/p/${pr.id}">${ico("next")}Open</a>${mapQuery(d) ? `<a class="lnk" href="${esc(mapOpen(d, mapQuery(d)))}" target="_blank" rel="noopener">${ico("pin")}Map</a>` : ""}
+    ${moreMenu([isDriver(pr.id) && ["editProgram", "Edit details"], isAdmin() && (pr.archived ? ["unarchive", "Restore to Home"] : ["archive", "Archive…"])], { pid: pr.id }, `More for ${pr.name}`)}</div></div>`;
 }
 function programsScreen() {
   const all = myPrograms(true);
@@ -522,7 +531,7 @@ function roleRow(r, showProg) {
   const st = roleState(r), b = ROLE_BADGE[st];
   return `<li class="role ${st}"><input type="checkbox" data-act="roleDone" data-id="${r.id}" ${r.done ? "checked" : ""} ${canTick(r) ? "" : "disabled"} aria-label="${esc(r.title)} done">
     <span class="grow"><b>${esc(r.title)}</b><small>${showProg ? "" : `<span>${ico("user")} ${esc(roleWho(r))}</span>`}${r.due ? `<span>${ico("cal")} by ${esc(nice(r.due))}</span>` : ""}${showProg ? `<span>${esc((program(r.program_id) || {}).name || "")}</span>` : ""}</small>${r.expect ? `<span class="expect">${esc(r.expect)}</span>` : ""}</span>
-    ${b ? `<span class="rb ${st}">${ico(b[0])}${b[1]}</span>` : ""}${isDriver(r.program_id) && !showProg ? `<button class="btn ib sm" data-act="roleForm" data-pid="${r.program_id}" data-id="${r.id}" aria-label="Edit ${esc(r.title)}">${ico("edit")}</button>` : ""}</li>`;
+    ${b ? `<span class="rb ${st}">${ico(b[0])}${b[1]}</span>` : ""}${isDriver(r.program_id) && !showProg ? moreMenu([["roleForm", "Edit role"], ["roleToggle", r.done ? "Open it again" : "Mark done"], ...(r.user_id && r.user_id !== ME.id ? callOpts(nameOf(r.user_id).split(" ")[0], prof(r.user_id).email, prof(r.user_id).phone) : []), ["roleDel", "Delete role"]], { pid: r.program_id, id: r.id }, `More for ${r.title}`) : ""}</li>`;
 }
 const contact = (email, phone) => phone || email ? `<span class="ct">${phone ? `<a href="tel:${esc(phone.replace(/\s+/g, ""))}">${ico("phone")}${esc(phone)}</a>` : ""}${email ? `<a href="mailto:${esc(email)}">${ico("mail")}${esc(email)}</a>` : ""}</span>` : "";
 
@@ -561,29 +570,32 @@ function programScreen(pid, tab = "overview") {
     if (mine.length) h += `<section class="panel">${hd("flag", "My roles here", "var(--berry)")}<ul class="plist roles">${mine.map(r => roleRow(r, false)).join("")}</ul></section>`;
     if (pr.description) h += `<p class="about">${esc(pr.description)}</p>`;
     const firstFull = Object.keys(GUIDE).find(k => (d[k] || []).length);
-    h += `<div class="row"><h2 class="sh">${ico("star")} How we coach</h2>${drv ? `<button class="btn sm" data-act="pPreset" data-pid="${pid}">${ico("spark")}${firstFull ? "Use a model" : "Start from a model"}</button>` : ""}</div>` + Object.entries(GUIDE).map(([k, [label, icon, c]]) => {
+    h += `<div class="row howwe"><h2 class="sh">${ico("star")} How we coach</h2>${drv ? addMenu([...Object.entries(GUIDE).map(([k, [l]]) => [`pList|${k}`, `${(d[k] || []).length ? "Edit" : "Add"} ${l.toLowerCase()}`]), ["pPreset", firstFull ? "Use a coaching model…" : "Start from a coaching model…"]], { pid }, "Edit how we coach", "edit", "Edit") : ""}</div>` + Object.entries(GUIDE).map(([k, [label, icon, c]]) => {
       const list = d[k] || [];
-      return fold(icon, label, `${list.length ? `<ol>${list.map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : `<p class="mute small">Not set yet.</p>`}${drv ? `<button class="btn sm" data-act="pList" data-pid="${pid}" data-k="${k}">${ico(list.length ? "edit" : "plus")}${list.length ? "Edit" : "Add"}</button>` : ""}`, k === firstFull, c, `<span class="cnt">${list.length || ""}</span>`);
+      return fold(icon, label, list.length ? `<ol>${list.map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : `<p class="mute small">Not set yet.${drv ? " Use Edit above to add them." : ""}</p>`, k === firstFull, c, `<span class="cnt">${list.length || ""}</span>`);
     }).join("");
   } else if (tab === "grids") {
-    h += `<div class="row">${hd("users", "Grids")}<button class="btn sm go" data-act="newGroup" data-pid="${pid}">${ico("plus")}Grid</button></div><div class="gcards">${gs.map(gcard).join("") || empty("No grids yet. A grid is a group of players with their coach, for example U10 girls.")}</div>`;
+    const kids = DB.players.filter(x => gs.some(g => g.id === x.group_id) && x.active !== false).length;
+    h += `<div class="rbar"><p>${gs.length} ${gs.length === 1 ? "grid" : "grids"} · ${kids} players</p><button class="btn sm go" data-act="newGroup" data-pid="${pid}">${ico("plus")}New grid</button></div><div class="gcards">${gs.map(gcard).join("") || empty("No grids yet. A grid is a group of players with their coach, for example U10 girls.")}</div>`;
   } else if (tab === "people") {
-    h += `<div class="row">${hd("user", "People", "var(--grape)")}${drv ? `<div class="acts0"><button class="btn sm go" data-act="invite" data-pid="${pid}">${ico("plus")}Person</button><button class="btn sm" data-act="peopleCsv" data-pid="${pid}">${ico("upload")}CSV</button></div>` : ""}</div>`;
+    const nD = members.filter(m => m.role === "driver").length, nC = members.length - nD;
+    h += `<div class="rbar"><p>${nD} ${nD === 1 ? "driver" : "drivers"} · ${nC} ${nC === 1 ? "coach" : "coaches"}${drv && inv.length ? ` · ${inv.length} invited` : ""}</p>${drv ? addMenu([["invite", "Invite a person"], ["peopleCsv", "Upload a CSV list"]], { pid }, "Add people") : ""}</div>`;
     for (const role of ["driver", "coach"]) {
       const list = members.filter(m => m.role === role).sort((a, b) => nameOf(a.user_id).localeCompare(nameOf(b.user_id)));
       h += fold(ROLE_LOOK[role][0], role === "driver" ? "Drivers" : "Grid coaches", `<ul class="plist">${list.map(m => {
         const theirs = DB.groups.filter(g => g.program_id === pid && coachesOf(g.id).includes(m.user_id)).map(g => g.name), P = prof(m.user_id);
         const canRelease = drv && m.user_id !== ME.id && (isAdmin() || m.role === "coach");
-        return `<li><span class="av">${esc(initials(m.user_id))}</span><span class="grow"><b>${esc(nameOf(m.user_id))}</b><small>${theirs.length ? theirs.map(esc).join(", ") : role === "coach" ? "No grid yet" : ""}${contact(P.email, P.phone)}</small></span>
-          ${canRelease ? `<button class="btn sm" data-act="release" data-id="${m.id}">Release</button>` : ""}</li>`;
+        const sub = [theirs.length ? theirs.map(esc).join(", ") : role === "coach" ? "No grid yet" : "", P.phone ? esc(P.phone) : ""].filter(Boolean).join(" · ");
+        return `<li class="prow"><span class="av">${esc(initials(m.user_id))}</span><span class="grow"><b>${esc(nameOf(m.user_id))}${m.user_id === ME.id ? ` <span class="mute small">(you)</span>` : ""}</b>${sub ? `<small>${sub}</small>` : ""}</span>
+          ${moreMenu([...(m.user_id === ME.id ? [] : callOpts(nameOf(m.user_id).split(" ")[0], P.email, P.phone)), canRelease && ["release", "Release from programme…"]], { id: m.id }, `More for ${nameOf(m.user_id)}`)}</li>`;
       }).join("") || `<li class="mute">Nobody yet.</li>`}</ul>`, true, ROLE_LOOK[role][1], `<span class="cnt">${list.length}</span>`);
     }
-    if (inv.length && drv) h += fold("mail", "Invited, not signed in yet", `<ul class="plist">${inv.map(i => `<li><span class="av ghost">${ico("mail")}</span><span class="grow"><b>${esc(i.full_name || i.email)}</b><small>${ROLE[i.role]}${i.group_id && group(i.group_id) ? " · " + esc(group(i.group_id).name) : ""}${contact(i.email, i.phone)}</small></span>${isAdmin() || i.role === "coach" ? `<button class="btn sm" data-act="uninvite" data-id="${i.id}">Cancel</button>` : ""}</li>`).join("")}</ul>
+    if (inv.length && drv) h += fold("mail", "Invited, not signed in yet", `<ul class="plist">${inv.map(i => `<li class="prow"><span class="av ghost">${ico("mail")}</span><span class="grow"><b>${esc(i.full_name || i.email)}</b><small>${ROLE[i.role]}${i.group_id && group(i.group_id) ? " · " + esc(group(i.group_id).name) : ""} · ${esc(i.email)}</small></span>${moreMenu([...callOpts((i.full_name || "them").split(" ")[0], i.email, i.phone), (isAdmin() || i.role === "coach") && ["uninvite", "Cancel invite"]], { id: i.id }, `More for ${i.full_name || i.email}`)}</li>`).join("")}</ul>
       <p class="mute small">They join when they sign in with this email.</p>`, false, "var(--amber)", `<span class="cnt">${inv.length}</span>`);
     h += fold("info", "Who does what", `<ul class="who">${Object.entries(ROLE_INFO).map(([k, v]) => `<li>${roleBadge(k, "sm")} ${esc(v)}</li>`).join("")}</ul>`, false, "var(--sky)");
   } else {
     const open = roles.filter(r => !r.done), done = roles.filter(r => r.done);
-    h += `<div class="row">${hd("flag", "Roles and deadlines", "var(--berry)")}${drv ? `<button class="btn sm go" data-act="roleForm" data-pid="${pid}">${ico("plus")}Role</button>` : ""}</div>
+    h += `<div class="rbar"><p>${open.length} open${late ? ` · <b class="warn">${late} late</b>` : ""}${done.length ? ` · ${done.length} done` : ""}</p>${drv ? `<button class="btn sm go" data-act="roleForm" data-pid="${pid}">${ico("plus")}New role</button>` : ""}</div>
       ${open.length ? `<ul class="plist roles card">${open.map(r => roleRow(r)).join("")}</ul>` : empty(drv ? "Give people a role, a deadline and one line on what you expect." : "No open roles.")}
       ${done.length ? fold("check", "Done", `<ul class="plist roles">${done.map(r => roleRow(r)).join("")}</ul>`, false, "var(--pitch)", `<span class="cnt">${done.length}</span>`) : ""}`;
   }
@@ -708,6 +720,7 @@ const PA2 = {
       };
     });
   },
+  async roleToggle(el) { const r = DB.program_roles.find(x => x.id === el.dataset.id), was = r.done; await save("program_roles", r.id, { done: !was }); render(); toast(was ? `${r.title} is open again` : `${r.title} marked done`); },
   async roleDel(el) { const r = DB.program_roles.find(x => x.id === el.dataset.id); await del("program_roles", r.id); closeModal(); render(); undoToast(`${r.title} deleted`, async () => { await add("program_roles", r); render(); }); },
   invite(el) {
     const pid = el.dataset.pid, gs = DB.groups.filter(g => g.program_id === pid);
@@ -764,8 +777,9 @@ const firstFew = (list, k = 3) => list.slice(0, k).map(s => sessionRow(s, false)
 function groupScreen(gid, tab = "sessions") {
   const g = group(gid); if (!g) return notFound();
   const pr = program(g.program_id) || {}, ed = canEdit(gid);
-  const n = playersOf(gid).length;
-  let h = `${back("#/groups", pr.name || "Grids")}<div class="ghead"><h1>${esc(g.name)}</h1>
+  const n = playersOf(gid).length, drvG = isDriver(g.program_id);
+  const gmore = moreMenu([ed && ["editGroup", "Edit grid details"], ["#/p/" + g.program_id, "Open the programme"], ["#/chat/" + g.program_id, "Programme chat"], drvG && ["delGroup", "Delete grid…"]], { gid }, `More for ${g.name}`);
+  let h = `${back("#/groups", pr.name || "Grids")}<div class="ghead"><div class="row0"><h1 class="grow">${esc(g.name)}</h1>${gmore}</div>
     <p>${gridTags(g)} · ${n}/${g.max_players} players</p></div>
     <nav class="seg3">${[["sessions", "Sessions", "cal"], ["players", "Players", "users"], ["info", "Info", "info"]].map(([k, l, i]) => `<a href="#/g/${gid}/${k}" aria-current="${tab === k}">${ico(i)}${l}</a>`).join("")}</nav>`;
   if (tab === "players") {
@@ -780,12 +794,11 @@ function groupScreen(gid, tab = "sessions") {
   } else if (tab === "info") {
     const cs = coachesOf(gid), drv = isDriver(g.program_id);
     const pool = DB.program_members.filter(m => m.program_id === g.program_id && !cs.includes(m.user_id));
-    h += `<section class="panel"><dl class="dl"><dt>Programme</dt><dd>${esc(pr.name)}</dd><dt>Ages</dt><dd>${esc(ageText(g))}</dd>${g.grade ? `<dt>Grade</dt><dd>${esc(g.grade)}</dd>` : ""}<dt>Players</dt><dd>${GENDERS[g.gender]}, up to ${g.max_players}</dd><dt>Level</dt><dd>${cap(g.level)}</dd><dt>Venue</dt><dd>${g.venue ? `<a href="${esc(mapDir([g.venue, detailsOf(pr).venue].filter(Boolean).join(", ")))}" target="_blank" rel="noopener">${ico("pin")}${esc(g.venue)}</a>` : "–"}</dd></dl>
-      ${ed ? `<div class="acts"><button class="btn" data-act="editGroup" data-gid="${gid}">${ico("edit")}Edit</button></div>` : ""}</section>
-      <section class="panel">${hd("user", "Coaches", "var(--grape)")}<ul class="plist">${cs.map(u => `<li><span class="av">${esc(initials(u))}</span><span class="grow"><b>${esc(nameOf(u))}</b><small>${esc(prof(u).email)}</small></span>${drv ? `<button class="btn sm" data-act="unassign" data-gid="${gid}" data-uid="${u}">Remove</button>` : ""}</li>`).join("") || `<li class="mute">No coach yet.</li>`}</ul>
+    h += `<section class="panel"><div class="row">${hd("info", "Details", "var(--sky)")}${ed ? `<button class="lnk" data-act="editGroup" data-gid="${gid}">${ico("edit")}Edit</button>` : ""}</div><dl class="dl"><dt>Programme</dt><dd>${esc(pr.name)}</dd><dt>Ages</dt><dd>${esc(ageText(g))}</dd>${g.grade ? `<dt>Grade</dt><dd>${esc(g.grade)}</dd>` : ""}<dt>Players</dt><dd>${GENDERS[g.gender]}, up to ${g.max_players}</dd><dt>Level</dt><dd>${cap(g.level)}</dd><dt>Venue</dt><dd>${g.venue ? `<a href="${esc(mapDir([g.venue, detailsOf(pr).venue].filter(Boolean).join(", ")))}" target="_blank" rel="noopener">${ico("pin")}${esc(g.venue)}</a>` : "–"}</dd></dl></section>
+      <section class="panel">${hd("user", "Coaches", "var(--grape)")}<ul class="plist">${cs.map(u => { const P = prof(u), first = nameOf(u).split(" ")[0];
+        return `<li class="prow"><span class="av">${esc(initials(u))}</span><span class="grow"><b>${esc(nameOf(u))}${u === ME.id ? ` <span class="mute small">(you)</span>` : ""}</b><small>${esc(P.phone || P.email || "")}</small></span>${moreMenu([...(u === ME.id ? [] : callOpts(first, P.email, P.phone)), drv && ["unassign", "Remove from this grid"]], { gid, uid: u }, `More for ${nameOf(u)}`)}</li>`; }).join("") || `<li class="mute">No coach yet.</li>`}</ul>
       ${drv && pool.length ? `<div class="fxsel mt"><label class="fxrow"><span>${ico("plus")}Coach</span><select data-coach="${gid}"><option value="" selected>Choose…</option>${pool.map(m => `<option value="${m.user_id}">${esc(nameOf(m.user_id))} (${ROLE[m.role]})</option>`).join("")}</select></label></div>` : ""}
-      ${drv ? `<p class="mute small">To add someone new, invite them from the <a href="#/p/${g.program_id}">programme page</a>.</p>` : ""}</section>
-      ${drv ? `<div class="acts"><button class="btn danger" data-act="delGroup" data-gid="${gid}">Delete grid</button></div>` : ""}`;
+      ${drv ? `<p class="mute small">To add someone new, invite them from the <a href="#/p/${g.program_id}/people">programme page</a>.</p>` : ""}</section>`;
   } else {
     const ss = sessionsOf(gid), t = today();
     const up = ss.filter(s => s.date >= t), past = ss.filter(s => s.date < t).reverse();
@@ -818,6 +831,8 @@ function calDates(start, days, total) {
 }
 
 // ---------- session ----------
+// the line above the attendance list: how many came, and one control for everyone
+const attBar = (sid, here, all) => `<div class="rbar attbar"><p class="mute small">${here ? `${here} here · ${all - here} away${here === all ? ". Untick anyone missing." : ""}` : "Tick each player who came."}</p>${here ? addMenu([here < all && ["allHere", "Mark everyone here"], ["noneHere", "Clear all ticks"]], { sid }, "Everyone", "users", "Everyone", "alt") : `<button class="btn sm go" data-act="allHere" data-sid="${sid}">${ico("check")}Mark all here</button>`}</div>`;
 function sessionScreen(sid) {
   const s = DB.sessions.find(x => x.id === sid); if (!s) return notFound();
   const g = group(s.group_id) || {}, ed = canEdit(s.group_id), { n, of } = numberOf(s), ps = playersOf(s.group_id);
@@ -826,7 +841,9 @@ function sessionScreen(sid) {
     <div class="shead ${s.status} ${s.kind}${accCls(program(g.program_id))}"${accentVars(program(g.program_id))}><p class="mute small">${s.status === "cancelled" ? "Cancelled" : `Session ${n} of ${of}`} · ${esc(ageText(g))}${g.grade ? " · " + esc(g.grade) : ""} · ${GENDERS[g.gender] || ""}</p>
     <h1>${esc(nice(s.date))}${s.start_time ? ` · ${esc(s.start_time)}${s.end_time ? "–" + esc(s.end_time) : ""}` : ""}</h1>
     <div class="smeta">${ed ? `<label class="kindsel">${ico((KIND_ICO[s.kind] || KIND_ICO.training)[0])}<select data-sess="kind" data-sid="${sid}" aria-label="Type of session">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}" ${k === s.kind ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></label>` : `<span class="kindsel ro">${ico((KIND_ICO[s.kind] || KIND_ICO.training)[0])}${esc(KINDS[s.kind] || "")}</span>`}
-      <span class="st ${s.status}">${ico(STATUS_ICO[s.status])}${STATUS[s.status]}</span>${ed ? `<button class="lnk" data-act="editTime" data-sid="${sid}">${ico("cal")}Change</button>` : ""}</div></div>`;
+      <span class="st ${s.status}">${ico(STATUS_ICO[s.status])}${STATUS[s.status]}</span></div>
+    ${moreMenu([ed && ["editTime", "Change date or time"], ["sharePlan", "Share the plan"], ["#/g/" + g.id, `Back to ${esc(g.name || "the grid")}`],
+      ed && (s.status === "cancelled" ? [`status|${hasPlan(s) ? "planned" : "unplanned"}`, "Bring the session back"] : s.status !== "done" && ["status|cancelled", "Cancel this session"]), ed && ["delSession", "Delete session"]], { sid }, "Session options")}</div>`;
 
   // plan: the coach chooses how to build it; the plan itself is edited in the step-by-step planner
   const has = !!(p && hasActs(p));
@@ -844,7 +861,7 @@ function sessionScreen(sid) {
         <button class="tile" style="--c:var(--pitch)" data-act="pNew" data-sid="${sid}"><span class="badge">${ico("list")}</span><b>Step by step</b></button>
         <label class="tile" style="--c:var(--sky)"><input type="file" class="sr" accept="image/*,application/pdf" multiple data-act="planFiles" data-sid="${sid}"><span class="badge">${ico("camera")}</span><b>Photo</b></label></div>` : `<p class="mute">No plan yet.</p>`;
   } else {
-    h += planView(p) + (ed ? `<div class="acts"><button class="btn go" data-act="pEdit" data-sid="${sid}">${ico("edit")}Edit plan</button><a class="btn" href="#/fix/${sid}/area">${ico("target")}Fix a problem</a><a class="btn" href="#/ai/${sid}">${ico("spark")}Helper</a></div>` : "");
+    h += planView(p) + (ed ? `<div class="rbar mt"><button class="btn go" data-act="pEdit" data-sid="${sid}">${ico("edit")}Edit plan</button>${addMenu([[`#/fix/${sid}/area`, "Fix a problem"], [`#/ai/${sid}`, "Ask the helper"]], { sid }, "Other ways to plan", "spark", "More ways", "alt")}</div>` : "");
   }
   const files = s.attachments || [];
   if (files.length || (ed && has)) h += `<h3 class="sh3">${ico("camera")} Photos and PDFs</h3><div class="files">${files.map((f, i) => `<div class="fbox">${fileView(f)}${ed ? `<button class="x sm" data-act="rmFile" data-sid="${sid}" data-i="${i}" aria-label="Remove ${esc(f.name)}">${ico("x")}</button>` : ""}</div>`).join("")}
@@ -854,7 +871,7 @@ function sessionScreen(sid) {
   // attendance
   const here = ps.filter(x => att[x.id]).length;
   h += `<section class="panel" id="att"><div class="row">${hd("present", "Attendance")}<span class="big">${here}<small>/${ps.length}</small></span></div>
-    ${ps.length ? `${ed ? `<div class="acts0">${here < ps.length ? `<button class="btn sm ${here ? "" : "go"}" data-act="allHere" data-sid="${sid}">${ico("check")}Mark all here</button>` : ""}${here ? `<button class="btn sm" data-act="noneHere" data-sid="${sid}">${ico("x")}Clear all</button>` : ""}</div>${here === ps.length ? `<p class="mute small">Untick anyone who is missing.</p>` : ""}` : ""}
+    ${ps.length ? `${ed ? attBar(sid, here, ps.length) : ""}
     <ul class="att">${ps.map(x => {
       const note = DB.player_notes.find(nt => nt.player_id === x.id && nt.date === s.date);
       return `<li><label><input type="checkbox" data-act="mark" data-sid="${sid}" data-pid="${x.id}" ${att[x.id] ? "checked" : ""} ${ed ? "" : "disabled"}><span>${esc(x.full_name)}</span></label>
@@ -870,9 +887,8 @@ function sessionScreen(sid) {
       ${fold("bulb", "Coach reminders", `<p class="small"><b>Before</b></p><ul>${CC.coach.before.map(x => `<li>${esc(x)}</li>`).join("")}</ul><p class="small"><b>During</b></p><ul>${CC.coach.during.map(x => `<li>${esc(x)}</li>`).join("")}</ul><p class="small"><b>After</b></p><ul>${CC.coach.after.map(x => `<li>${esc(x)}</li>`).join("")}</ul><a class="btn sm" href="#/guide/safe">${ico("shield")}Keeping children safe</a>`, false, "var(--amber)")}</section>`;
   }
   h += `<section class="panel" id="fin">${hd("edit", "Session notes", "var(--amber)")}${ed ? `<textarea id="snotes" data-sid="${sid}" placeholder="What went well, what to change next time">${esc(s.notes)}</textarea>` : `<p>${esc(s.notes) || "–"}</p>`}
-    ${ed ? `<div class="acts">${s.status === "done" || s.status === "cancelled" ? `<button class="btn" data-act="status" data-sid="${sid}" data-v="${hasPlan(s) ? "planned" : "unplanned"}">${ico("refresh")}Reopen</button>` : `<button class="btn go" data-act="status" data-sid="${sid}" data-v="done">${ico("check")}Mark done</button>`}
-    <button class="btn" data-act="sharePlan" data-sid="${sid}">${ico("share")}Share</button></div>
-    <details class="more"><summary>More</summary><div class="acts">${s.status === "done" || s.status === "cancelled" ? "" : `<button class="btn" data-act="status" data-sid="${sid}" data-v="cancelled">${ico("x")}Cancel session</button>`}<button class="btn danger" data-act="delSession" data-sid="${sid}">${ico("trash")}Delete</button></div></details>` : ""}</section>`;
+    ${ed ? `<div class="acts">${s.status === "done" || s.status === "cancelled" ? `<button class="btn" data-act="status" data-sid="${sid}" data-v="${hasPlan(s) ? "planned" : "unplanned"}">${ico("refresh")}${s.status === "done" ? "Reopen" : "Bring it back"}</button>` : `<button class="btn go wide" data-act="status" data-sid="${sid}" data-v="done">${ico("check")}Mark session done</button>`}</div>
+    <p class="mute small center">Share, cancel or delete from ${ico("more")} at the top.</p>` : ""}</section>`;
   view.innerHTML = h;
   fillFiles(view);
   const ta = $("#snotes"); if (ta) ta.onchange = () => save("sessions", sid, { notes: ta.value });
@@ -923,7 +939,12 @@ const aiTag = t => fromAI(t) ? ` <span class="ai-mark" title="Suggested by the h
 const sugSel = (act, list, label, extra = "") => list.length ? `<select class="addsel" data-sug="${act}" ${extra} aria-label="${esc(label)}"><option value="" selected>+ ${esc(label)}</option>${list.map(x => `<option value="${esc(x)}">${fromAI(x) ? "✦ " : ""}${esc(x)}</option>`).join("")}</select>` : "";
 const sugBtn = (act, text, extra = "") => `<button class="sug ${fromAI(text) ? "ai" : ""}" data-act="${act}" data-v="${esc(text)}" ${extra}>${ico(fromAI(text) ? "spark" : "plus")}${esc(text)}</button>`;
 const addRow = (kind, ph, extra = "") => `<form class="addrow" data-add="${kind}" ${extra}><input maxlength="120" placeholder="${esc(ph)}" aria-label="${esc(ph)}"><button class="btn go ib" aria-label="Add">${ico("plus")}</button></form>`;
-const moveBtns = (k, i, n, extra = "") => `${i > 0 ? `<button class="btn ib sm" data-act="pMove" data-k="${k}" data-i="${i}" data-d="-1" ${extra} aria-label="Move up">${ico("up")}</button>` : ""}${i < n - 1 ? `<button class="btn ib sm" data-act="pMove" data-k="${k}" data-i="${i}" data-d="1" ${extra} aria-label="Move down">${ico("down")}</button>` : ""}`;
+// one ⋯ per planned item instead of up/down/remove buttons; "action:x" passes x as data-d (and data-id)
+const piMenu = (label, opts, data) => moreMenu(opts, data, label).replace("<select data-menu", "<select data-pi");
+const itemOpts = (k, i, n, extra = []) => [...extra, i > 0 && ["pMove:-1", "Move up"], i < n - 1 && ["pMove:1", "Move down"], ["pDel", "Remove"]];
+// minutes as one small list instead of − and +
+const minSel = (cur, data, lo = 5, hi = 60) => { const vals = []; for (let m = lo; m <= hi; m += 5) vals.push(m); if (!vals.includes(cur)) vals.push(cur);
+  return `<label class="minsel"><select data-pi${menuData(data)} aria-label="Minutes">${vals.sort((a, b) => a - b).map(m => `<option value="pSetMin:${m}" ${m === cur ? "selected" : ""}>${m}′</option>`).join("")}</select></label>`; };
 const SLOTS = { warm: ["Warm-up and connection", "w", "sun"], core: ["Core: practise, then play", "c", "cone"] };
 
 function timeBar(p) {
@@ -973,7 +994,7 @@ function planScreen(sid, step = "focus") {
   } else if (step === "points") {
     const sugs = uniq([...(d.ai && d.ai.points || []), ...pointSugs(p)]).filter(x => !p.points.includes(x));
     h += `<p class="wq">Coaching points</p><p class="wsub">Pick 1–3 to look for and praise.</p>
-      <ol class="chosen">${p.points.map((t, i) => `<li><span class="n">${i + 1}</span><span class="t">${esc(t)}${aiTag(t)}</span>${moveBtns("points", i, p.points.length)}<button class="btn ib sm" data-act="pDel" data-k="points" data-i="${i}" aria-label="Remove">${ico("x")}</button></li>`).join("") || `<li class="mute">None yet. Pick one below.</li>`}</ol>
+      <ol class="chosen">${p.points.map((t, i) => `<li><span class="n">${i + 1}</span><span class="t">${esc(t)}${aiTag(t)}</span>${piMenu("Point", itemOpts("points", i, p.points.length), { k: "points", i })}</li>`).join("") || `<li class="mute">None yet. Pick one below.</li>`}</ol>
       ${p.points.length > 3 ? `<p class="warn">${ico("info")} That's a lot for one session. Players remember two or three.</p>` : ""}
       ${sugSel("pAddPoint", sugs, "Add a suggested point")}
       ${addRow("point", "Or type your own point")}`;
@@ -985,12 +1006,11 @@ function planScreen(sid, step = "focus") {
       const [label, cls, icon] = SLOTS[k], list = p[k];
       const cands = candidates(k, { theme: topicObj(p.focus, p.today).theme || p.theme, age: g.age_group }, sid).filter(a => !used.includes(a.id)).slice(0, 8);
       h += `<div class="blk ${cls}"><div class="bh"><h3>${ico(icon)}${label}</h3><span class="mute small">${mins(list)}′</span></div>
-        ${list.map((it, i) => `<div class="it"><button class="lnk grow" data-act="${it.id && act(it.id) ? "showAct" : "pOwnAct"}" data-id="${esc(it.id || "")}" data-slot="${k}" data-i="${i}">${esc(it.title)}${aiTag(it.title)}</button>
-          <span class="mins"><button class="btn ib sm" data-act="pMin" data-slot="${k}" data-i="${i}" data-d="-5" aria-label="5 minutes less">${ico("minus")}</button><output>${it.min}′</output><button class="btn ib sm" data-act="pMin" data-slot="${k}" data-i="${i}" data-d="5" aria-label="5 minutes more">${ico("plus")}</button></span>
-          ${moveBtns(k, i, list.length)}<button class="btn ib sm" data-act="pDel" data-k="${k}" data-i="${i}" aria-label="Remove ${esc(it.title)}">${ico("trash")}</button>
-          ${it.how ? `<p class="how">${esc(it.how)}</p>` : ""}</div>`).join("") || `<p class="mute small">Nothing yet.</p>`}
-        ${cands.length ? `<select class="addsel" data-pl="act" data-slot="${k}" aria-label="Add a suggested activity"><option value="" selected>+ Add a suggested activity</option>${cands.map(a => `<option value="${esc(a.id)}">${esc(a.title)} · ${a.minutes || 10} min</option>`).join("")}</select>` : ""}
-        <div class="acts0"><button class="btn sm" data-act="pBrowse" data-slot="${k}" data-sid="${sid}">${ico("book")}Library</button><button class="btn sm" data-act="pOwnAct" data-slot="${k}">${ico("edit")}Your own</button></div></div>`;
+        ${list.map((it, i) => { const lib = it.id && act(it.id);
+          return `<div class="it"><button class="lnk grow" data-act="${lib ? "showAct" : "pOwnAct"}" data-id="${esc(it.id || "")}" data-slot="${k}" data-i="${i}">${esc(it.title)}${aiTag(it.title)}</button>
+          ${minSel(it.min, { slot: k, i })}${piMenu(it.title, itemOpts(k, i, list.length, [lib ? ["showAct", "How to run it"] : ["pOwnAct", "Edit"]]), { k, slot: k, i, id: it.id || "" })}
+          ${it.how ? `<p class="how">${esc(it.how)}</p>` : ""}</div>`; }).join("") || `<p class="mute small">Nothing yet.</p>`}
+        <select class="addsel" data-pi data-slot="${k}" data-sid="${sid}" aria-label="Add an activity"><option value="" selected>+ Add an activity</option>${cands.length ? `<optgroup label="Suggested for this session">${cands.map(a => `<option value="pAddAct:${esc(a.id)}">${esc(a.title)} · ${a.minutes || 10} min</option>`).join("")}</optgroup>` : ""}<optgroup label="More"><option value="pBrowse">Browse the library…</option><option value="pOwnAct">Write your own…</option></optgroup></select></div>`;
     }
   } else if (step === "ask") {
     h += `<p class="wq">Questions for players</p><p class="wsub">Ask, don't tell.</p>`;
@@ -1002,8 +1022,8 @@ function planScreen(sid, step = "focus") {
     });
     if (!hasActs(p)) h += `<p class="mute">Add activities first.</p>`;
     const rs = refSugs(p, g).filter(q => !p.questions.includes(q));
-    h += `<div class="blk r"><div class="bh"><h3>${ico("ask")}Reflection: ${esc(p.topic || "life skill")}</h3><span class="mins"><button class="btn ib sm" data-act="pMin" data-slot="refMin" data-d="-5" aria-label="5 minutes less">${ico("minus")}</button><output>${p.refMin}′</output><button class="btn ib sm" data-act="pMin" data-slot="refMin" data-d="5" aria-label="5 minutes more">${ico("plus")}</button></span></div>
-        <ul class="chosen">${p.questions.map((q, j) => `<li><span class="t">${esc(q)}${aiTag(q)}</span>${moveBtns("questions", j, p.questions.length)}<button class="btn ib sm" data-act="pDel" data-k="questions" data-i="${j}" aria-label="Remove">${ico("x")}</button></li>`).join("")}</ul>
+    h += `<div class="blk r"><div class="bh"><h3>${ico("ask")}Reflection: ${esc(p.topic || "life skill")}</h3>${minSel(p.refMin, { slot: "refMin" }, 0, 30)}</div>
+        <ul class="chosen">${p.questions.map((q, j) => `<li><span class="t">${esc(q)}${aiTag(q)}</span>${piMenu("Question", itemOpts("questions", j, p.questions.length), { k: "questions", i: j })}</li>`).join("")}</ul>
         ${sugSel("pAddRef", rs, "Add a suggested question")}${addRow("question", "Or type your own question", `data-slot="ref"`)}</div>
       <div class="blk t"><div class="bh"><h3>${ico("star")}Takeaway</h3><span>${p.closeMin}′</span></div><input data-draft="takeaway" maxlength="80" value="${esc(p.takeaway)}" aria-label="Takeaway">
         ${K.topics[p.topic] && K.topics[p.topic].takeaway !== p.takeaway ? `<div class="sugs">${sugBtn("pTake", K.topics[p.topic].takeaway)}</div>` : ""}</div>`;
@@ -1051,7 +1071,7 @@ function aiScreen(sid) {
   if (AIS.step === "think") { view.innerHTML = h + `<div class="thinking">${ico("spark")}<p>${esc(AIS.msg)}</p></div>`; return; }
   if (AIS.step === "talk") {
     h += `<p class="wsub">What do you want to work on today? What do players find hard? Any game you want to use? Talk or type.</p>
-      <div class="talk">${SR ? `<button class="mic" id="mic" data-act="aiMic" aria-label="Start talking">${ico("mic")}</button><span class="mute small" id="micMsg">Tap and talk</span>${chips("aiLang", LANGS, AIS.lang)}` : `<p class="mute small">${ico("mic")} To talk, tap the microphone on your keyboard.</p>`}</div>
+      <div class="talk">${SR ? `<button class="mic" id="mic" data-act="aiMic" aria-label="Start talking">${ico("mic")}</button><span class="mute small" id="micMsg">Tap and talk</span><label class="kindsel alt lang">${ico("globe")}<select data-ailang aria-label="Language you speak">${Object.entries(LANGS).map(([k, v]) => `<option value="${k}" ${k === AIS.lang ? "selected" : ""}>${v}</option>`).join("")}</select></label>` : `<p class="mute small">${ico("mic")} To talk, tap the microphone on your keyboard.</p>`}</div>
       <textarea id="aitext" maxlength="3000" placeholder="e.g. My U10s all chase the ball together and never pass. I want them to spread out and find a free teammate.">${esc(AIS.text)}</textarea>
       <div class="sugs">${EXAMPLES.map(x => `<button class="sug" data-act="aiEx" data-v="${esc(x)}">${ico("plus")}${esc(x)}</button>`).join("")}</div>
       <p class="small mute">${ico("users")} ${esc(g.name)} · ${esc(ageText(g))} · ${esc(cap(g.level))} · ${playersOf(g.id).length} players${SR ? ` · ${ico("info")} Voice typing uses your phone's speech service.` : ""}</p>
@@ -1250,15 +1270,16 @@ function guideScreen() {
   const mine = [...new Set(myGroups().map(g => stageOf(g.age_group)))];
   view.innerHTML = `${back("#/lib", "Library")}${hd("users", "Age guide", "var(--grape)", "h1")}
     <p class="mute">What each age needs, so sessions fit the players. Based on published youth development models.</p>
+    <div class="fxsel"><label class="fxrow"><span class="badge">${ico("next")}</span><span class="fxl">Jump to</span><select data-jump aria-label="Jump to a part of the guide"><option value="" selected>Pick a part</option><optgroup label="Ages">${ST.bands.map(b => `<option value="g-${esc(b.id)}">${esc(b.label)} · ${esc(b.years)}</option>`).join("")}</optgroup><optgroup label="For everyone"><option value="g-corners">Four corners</option><option value="g-moments">Moments of the game</option><option value="g-shape">Shape of a session</option><option value="safe">Keeping children safe</option></optgroup></select></label></div>
     <section class="panel"><h2 class="sh3">${ico("star")} At every age</h2><ul>${ST.method.map(x => `<li>${esc(x)}</li>`).join("")}</ul></section>
-    ${ST.bands.map(b => fold("users", `${esc(b.label)} <span class="mute small">${esc(b.years)}</span>`, stageBody(b), mine.includes(b.id), "var(--grape)")).join("")}
-    <h2 class="sh">${ico("star")} Four corners</h2><p class="mute">Every player grows in four ways, and each helps the others. Plan for all four.</p>
+    ${ST.bands.map(b => `<div id="g-${esc(b.id)}" class="jt">${fold("users", `${esc(b.label)} <span class="mute small">${esc(b.years)}</span>`, stageBody(b), mine.includes(b.id), "var(--grape)")}</div>`).join("")}
+    <h2 class="sh jt" id="g-corners">${ico("star")} Four corners</h2><p class="mute">Every player grows in four ways, and each helps the others. Plan for all four.</p>
     <div class="corners big">${CC.corners.map(x => `<div style="--c:${x.c}"><span class="badge">${ico(x.icon)}</span><p><b>${esc(x.label)}</b>${esc(x.coach)}<small>Look for: ${esc(x.look)}</small></p></div>`).join("")}</div>
-    <h2 class="sh">${ico("swap")} Moments of the game</h2><p class="mute">Up to U10, coach two moments. From U11, coach four.</p>
+    <h2 class="sh jt" id="g-moments">${ico("swap")} Moments of the game</h2><p class="mute">Up to U10, coach two moments. From U11, coach four.</p>
     ${fold("swap", "Two moments (U10 and under)", CC.moments.two.map(m => `<p><b>${esc(m.label)}</b></p><ul>${m.lines.map(l => `<li>${esc(l)}</li>`).join("")}</ul>`).join(""), false, "var(--cone)")}
     ${fold("swap", "Four moments (U11 and up)", CC.moments.four.map(m => `<p><b>${esc(m.label)}</b></p><ul>${m.lines.map(l => `<li>${esc(l)}</li>`).join("")}</ul>`).join(""), false, "var(--sky)")}
-    <h2 class="sh">${ico("cone")} Shape of a session</h2><ul><li>${esc(CC.shape.gameShare || "")}</li><li>${esc(CC.shape.fourv4 || "")}</li><li>Build challenge step by step: ${esc((CC.shape.resistance || []).join(" → "))}.</li></ul>
-    <h2 class="sh" id="safe">${ico("shield")} Keeping children safe</h2><section class="panel"><ul>${CC.safe.map(x => `<li>${esc(x)}</li>`).join("")}</ul><p class="small mute">Good practice, based on child safeguarding policies such as the U.S. Center for SafeSport's. Follow Khelum's own child protection policy too.</p></section>`;
+    <h2 class="sh jt" id="g-shape">${ico("cone")} Shape of a session</h2><ul><li>${esc(CC.shape.gameShare || "")}</li><li>${esc(CC.shape.fourv4 || "")}</li><li>Build challenge step by step: ${esc((CC.shape.resistance || []).join(" → "))}.</li></ul>
+    <h2 class="sh jt" id="safe">${ico("shield")} Keeping children safe</h2><section class="panel"><ul>${CC.safe.map(x => `<li>${esc(x)}</li>`).join("")}</ul><p class="small mute">Good practice, based on child safeguarding policies such as the U.S. Center for SafeSport's. Follow Khelum's own child protection policy too.</p></section>`;
   if (ROUTE[1] === "safe") requestAnimationFrame(() => { const el = $("#safe"); if (el) el.scrollIntoView(); });
 }
 // write the plan into a session's draft, then the coach reviews it in the planner
@@ -1414,6 +1435,7 @@ const PA = {
   pLen(c) { DRAFT.p.length = +c.dataset.v; keepDraft(); },
   pAddPoint(el) { DRAFT.p.points.push(el.dataset.v); redraw(); },
   pDel(el) { DRAFT.p[el.dataset.k].splice(+el.dataset.i, 1); redraw(); },
+  pSetMin(el) { const v = +el.dataset.d; if (el.dataset.slot === "refMin") DRAFT.p.refMin = v; else DRAFT.p[el.dataset.slot][+el.dataset.i].min = v; redraw(); },
   pMove(el) { const l = DRAFT.p[el.dataset.k], i = +el.dataset.i, j = i + +el.dataset.d; [l[i], l[j]] = [l[j], l[i]]; redraw(); },
   pMin(el) { const p = DRAFT.p, d = +el.dataset.d;
     if (el.dataset.slot === "refMin") p.refMin = Math.max(0, Math.min(30, p.refMin + d));
@@ -1527,8 +1549,8 @@ function playerScreen(id) {
     <div class="kpis"><div class="kpi"><b>${came.length}<small>/${done.length}</small></b><span>sessions attended</span></div><div class="kpi"><b>${done.length ? Math.round(100 * came.length / done.length) + "%" : "–"}</b><span>attendance</span></div><div class="kpi"><b>${notes.length}</b><span>notes</span></div></div>
     ${ed ? marksPanel(p, ed) : ""}
     <section class="panel">${hd("edit", "Notes", "var(--amber)")}
-    <ul class="notes">${notes.map(n => `<li><small>${esc(nice(n.date))} · ${esc(nameOf(n.author_id))}</small><p>${esc(n.note)}</p>${ed ? `<button class="lnk" data-act="delNote" data-id="${n.id}">Delete</button>` : ""}</li>`).join("") || `<li class="mute">No notes yet.</li>`}</ul></section>
-    <section class="panel">${hd("present", "Attendance", "var(--pitch)")}<div class="dots">${done.map(s => `<a href="#/s/${s.id}" class="dot ${(s.attendance || {})[p.id] ? "on" : ""}" title="${esc(nice(s.date))}: ${(s.attendance || {})[p.id] ? "here" : "absent"}"></a>`).join("") || `<span class="mute">No sessions done yet.</span>`}</div></section>`;
+    <ul class="notes">${notes.map(n => `<li><small>${esc(nice(n.date))} · ${esc(nameOf(n.author_id))}</small><p>${esc(n.note)}</p>${moreMenu([["noteCopy", "Copy note"], ed && ["delNote", "Delete note"]], { id: n.id }, "Note")}</li>`).join("") || `<li class="mute">No notes yet.</li>`}</ul></section>
+    <section class="panel">${hd("present", "Attendance", "var(--pitch)")}${done.length ? `<p class="mute small dotkey"><i class="dot on"></i>here <i class="dot"></i>away · tap a dot to open that session</p>` : ""}<div class="dots">${done.map(s => `<a href="#/s/${s.id}" class="dot ${(s.attendance || {})[p.id] ? "on" : ""}" title="${esc(nice(s.date))}: ${(s.attendance || {})[p.id] ? "here" : "absent"}"></a>`).join("") || `<span class="mute">No sessions done yet.</span>`}</div></section>`;
 }
 function noteDialog(p) {
   modal(`<form id="nf">${dhead(p.full_name, "New note")}<label class="l" for="nd">Date</label><input type="date" id="nd" value="${today()}" required>
@@ -2062,7 +2084,10 @@ const A = {
   range(el) { RANGE = el.dataset.v; render(); },
 
   async delProgram(el) { if (!confirmAsk("Delete this programme with all its grids, players, sessions and chat? This cannot be undone.")) return; await del("programs", el.dataset.pid); closeModal(); go("#/groups"); },
-  async uninvite(el) { await del("invites", el.dataset.id); render(); },
+  async uninvite(el) {
+    const i = DB.invites.find(x => x.id === el.dataset.id); if (!i) return;
+    await del("invites", i.id); render(); undoToast(`Invite for ${i.full_name || i.email} cancelled`, async () => { await add("invites", i); render(); });
+  },
   async release(el) {
     const m = DB.program_members.find(x => x.id === el.dataset.id);
     if (!confirmAsk(`Release ${nameOf(m.user_id)} from this programme? They lose access to its grids and chat.`)) return;
@@ -2130,7 +2155,8 @@ const A = {
   async delSession(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid); await del("sessions", s.id); go(`#/g/${s.group_id}`); undoToast(`Session on ${nice(s.date)} deleted`, async () => { await add("sessions", s); go(`#/s/${s.id}`); }); },
   showAct(el) { const a = act(el.dataset.id); if (!a) return toast("This drill is no longer in the library"); modal(actDetail(a), fillFiles); },
   async rmFile(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid), a = (s.attachments || []).slice(); a.splice(+el.dataset.i, 1); await save("sessions", s.id, { attachments: a }); render(); },
-  async mark(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid), a = { ...(s.attendance || {}) }; if (el.checked) a[el.dataset.pid] = true; else delete a[el.dataset.pid]; await save("sessions", s.id, { attendance: a }); const big = $(".big"); if (big) big.innerHTML = `${present(DB.sessions.find(x => x.id === s.id))}<small>/${playersOf(s.group_id).length}</small>`; },
+  async mark(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid), a = { ...(s.attendance || {}) }; if (el.checked) a[el.dataset.pid] = true; else delete a[el.dataset.pid]; await save("sessions", s.id, { attendance: a }); const n = present(DB.sessions.find(x => x.id === s.id)), all = playersOf(s.group_id).length, big = $(".big"), bar = $("#att .attbar");
+    if (big) big.innerHTML = `${n}<small>/${all}</small>`; if (bar) bar.outerHTML = attBar(s.id, n, all); },
   async allHere(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid); await save("sessions", s.id, { attendance: Object.fromEntries(playersOf(s.group_id).map(p => [p.id, true])) }); render(); toast("All marked here. Untick anyone who is missing."); },
   async noneHere(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid), was = s.attendance || {}; await save("sessions", s.id, { attendance: {} }); render(); undoToast("Attendance cleared", async () => { await save("sessions", s.id, { attendance: was }); render(); }); },
   pnote(el) {
@@ -2143,6 +2169,7 @@ const A = {
       closeModal(); toast("Note saved"); render();
     });
   },
+  async noteCopy(el) { const n = DB.player_notes.find(x => x.id === el.dataset.id); try { await navigator.clipboard.writeText(n.note); toast("Note copied"); } catch { toast("Could not copy on this phone"); } },
   async delNote(el) { const n = DB.player_notes.find(x => x.id === el.dataset.id); await del("player_notes", n.id); closeModal(); render(); undoToast("Note deleted", async () => { await add("player_notes", n); render(); }); },
   sharePlan(el) {
     const s = DB.sessions.find(x => x.id === el.dataset.sid), g = group(s.group_id), p = s.plan;
@@ -2267,8 +2294,13 @@ document.addEventListener("change", async e => {
   if (el.hasAttribute("data-alerts") && el.value) { const v = el.value; el.value = ""; if (v === "test") A.alertsTest(); else if (v === "off") A.alertsOff(); return; }
   if (el.dataset.msg && el.value) { const v = el.value, id = el.dataset.msg; el.value = "";
     if (v === "del") chatScreen.ask(id); else if (v === "copy") chatScreen.copy(id); else chatScreen.react(id, v); return; }
+  if (el.hasAttribute("data-ailang")) { A.aiLang({ dataset: { v: el.value } }); return; }
+  if (el.hasAttribute("data-jump") && el.value) { const t = $("#" + el.value); el.value = ""; if (t) { const d = t.querySelector("details"); if (d) d.open = true; t.scrollIntoView({ behavior: "smooth", block: "start" }); } return; }
+  if (el.hasAttribute("data-pi") && el.value && DRAFT) { const v = el.value, c = v.indexOf(":"), a = c < 0 ? v : v.slice(0, c), x = c < 0 ? null : v.slice(c + 1); el.value = "";
+    A[a]({ dataset: { ...el.dataset, ...(x != null ? { d: x, id: x } : {}) } }); return; }
   if (el.hasAttribute("data-menu") && el.value) { const v = el.value; el.value = "";
-    if (v[0] === "#") location.hash = v; else A[v]({ dataset: { ...el.dataset } }); return; }
+    if (v[0] === "#") location.hash = v; else if (/^(tel|mailto):/.test(v)) location.href = v;
+    else { const [a, k] = v.split("|"); A[a]({ dataset: { ...el.dataset, ...(k ? { k, v: k } : {}) } }); } return; }
   if (el.dataset.coach && el.value) { await A.assign({ dataset: { gid: el.dataset.coach, uid: el.value } }); return; }
   if (el.hasAttribute("data-libfix") && el.value) { const v = el.value; el.value = ""; A.fxLib({ dataset: { v } }); return; }
   if (el.dataset.home === "range") { RANGE = el.value; render(); return; }
@@ -2308,6 +2340,7 @@ function render() {
   if (!["ai", "fix"].includes(ROUTE[0]) && REC) { REC.abort(); REC = null; }
   setNav(); syncPill(); syncWho();
   const [r, a, b] = ROUTE, y = window.scrollY, same = render.last === location.hash;
+  if (!same && render.last != null) closeModal(); // a sheet never outlives the page it was opened on
   ({ home: homeScreen, groups: groupsScreen, p: () => programScreen(a, b), progs: programsScreen, g: () => groupScreen(a, b), s: () => sessionScreen(a), plan: () => planScreen(a, b), ai: () => aiScreen(a), fix: () => fixScreen(a, b), guide: guideScreen, pl: () => playerScreen(a), lib: libraryScreen, chat: () => a ? chatScreen(a) : chatListScreen(), me: meScreen }[r] || homeScreen)();
   fillFiles(view); drawBadges();
   if (same) window.scrollTo(0, y); else if (r === "s" && b === "att" && $("#att")) $("#att").scrollIntoView(); else window.scrollTo(0, 0);
