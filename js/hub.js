@@ -24,6 +24,7 @@ const cap = s => s ? s[0].toUpperCase() + s.slice(1) : "";
 
 // ---------- icons: simple line drawings, 24 x 24 ----------
 const ICONS = {
+  smile: '<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1.9 2 5.1 2 7 0"/><circle cx="9" cy="10" r="1.1" fill="currentColor" stroke="none"/><circle cx="15" cy="10" r="1.1" fill="currentColor" stroke="none"/>',
   more: '<circle cx="5.5" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="18.5" cy="12" r="1.7" fill="currentColor"/>',
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3z"/>',
   bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
@@ -97,7 +98,7 @@ const stamp = iso => { const d = new Date(iso); return `${when(ds(d))}, ${hm(iso
 const sizeOf = n => n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
 
 // ---------- state ----------
-let ME = null, DB = null, ROUTE = [], chatOff = null;
+let ME = null, DB = null, ROUTE = [], chatOff = null, reactOff = null;
 const prof = id => (DB.profiles.find(p => p.id === id) || { full_name: "Someone", email: "" });
 const nameOf = id => prof(id).full_name || prof(id).email || "Someone";
 const initials = id => (nameOf(id).split(/\s+/).map(w => w[0]).join("").slice(0, 2) || "?").toUpperCase();
@@ -1643,6 +1644,16 @@ function chatListScreen() {
   if (progs.length === 1) return go(`#/chat/${progs[0].id}`);
   view.innerHTML = `${hd("chat", "Chat", "var(--berry)", "h1")}${progs.map(p => `<a class="srow" href="#/chat/${p.id}"><span class="what"><b>${esc(p.name)}</b><small>${DB.program_members.filter(m => m.program_id === p.id).length} people</small></span><span class="ubadge" data-unread="${p.id}" ${UNREAD[p.id] ? "" : "hidden"}>${UNREAD[p.id] || ""}</span><span class="chev">›</span></a>`).join("") || empty("You are not in a programme yet.")}`;
 }
+const RX = ["👍", "❤️", "😂", "👏", "⚽", "🔥", "🙏", "😮"];
+// the reactions under one message: a chip per emoji with its count (yours highlighted), then the add button or the emoji row
+function reactRow(m, rx, open) {
+  const mine = rx.filter(r => r.message_id === m.id), by = {};
+  mine.forEach(r => { (by[r.emoji] = by[r.emoji] || []).push(r.user_id); });
+  const chips = Object.entries(by).map(([e, us]) => { const me = us.includes(ME.id), who = us.map(u => u === ME.id ? "You" : nameOf(u)).join(", ");
+    return `<button class="rx${me ? " on" : ""}" data-act="react" data-mid="${m.id}" data-e="${e}" aria-pressed="${me}" title="${esc(who)}" aria-label="${e} ${us.length}: ${esc(who)}${me ? ". Tap to remove yours" : ""}">${e}<span>${us.length}</span></button>`; }).join("");
+  const bar = open ? `<div class="rxbar" role="group" aria-label="Pick a reaction">${RX.map(e => `<button data-act="react" data-mid="${m.id}" data-e="${e}" aria-label="React ${e}">${e}</button>`).join("")}</div>` : "";
+  return `<div class="rxs">${chips}<button class="rx add" data-act="reactPick" data-mid="${m.id}" aria-expanded="${open}" aria-label="Add a reaction">${ico("smile")}<b>+</b></button></div>${bar}`;
+}
 async function chatScreen(pid) {
   const pr = program(pid); if (!pr) return notFound();
   const multi = myPrograms().length > 1;
@@ -1651,25 +1662,39 @@ async function chatScreen(pid) {
     <div class="msgs" id="msgs" aria-live="polite"><p class="mute">Loading…</p></div>
     <form class="composer" id="cmp"><label class="att1" title="Attach a photo, PDF or video"><input type="file" id="cfile" accept="image/*,video/*,application/pdf">${ico("clip")}<span class="sr">Attach</span></label>
       <textarea id="ctext" rows="1" placeholder="Message" aria-label="Message"></textarea><button class="btn go ib" id="csend" aria-label="Send">${ico("send")}</button></form><p class="small mute" id="cpend"></p></div>`;
-  let msgs = [];
+  let msgs = [], rx = [], pick = "";
   const box = $("#msgs");
-  const draw = () => {
+  const draw = (stay) => { const top = box.scrollTop;
     let last = "";
     box.innerHTML = msgs.map(m => {
       const day = ds(new Date(m.created_at)), mine = m.user_id === ME.id;
       const sep = day !== last ? `<p class="day">${esc(when(day))}</p>` : ""; last = day;
       return `${sep}<div class="msg ${mine ? "me" : ""}">${mine ? "" : `<span class="av">${esc(initials(m.user_id))}</span>`}<div class="bub">${mine ? "" : `<b>${esc(nameOf(m.user_id))}</b>`}
-        ${m.file ? fileView(m.file) : ""}${m.body ? `<p>${esc(m.body).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>')}</p>` : ""}<small>${hm(m.created_at)}${mine || isDriver(pid) ? ` · <button class="lnk" data-act="delMsg" data-id="${m.id}">Delete</button>` : ""}</small></div></div>`;
+        ${m.file ? fileView(m.file) : ""}${m.body ? `<p>${esc(m.body).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>')}</p>` : ""}<small>${hm(m.created_at)}${mine || isDriver(pid) ? ` · <button class="lnk" data-act="delMsg" data-id="${m.id}">Delete</button>` : ""}</small>${reactRow(m, rx, pick === m.id)}</div></div>`;
     }).join("") || `<p class="mute">No messages yet. Say hello.</p>`;
+    if (stay) { box.scrollTop = top; return; }
     box.scrollTop = box.scrollHeight;
     fillFiles(box).then(() => $$("img,video", box).forEach(m => m.addEventListener(m.tagName === "IMG" ? "load" : "loadedmetadata", () => { box.scrollTop = box.scrollHeight; }, { once: true })));
   };
   try { msgs = (await API.chatList(pid)).filter(m => !PENDING_DEL[m.id]); } catch (e) { box.innerHTML = `<p class="warn">${esc(e.message || "Chat needs a connection.")}</p>`; }
+  try { rx = await API.reactList(pid); } catch { rx = []; }
   if (ROUTE[0] !== "chat") return;
   draw(); markRead(pid, msgs.length ? msgs[msgs.length - 1].created_at : "");
   if (chatOff) chatOff();
   chatOff = API.chatSubscribe(pid, m => { if (!msgs.some(x => x.id === m.id)) { msgs.push(m); draw(); } if (!document.hidden) markRead(pid, m.created_at); });
   chatScreen.del = id => { msgs = msgs.filter(m => m.id !== id); draw(); };
+  // reactions: tap the smiley to open the emoji row; tap an emoji or a chip to add yours or take it back
+  chatScreen.pick = mid => { pick = pick === mid ? "" : mid; draw(true); };
+  chatScreen.react = async (mid, e) => {
+    const had = rx.find(r => r.message_id === mid && r.user_id === ME.id && r.emoji === e), before = rx;
+    rx = had ? rx.filter(r => r !== had) : [...rx, { id: "", message_id: mid, user_id: ME.id, emoji: e }]; pick = ""; draw(true);
+    try { await (had ? API.reactRemove(pid, mid, e) : API.reactAdd(pid, mid, e)); } catch (err) { rx = before; draw(true); toast(err.message || "Could not save the reaction"); }
+  };
+  if (reactOff) reactOff();
+  reactOff = API.reactSubscribe(pid, async gone => {
+    if (gone && !rx.some(r => r.id === gone)) return; // a reaction removed in another programme
+    try { rx = await API.reactList(pid); if (ROUTE[0] === "chat") draw(true); } catch {}
+  });
   const fileIn = $("#cfile"), ta = $("#ctext");
   fileIn.onchange = () => { $("#cpend").textContent = fileIn.files[0] ? `Attached: ${fileIn.files[0].name} (${sizeOf(fileIn.files[0].size)})` : ""; };
   ta.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !matchMedia("(pointer:coarse)").matches) { e.preventDefault(); $("#cmp").requestSubmit(); } };
@@ -2115,6 +2140,8 @@ const A = {
     });
   },
   async delLib(el) { const it = DB.library_items.find(x => x.id === el.dataset.id); await del("library_items", it.id); closeModal(); render(); undoToast(`${it.title || "Drill"} removed from the library`, async () => { await add("library_items", it); render(); }); },
+  reactPick(el) { chatScreen.pick && chatScreen.pick(el.dataset.mid); },
+  react(el) { chatScreen.react && chatScreen.react(el.dataset.mid, el.dataset.e); },
   async delMsg(el) {
     const id = el.dataset.id; chatScreen.del(id);
     const go_ = async () => { delete PENDING_DEL[id]; try { await API.chatRemove(id); } catch (e) { toast(e.message); } };
@@ -2175,7 +2202,7 @@ function render() {
   document.body.dataset.auth = "in";
   if (!myProfile().full_name) return nameScreen();
   ROUTE = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
-  if (ROUTE[0] !== "chat" && chatOff) { chatOff(); chatOff = null; }
+  if (ROUTE[0] !== "chat") { if (chatOff) { chatOff(); chatOff = null; } if (reactOff) { reactOff(); reactOff = null; } }
   if (!["ai", "fix"].includes(ROUTE[0]) && REC) { REC.abort(); REC = null; }
   setNav(); syncPill(); syncWho();
   const [r, a, b] = ROUTE, y = window.scrollY, same = render.last === location.hash;

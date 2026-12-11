@@ -65,7 +65,7 @@ function demoBackend() {
       if (r && r.role === "coach") db.group_coaches.push({ id: uid(), group_id: row.id, user_id: row.created_by, created_at: now(), updated_at: now() });
     }
   };
-  const chatKey = "hub.demo.chat";
+  const chatKey = "hub.demo.chat", rxKey = "hub.demo.react";
   return {
     mode: "demo",
     people: () => db.profiles.map(p => ({ id: p.id, name: p.full_name, email: p.email, is_admin: p.is_admin })),
@@ -130,12 +130,17 @@ function demoBackend() {
     },
     async chatRemove(id) { jset(chatKey, jget(chatKey, window.HubSeedChat ? window.HubSeedChat(db) : []).filter(m => m.id !== id)); },
     chatSubscribe() { return () => {}; },
+    // emoji reactions: kept on this device in demo mode
+    async reactList(pid) { return jget(rxKey, []).filter(r => r.program_id === pid); },
+    async reactAdd(pid, mid, emoji) { const all = jget(rxKey, []); if (!all.some(r => r.message_id === mid && r.user_id === me() && r.emoji === emoji)) all.push({ id: uid(), program_id: pid, message_id: mid, user_id: me(), emoji, created_at: now() }); jset(rxKey, all); },
+    async reactRemove(pid, mid, emoji) { jset(rxKey, jget(rxKey, []).filter(r => !(r.message_id === mid && r.user_id === me() && r.emoji === emoji))); },
+    reactSubscribe() { return () => {}; },
     // messages from others since a time, across programmes: for the unread badge
     async chatRecent(pids, since) { return jget(chatKey, window.HubSeedChat ? window.HubSeedChat(db) : []).filter(m => pids.includes(m.program_id) && m.created_at > since && m.user_id !== me()); },
     inboxSubscribe() { return () => {}; },
     async pushSave() {}, async pushDrop() {},
     async aiPlan() { const e = new Error("The AI helper needs the live app. Showing suggestions from the Khelum library."); e.code = "off"; throw e; },
-    reset() { localStorage.removeItem(KEY); localStorage.removeItem(chatKey); localStorage.removeItem(WHO); },
+    reset() { localStorage.removeItem(KEY); localStorage.removeItem(chatKey); localStorage.removeItem(rxKey); localStorage.removeItem(WHO); },
   };
 }
 
@@ -265,6 +270,26 @@ function liveBackend() {
     async chatRemove(id) { const { error } = await sb.from("messages").delete().eq("id", id); if (error) throw error; },
     chatSubscribe(pid, cb) {
       const ch = sb.channel("chat-" + pid).on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: "program_id=eq." + pid }, p => cb(p.new)).subscribe();
+      return () => sb.removeChannel(ch);
+    },
+    // emoji reactions; [] when the table is not there yet (schema.sql not re-run)
+    async reactList(pid) {
+      const { data, error } = await sb.from("message_reactions").select("id,message_id,user_id,emoji").eq("program_id", pid).limit(5000);
+      if (error) { console.warn("reactions", error.message); return []; } return data;
+    },
+    async reactAdd(pid, mid, emoji) {
+      const { error } = await sb.from("message_reactions").insert({ id: uid(), program_id: pid, message_id: mid, user_id: me.id, emoji });
+      if (error && error.code !== "23505") throw new Error(/message_reactions/.test(error.message) ? "Reactions need the latest database set-up: ask your admin to re-run schema.sql." : error.message);
+    },
+    async reactRemove(pid, mid, emoji) {
+      const { error } = await sb.from("message_reactions").delete().eq("message_id", mid).eq("user_id", me.id).eq("emoji", emoji); if (error) throw error;
+    },
+    // any change: the caller reloads the list. Deletes can't be filtered by programme, so those come for every programme with only an id
+    reactSubscribe(pid, cb) {
+      const ch = sb.channel("react-" + pid)
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "message_reactions", filter: "program_id=eq." + pid }, () => cb())
+        .on("postgres_changes", { event: "DELETE", schema: "public", table: "message_reactions" }, p => cb(p.old && p.old.id))
+        .subscribe();
       return () => sb.removeChannel(ch);
     },
     async chatRecent(pids, since) {

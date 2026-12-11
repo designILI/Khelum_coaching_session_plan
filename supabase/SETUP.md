@@ -99,6 +99,10 @@ Without this step the app still shows an unread count on **Chat**, and alerts ar
 
 If alerts do not arrive, open **Edge Functions → notify → Logs**: `not_allowed` means the header does not match `HOOK_SECRET`; `not_configured` means a VAPID secret is missing.
 
+## 9. Emoji reactions in chat (upgrade)
+
+If your database was set up before chat reactions existed, run [`schema.sql`](schema.sql) again in **SQL Editor** (safe to re-run). It adds the `message_reactions` table and turns on live updates for it. People in a programme see everyone's reactions there. Each person can add or remove only their own. Until you re-run it, chat works as before, and tapping an emoji shows a message asking for the update.
+
 ## How people join
 
 - **Admin** creates a programme (for example *Winter MCFC Program TNA*) and invites its **driver** by email.
