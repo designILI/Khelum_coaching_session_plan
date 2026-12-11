@@ -410,10 +410,18 @@ function groupsScreen() {
 }
 // one small "Add" pill that opens a short list, instead of a row of buttons.
 // Each option is [value, label]; a value starting with # opens that page, otherwise it runs that action with the menu's data-*.
-function addMenu(opts, data, label) {
-  const d = Object.entries(data).map(([k, v]) => ` data-${k}="${esc(v)}"`).join("");
-  return `<label class="kindsel addmenu">${ico("plus")}<select data-menu${d} aria-label="${esc(label)}"><option value="" selected>Add</option>${opts.map(([v, l]) => `<option value="${esc(v)}">${l}</option>`).join("")}</select></label>`;
+// A value may also be "tel:…" or "mailto:…" (opens the phone or mail app) or "action|key" (runs the action with data-k=key).
+const menuData = data => Object.entries(data).map(([k, v]) => ` data-${k}="${esc(v)}"`).join("");
+const menuOpts = opts => opts.filter(Boolean).map(([v, l]) => `<option value="${esc(v)}">${l}</option>`).join("");
+function addMenu(opts, data, label, icon = "plus", text = "Add") {
+  return `<label class="kindsel addmenu">${ico(icon)}<select data-menu${menuData(data)} aria-label="${esc(label)}"><option value="" selected>${esc(text)}</option>${menuOpts(opts)}</select></label>`;
 }
+// a ⋯ on one row (a person, a role, a programme) holding what you can do with it, so rows carry no button clutter
+function moreMenu(opts, data, label) {
+  opts = opts.filter(Boolean); if (!opts.length) return "";
+  return `<label class="mkmenu more">${ico("more")}<select data-menu${menuData(data)} aria-label="${esc(label)}"><option value="" selected>${esc(label)}</option>${menuOpts(opts)}</select></label>`;
+}
+const callOpts = (name, email, phone) => [phone && [`tel:${phone.replace(/\s+/g, "")}`, `Call ${esc(name)}`], email && [`mailto:${email}`, `Email ${esc(name)}`]];
 function gcard(g) {
   const n = playersOf(g.id).length, nx = sessionsOf(g.id).find(s => s.date >= today() && s.status !== "cancelled");
   return `<a class="gcard" href="#/g/${g.id}"><h3>${esc(g.name)}</h3>
@@ -458,9 +466,10 @@ function progCard(pr) {
   const coaches = DB.program_members.filter(m => m.program_id === pr.id && m.role === "coach").length, kids = DB.players.filter(x => gids.includes(x.group_id) && x.active !== false).length;
   return `<div class="pcard${accCls(pr)}" style="--c:${PSTAT[progStatus(pr)][1]};${accStyle(pr)}"><div class="row0">${d.logo ? `<img class="plogo sm" data-file="${esc(d.logo.path)}" alt="">` : `<span class="plogo sm none${accCls(pr)}">${ico("flag")}</span>`}
     <div class="grow">${statusTag(pr)}<h3><a href="#/p/${pr.id}">${esc(pr.name)}</a></h3><p class="small mute">${ico("cal")} ${pr.start_date ? `${esc(niceY(pr.start_date))} – ${esc(niceY(pr.end_date))}` : "No dates"}${d.venue ? ` · ${esc(d.venue)}` : ""}</p></div></div>
-    <p class="small">${ico("users")} ${gs.length} grids · ${coaches} coaches · ${kids} players · ${done}/${ses.length} sessions done</p>
+    <p class="small">${ico("users")}<span>${gs.length} grids · ${coaches} coaches · ${kids} players · ${done}/${ses.length} sessions done</span></p>
     <p class="small">${ico("flag")} Driver: ${[...drivers, ...dInv].map(esc).join(", ") || `<span class="warn">none yet</span>`}</p>
-    <div class="acts0"><a class="btn sm go" href="#/p/${pr.id}">${ico("next")}Open</a>${mapQuery(d) ? `<a class="btn sm" href="${esc(mapOpen(d, mapQuery(d)))}" target="_blank" rel="noopener">${ico("pin")}Map</a>` : ""}${isAdmin() ? (pr.archived ? `<button class="btn sm" data-act="unarchive" data-pid="${pr.id}">${ico("refresh")}Restore</button>` : `<button class="btn sm" data-act="archive" data-pid="${pr.id}">${ico("file")}Archive</button>`) : ""}</div></div>`;
+    <div class="pfoot"><a class="btn sm go" href="#/p/${pr.id}">${ico("next")}Open</a>${mapQuery(d) ? `<a class="lnk" href="${esc(mapOpen(d, mapQuery(d)))}" target="_blank" rel="noopener">${ico("pin")}Map</a>` : ""}
+    ${moreMenu([isDriver(pr.id) && ["editProgram", "Edit details"], isAdmin() && (pr.archived ? ["unarchive", "Restore to Home"] : ["archive", "Archive…"])], { pid: pr.id }, `More for ${pr.name}`)}</div></div>`;
 }
 function programsScreen() {
   const all = myPrograms(true);
@@ -522,7 +531,7 @@ function roleRow(r, showProg) {
   const st = roleState(r), b = ROLE_BADGE[st];
   return `<li class="role ${st}"><input type="checkbox" data-act="roleDone" data-id="${r.id}" ${r.done ? "checked" : ""} ${canTick(r) ? "" : "disabled"} aria-label="${esc(r.title)} done">
     <span class="grow"><b>${esc(r.title)}</b><small>${showProg ? "" : `<span>${ico("user")} ${esc(roleWho(r))}</span>`}${r.due ? `<span>${ico("cal")} by ${esc(nice(r.due))}</span>` : ""}${showProg ? `<span>${esc((program(r.program_id) || {}).name || "")}</span>` : ""}</small>${r.expect ? `<span class="expect">${esc(r.expect)}</span>` : ""}</span>
-    ${b ? `<span class="rb ${st}">${ico(b[0])}${b[1]}</span>` : ""}${isDriver(r.program_id) && !showProg ? `<button class="btn ib sm" data-act="roleForm" data-pid="${r.program_id}" data-id="${r.id}" aria-label="Edit ${esc(r.title)}">${ico("edit")}</button>` : ""}</li>`;
+    ${b ? `<span class="rb ${st}">${ico(b[0])}${b[1]}</span>` : ""}${isDriver(r.program_id) && !showProg ? moreMenu([["roleForm", "Edit role"], ["roleToggle", r.done ? "Open it again" : "Mark done"], ...(r.user_id && r.user_id !== ME.id ? callOpts(nameOf(r.user_id).split(" ")[0], prof(r.user_id).email, prof(r.user_id).phone) : []), ["roleDel", "Delete role"]], { pid: r.program_id, id: r.id }, `More for ${r.title}`) : ""}</li>`;
 }
 const contact = (email, phone) => phone || email ? `<span class="ct">${phone ? `<a href="tel:${esc(phone.replace(/\s+/g, ""))}">${ico("phone")}${esc(phone)}</a>` : ""}${email ? `<a href="mailto:${esc(email)}">${ico("mail")}${esc(email)}</a>` : ""}</span>` : "";
 
@@ -561,29 +570,32 @@ function programScreen(pid, tab = "overview") {
     if (mine.length) h += `<section class="panel">${hd("flag", "My roles here", "var(--berry)")}<ul class="plist roles">${mine.map(r => roleRow(r, false)).join("")}</ul></section>`;
     if (pr.description) h += `<p class="about">${esc(pr.description)}</p>`;
     const firstFull = Object.keys(GUIDE).find(k => (d[k] || []).length);
-    h += `<div class="row"><h2 class="sh">${ico("star")} How we coach</h2>${drv ? `<button class="btn sm" data-act="pPreset" data-pid="${pid}">${ico("spark")}${firstFull ? "Use a model" : "Start from a model"}</button>` : ""}</div>` + Object.entries(GUIDE).map(([k, [label, icon, c]]) => {
+    h += `<div class="row howwe"><h2 class="sh">${ico("star")} How we coach</h2>${drv ? addMenu([...Object.entries(GUIDE).map(([k, [l]]) => [`pList|${k}`, `${(d[k] || []).length ? "Edit" : "Add"} ${l.toLowerCase()}`]), ["pPreset", firstFull ? "Use a coaching model…" : "Start from a coaching model…"]], { pid }, "Edit how we coach", "edit", "Edit") : ""}</div>` + Object.entries(GUIDE).map(([k, [label, icon, c]]) => {
       const list = d[k] || [];
-      return fold(icon, label, `${list.length ? `<ol>${list.map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : `<p class="mute small">Not set yet.</p>`}${drv ? `<button class="btn sm" data-act="pList" data-pid="${pid}" data-k="${k}">${ico(list.length ? "edit" : "plus")}${list.length ? "Edit" : "Add"}</button>` : ""}`, k === firstFull, c, `<span class="cnt">${list.length || ""}</span>`);
+      return fold(icon, label, list.length ? `<ol>${list.map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : `<p class="mute small">Not set yet.${drv ? " Use Edit above to add them." : ""}</p>`, k === firstFull, c, `<span class="cnt">${list.length || ""}</span>`);
     }).join("");
   } else if (tab === "grids") {
-    h += `<div class="row">${hd("users", "Grids")}<button class="btn sm go" data-act="newGroup" data-pid="${pid}">${ico("plus")}Grid</button></div><div class="gcards">${gs.map(gcard).join("") || empty("No grids yet. A grid is a group of players with their coach, for example U10 girls.")}</div>`;
+    const kids = DB.players.filter(x => gs.some(g => g.id === x.group_id) && x.active !== false).length;
+    h += `<div class="rbar"><p>${gs.length} ${gs.length === 1 ? "grid" : "grids"} · ${kids} players</p><button class="btn sm go" data-act="newGroup" data-pid="${pid}">${ico("plus")}New grid</button></div><div class="gcards">${gs.map(gcard).join("") || empty("No grids yet. A grid is a group of players with their coach, for example U10 girls.")}</div>`;
   } else if (tab === "people") {
-    h += `<div class="row">${hd("user", "People", "var(--grape)")}${drv ? `<div class="acts0"><button class="btn sm go" data-act="invite" data-pid="${pid}">${ico("plus")}Person</button><button class="btn sm" data-act="peopleCsv" data-pid="${pid}">${ico("upload")}CSV</button></div>` : ""}</div>`;
+    const nD = members.filter(m => m.role === "driver").length, nC = members.length - nD;
+    h += `<div class="rbar"><p>${nD} ${nD === 1 ? "driver" : "drivers"} · ${nC} ${nC === 1 ? "coach" : "coaches"}${drv && inv.length ? ` · ${inv.length} invited` : ""}</p>${drv ? addMenu([["invite", "Invite a person"], ["peopleCsv", "Upload a CSV list"]], { pid }, "Add people") : ""}</div>`;
     for (const role of ["driver", "coach"]) {
       const list = members.filter(m => m.role === role).sort((a, b) => nameOf(a.user_id).localeCompare(nameOf(b.user_id)));
       h += fold(ROLE_LOOK[role][0], role === "driver" ? "Drivers" : "Grid coaches", `<ul class="plist">${list.map(m => {
         const theirs = DB.groups.filter(g => g.program_id === pid && coachesOf(g.id).includes(m.user_id)).map(g => g.name), P = prof(m.user_id);
         const canRelease = drv && m.user_id !== ME.id && (isAdmin() || m.role === "coach");
-        return `<li><span class="av">${esc(initials(m.user_id))}</span><span class="grow"><b>${esc(nameOf(m.user_id))}</b><small>${theirs.length ? theirs.map(esc).join(", ") : role === "coach" ? "No grid yet" : ""}${contact(P.email, P.phone)}</small></span>
-          ${canRelease ? `<button class="btn sm" data-act="release" data-id="${m.id}">Release</button>` : ""}</li>`;
+        const sub = [theirs.length ? theirs.map(esc).join(", ") : role === "coach" ? "No grid yet" : "", P.phone ? esc(P.phone) : ""].filter(Boolean).join(" · ");
+        return `<li class="prow"><span class="av">${esc(initials(m.user_id))}</span><span class="grow"><b>${esc(nameOf(m.user_id))}${m.user_id === ME.id ? ` <span class="mute small">(you)</span>` : ""}</b>${sub ? `<small>${sub}</small>` : ""}</span>
+          ${moreMenu([...(m.user_id === ME.id ? [] : callOpts(nameOf(m.user_id).split(" ")[0], P.email, P.phone)), canRelease && ["release", "Release from programme…"]], { id: m.id }, `More for ${nameOf(m.user_id)}`)}</li>`;
       }).join("") || `<li class="mute">Nobody yet.</li>`}</ul>`, true, ROLE_LOOK[role][1], `<span class="cnt">${list.length}</span>`);
     }
-    if (inv.length && drv) h += fold("mail", "Invited, not signed in yet", `<ul class="plist">${inv.map(i => `<li><span class="av ghost">${ico("mail")}</span><span class="grow"><b>${esc(i.full_name || i.email)}</b><small>${ROLE[i.role]}${i.group_id && group(i.group_id) ? " · " + esc(group(i.group_id).name) : ""}${contact(i.email, i.phone)}</small></span>${isAdmin() || i.role === "coach" ? `<button class="btn sm" data-act="uninvite" data-id="${i.id}">Cancel</button>` : ""}</li>`).join("")}</ul>
+    if (inv.length && drv) h += fold("mail", "Invited, not signed in yet", `<ul class="plist">${inv.map(i => `<li class="prow"><span class="av ghost">${ico("mail")}</span><span class="grow"><b>${esc(i.full_name || i.email)}</b><small>${ROLE[i.role]}${i.group_id && group(i.group_id) ? " · " + esc(group(i.group_id).name) : ""} · ${esc(i.email)}</small></span>${moreMenu([...callOpts((i.full_name || "them").split(" ")[0], i.email, i.phone), (isAdmin() || i.role === "coach") && ["uninvite", "Cancel invite"]], { id: i.id }, `More for ${i.full_name || i.email}`)}</li>`).join("")}</ul>
       <p class="mute small">They join when they sign in with this email.</p>`, false, "var(--amber)", `<span class="cnt">${inv.length}</span>`);
     h += fold("info", "Who does what", `<ul class="who">${Object.entries(ROLE_INFO).map(([k, v]) => `<li>${roleBadge(k, "sm")} ${esc(v)}</li>`).join("")}</ul>`, false, "var(--sky)");
   } else {
     const open = roles.filter(r => !r.done), done = roles.filter(r => r.done);
-    h += `<div class="row">${hd("flag", "Roles and deadlines", "var(--berry)")}${drv ? `<button class="btn sm go" data-act="roleForm" data-pid="${pid}">${ico("plus")}Role</button>` : ""}</div>
+    h += `<div class="rbar"><p>${open.length} open${late ? ` · <b class="warn">${late} late</b>` : ""}${done.length ? ` · ${done.length} done` : ""}</p>${drv ? `<button class="btn sm go" data-act="roleForm" data-pid="${pid}">${ico("plus")}New role</button>` : ""}</div>
       ${open.length ? `<ul class="plist roles card">${open.map(r => roleRow(r)).join("")}</ul>` : empty(drv ? "Give people a role, a deadline and one line on what you expect." : "No open roles.")}
       ${done.length ? fold("check", "Done", `<ul class="plist roles">${done.map(r => roleRow(r)).join("")}</ul>`, false, "var(--pitch)", `<span class="cnt">${done.length}</span>`) : ""}`;
   }
@@ -708,6 +720,7 @@ const PA2 = {
       };
     });
   },
+  async roleToggle(el) { const r = DB.program_roles.find(x => x.id === el.dataset.id), was = r.done; await save("program_roles", r.id, { done: !was }); render(); toast(was ? `${r.title} is open again` : `${r.title} marked done`); },
   async roleDel(el) { const r = DB.program_roles.find(x => x.id === el.dataset.id); await del("program_roles", r.id); closeModal(); render(); undoToast(`${r.title} deleted`, async () => { await add("program_roles", r); render(); }); },
   invite(el) {
     const pid = el.dataset.pid, gs = DB.groups.filter(g => g.program_id === pid);
@@ -2062,7 +2075,10 @@ const A = {
   range(el) { RANGE = el.dataset.v; render(); },
 
   async delProgram(el) { if (!confirmAsk("Delete this programme with all its grids, players, sessions and chat? This cannot be undone.")) return; await del("programs", el.dataset.pid); closeModal(); go("#/groups"); },
-  async uninvite(el) { await del("invites", el.dataset.id); render(); },
+  async uninvite(el) {
+    const i = DB.invites.find(x => x.id === el.dataset.id); if (!i) return;
+    await del("invites", i.id); render(); undoToast(`Invite for ${i.full_name || i.email} cancelled`, async () => { await add("invites", i); render(); });
+  },
   async release(el) {
     const m = DB.program_members.find(x => x.id === el.dataset.id);
     if (!confirmAsk(`Release ${nameOf(m.user_id)} from this programme? They lose access to its grids and chat.`)) return;
@@ -2268,7 +2284,8 @@ document.addEventListener("change", async e => {
   if (el.dataset.msg && el.value) { const v = el.value, id = el.dataset.msg; el.value = "";
     if (v === "del") chatScreen.ask(id); else if (v === "copy") chatScreen.copy(id); else chatScreen.react(id, v); return; }
   if (el.hasAttribute("data-menu") && el.value) { const v = el.value; el.value = "";
-    if (v[0] === "#") location.hash = v; else A[v]({ dataset: { ...el.dataset } }); return; }
+    if (v[0] === "#") location.hash = v; else if (/^(tel|mailto):/.test(v)) location.href = v;
+    else { const [a, k] = v.split("|"); A[a]({ dataset: { ...el.dataset, ...(k ? { k } : {}) } }); } return; }
   if (el.dataset.coach && el.value) { await A.assign({ dataset: { gid: el.dataset.coach, uid: el.value } }); return; }
   if (el.hasAttribute("data-libfix") && el.value) { const v = el.value; el.value = ""; A.fxLib({ dataset: { v } }); return; }
   if (el.dataset.home === "range") { RANGE = el.value; render(); return; }
