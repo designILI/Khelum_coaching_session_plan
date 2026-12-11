@@ -925,7 +925,7 @@ window.KHELUM_ACTIVITIES = [
   ],
   "links": [],
   "images": [
-   "img/f081df650006.jpg"
+   "img/draw-2v1-2v2-attacking.jpg"
   ],
   "credits": [],
   "minutes": 15
@@ -1102,7 +1102,7 @@ window.KHELUM_ACTIVITIES = [
   ],
   "links": [],
   "images": [
-   "img/3e4061bc97c6.jpg"
+   "img/draw-1v1-defending.jpg"
   ],
   "credits": [],
   "minutes": 10
@@ -1151,7 +1151,7 @@ window.KHELUM_ACTIVITIES = [
   ],
   "links": [],
   "images": [
-   "img/334c2f715f22.jpg"
+   "img/draw-2v2-defending.jpg"
   ],
   "credits": [],
   "minutes": 20
