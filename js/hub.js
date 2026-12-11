@@ -413,8 +413,8 @@ function groupsScreen() {
 // A value may also be "tel:…" or "mailto:…" (opens the phone or mail app) or "action|key" (runs the action with data-k=key).
 const menuData = data => Object.entries(data).map(([k, v]) => ` data-${k}="${esc(v)}"`).join("");
 const menuOpts = opts => opts.filter(Boolean).map(([v, l]) => `<option value="${esc(v)}">${l}</option>`).join("");
-function addMenu(opts, data, label, icon = "plus", text = "Add") {
-  return `<label class="kindsel addmenu">${ico(icon)}<select data-menu${menuData(data)} aria-label="${esc(label)}"><option value="" selected>${esc(text)}</option>${menuOpts(opts)}</select></label>`;
+function addMenu(opts, data, label, icon = "plus", text = "Add", cls = "") {
+  return `<label class="kindsel addmenu ${cls}">${ico(icon)}<select data-menu${menuData(data)} aria-label="${esc(label)}"><option value="" selected>${esc(text)}</option>${menuOpts(opts)}</select></label>`;
 }
 // a ⋯ on one row (a person, a role, a programme) holding what you can do with it, so rows carry no button clutter
 function moreMenu(opts, data, label) {
@@ -839,7 +839,9 @@ function sessionScreen(sid) {
     <div class="shead ${s.status} ${s.kind}${accCls(program(g.program_id))}"${accentVars(program(g.program_id))}><p class="mute small">${s.status === "cancelled" ? "Cancelled" : `Session ${n} of ${of}`} · ${esc(ageText(g))}${g.grade ? " · " + esc(g.grade) : ""} · ${GENDERS[g.gender] || ""}</p>
     <h1>${esc(nice(s.date))}${s.start_time ? ` · ${esc(s.start_time)}${s.end_time ? "–" + esc(s.end_time) : ""}` : ""}</h1>
     <div class="smeta">${ed ? `<label class="kindsel">${ico((KIND_ICO[s.kind] || KIND_ICO.training)[0])}<select data-sess="kind" data-sid="${sid}" aria-label="Type of session">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}" ${k === s.kind ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></label>` : `<span class="kindsel ro">${ico((KIND_ICO[s.kind] || KIND_ICO.training)[0])}${esc(KINDS[s.kind] || "")}</span>`}
-      <span class="st ${s.status}">${ico(STATUS_ICO[s.status])}${STATUS[s.status]}</span>${ed ? `<button class="lnk" data-act="editTime" data-sid="${sid}">${ico("cal")}Change</button>` : ""}</div></div>`;
+      <span class="st ${s.status}">${ico(STATUS_ICO[s.status])}${STATUS[s.status]}</span></div>
+    ${moreMenu([ed && ["editTime", "Change date or time"], ["sharePlan", "Share the plan"], ["#/g/" + g.id, `Back to ${esc(g.name || "the grid")}`],
+      ed && (s.status === "cancelled" ? [`status|${hasPlan(s) ? "planned" : "unplanned"}`, "Bring the session back"] : s.status !== "done" && ["status|cancelled", "Cancel this session"]), ed && ["delSession", "Delete session"]], { sid }, "Session options")}</div>`;
 
   // plan: the coach chooses how to build it; the plan itself is edited in the step-by-step planner
   const has = !!(p && hasActs(p));
@@ -857,7 +859,7 @@ function sessionScreen(sid) {
         <button class="tile" style="--c:var(--pitch)" data-act="pNew" data-sid="${sid}"><span class="badge">${ico("list")}</span><b>Step by step</b></button>
         <label class="tile" style="--c:var(--sky)"><input type="file" class="sr" accept="image/*,application/pdf" multiple data-act="planFiles" data-sid="${sid}"><span class="badge">${ico("camera")}</span><b>Photo</b></label></div>` : `<p class="mute">No plan yet.</p>`;
   } else {
-    h += planView(p) + (ed ? `<div class="acts"><button class="btn go" data-act="pEdit" data-sid="${sid}">${ico("edit")}Edit plan</button><a class="btn" href="#/fix/${sid}/area">${ico("target")}Fix a problem</a><a class="btn" href="#/ai/${sid}">${ico("spark")}Helper</a></div>` : "");
+    h += planView(p) + (ed ? `<div class="rbar mt"><button class="btn go" data-act="pEdit" data-sid="${sid}">${ico("edit")}Edit plan</button>${addMenu([[`#/fix/${sid}/area`, "Fix a problem"], [`#/ai/${sid}`, "Ask the helper"]], { sid }, "Other ways to plan", "spark", "More ways", "alt")}</div>` : "");
   }
   const files = s.attachments || [];
   if (files.length || (ed && has)) h += `<h3 class="sh3">${ico("camera")} Photos and PDFs</h3><div class="files">${files.map((f, i) => `<div class="fbox">${fileView(f)}${ed ? `<button class="x sm" data-act="rmFile" data-sid="${sid}" data-i="${i}" aria-label="Remove ${esc(f.name)}">${ico("x")}</button>` : ""}</div>`).join("")}
@@ -883,9 +885,8 @@ function sessionScreen(sid) {
       ${fold("bulb", "Coach reminders", `<p class="small"><b>Before</b></p><ul>${CC.coach.before.map(x => `<li>${esc(x)}</li>`).join("")}</ul><p class="small"><b>During</b></p><ul>${CC.coach.during.map(x => `<li>${esc(x)}</li>`).join("")}</ul><p class="small"><b>After</b></p><ul>${CC.coach.after.map(x => `<li>${esc(x)}</li>`).join("")}</ul><a class="btn sm" href="#/guide/safe">${ico("shield")}Keeping children safe</a>`, false, "var(--amber)")}</section>`;
   }
   h += `<section class="panel" id="fin">${hd("edit", "Session notes", "var(--amber)")}${ed ? `<textarea id="snotes" data-sid="${sid}" placeholder="What went well, what to change next time">${esc(s.notes)}</textarea>` : `<p>${esc(s.notes) || "–"}</p>`}
-    ${ed ? `<div class="acts">${s.status === "done" || s.status === "cancelled" ? `<button class="btn" data-act="status" data-sid="${sid}" data-v="${hasPlan(s) ? "planned" : "unplanned"}">${ico("refresh")}Reopen</button>` : `<button class="btn go" data-act="status" data-sid="${sid}" data-v="done">${ico("check")}Mark done</button>`}
-    <button class="btn" data-act="sharePlan" data-sid="${sid}">${ico("share")}Share</button></div>
-    <details class="more"><summary>More</summary><div class="acts">${s.status === "done" || s.status === "cancelled" ? "" : `<button class="btn" data-act="status" data-sid="${sid}" data-v="cancelled">${ico("x")}Cancel session</button>`}<button class="btn danger" data-act="delSession" data-sid="${sid}">${ico("trash")}Delete</button></div></details>` : ""}</section>`;
+    ${ed ? `<div class="acts">${s.status === "done" || s.status === "cancelled" ? `<button class="btn" data-act="status" data-sid="${sid}" data-v="${hasPlan(s) ? "planned" : "unplanned"}">${ico("refresh")}${s.status === "done" ? "Reopen" : "Bring it back"}</button>` : `<button class="btn go wide" data-act="status" data-sid="${sid}" data-v="done">${ico("check")}Mark session done</button>`}</div>
+    <p class="mute small center">Share, cancel or delete from ${ico("more")} at the top.</p>` : ""}</section>`;
   view.innerHTML = h;
   fillFiles(view);
   const ta = $("#snotes"); if (ta) ta.onchange = () => save("sessions", sid, { notes: ta.value });
@@ -2285,7 +2286,7 @@ document.addEventListener("change", async e => {
     if (v === "del") chatScreen.ask(id); else if (v === "copy") chatScreen.copy(id); else chatScreen.react(id, v); return; }
   if (el.hasAttribute("data-menu") && el.value) { const v = el.value; el.value = "";
     if (v[0] === "#") location.hash = v; else if (/^(tel|mailto):/.test(v)) location.href = v;
-    else { const [a, k] = v.split("|"); A[a]({ dataset: { ...el.dataset, ...(k ? { k } : {}) } }); } return; }
+    else { const [a, k] = v.split("|"); A[a]({ dataset: { ...el.dataset, ...(k ? { k, v: k } : {}) } }); } return; }
   if (el.dataset.coach && el.value) { await A.assign({ dataset: { gid: el.dataset.coach, uid: el.value } }); return; }
   if (el.hasAttribute("data-libfix") && el.value) { const v = el.value; el.value = ""; A.fxLib({ dataset: { v } }); return; }
   if (el.dataset.home === "range") { RANGE = el.value; render(); return; }
