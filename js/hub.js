@@ -937,7 +937,12 @@ const aiTag = t => fromAI(t) ? ` <span class="ai-mark" title="Suggested by the h
 const sugSel = (act, list, label, extra = "") => list.length ? `<select class="addsel" data-sug="${act}" ${extra} aria-label="${esc(label)}"><option value="" selected>+ ${esc(label)}</option>${list.map(x => `<option value="${esc(x)}">${fromAI(x) ? "✦ " : ""}${esc(x)}</option>`).join("")}</select>` : "";
 const sugBtn = (act, text, extra = "") => `<button class="sug ${fromAI(text) ? "ai" : ""}" data-act="${act}" data-v="${esc(text)}" ${extra}>${ico(fromAI(text) ? "spark" : "plus")}${esc(text)}</button>`;
 const addRow = (kind, ph, extra = "") => `<form class="addrow" data-add="${kind}" ${extra}><input maxlength="120" placeholder="${esc(ph)}" aria-label="${esc(ph)}"><button class="btn go ib" aria-label="Add">${ico("plus")}</button></form>`;
-const moveBtns = (k, i, n, extra = "") => `${i > 0 ? `<button class="btn ib sm" data-act="pMove" data-k="${k}" data-i="${i}" data-d="-1" ${extra} aria-label="Move up">${ico("up")}</button>` : ""}${i < n - 1 ? `<button class="btn ib sm" data-act="pMove" data-k="${k}" data-i="${i}" data-d="1" ${extra} aria-label="Move down">${ico("down")}</button>` : ""}`;
+// one ⋯ per planned item instead of up/down/remove buttons; "action:x" passes x as data-d (and data-id)
+const piMenu = (label, opts, data) => moreMenu(opts, data, label).replace("<select data-menu", "<select data-pi");
+const itemOpts = (k, i, n, extra = []) => [...extra, i > 0 && ["pMove:-1", "Move up"], i < n - 1 && ["pMove:1", "Move down"], ["pDel", "Remove"]];
+// minutes as one small list instead of − and +
+const minSel = (cur, data, lo = 5, hi = 60) => { const vals = []; for (let m = lo; m <= hi; m += 5) vals.push(m); if (!vals.includes(cur)) vals.push(cur);
+  return `<label class="minsel"><select data-pi${menuData(data)} aria-label="Minutes">${vals.sort((a, b) => a - b).map(m => `<option value="pSetMin:${m}" ${m === cur ? "selected" : ""}>${m}′</option>`).join("")}</select></label>`; };
 const SLOTS = { warm: ["Warm-up and connection", "w", "sun"], core: ["Core: practise, then play", "c", "cone"] };
 
 function timeBar(p) {
@@ -987,7 +992,7 @@ function planScreen(sid, step = "focus") {
   } else if (step === "points") {
     const sugs = uniq([...(d.ai && d.ai.points || []), ...pointSugs(p)]).filter(x => !p.points.includes(x));
     h += `<p class="wq">Coaching points</p><p class="wsub">Pick 1–3 to look for and praise.</p>
-      <ol class="chosen">${p.points.map((t, i) => `<li><span class="n">${i + 1}</span><span class="t">${esc(t)}${aiTag(t)}</span>${moveBtns("points", i, p.points.length)}<button class="btn ib sm" data-act="pDel" data-k="points" data-i="${i}" aria-label="Remove">${ico("x")}</button></li>`).join("") || `<li class="mute">None yet. Pick one below.</li>`}</ol>
+      <ol class="chosen">${p.points.map((t, i) => `<li><span class="n">${i + 1}</span><span class="t">${esc(t)}${aiTag(t)}</span>${piMenu("Point", itemOpts("points", i, p.points.length), { k: "points", i })}</li>`).join("") || `<li class="mute">None yet. Pick one below.</li>`}</ol>
       ${p.points.length > 3 ? `<p class="warn">${ico("info")} That's a lot for one session. Players remember two or three.</p>` : ""}
       ${sugSel("pAddPoint", sugs, "Add a suggested point")}
       ${addRow("point", "Or type your own point")}`;
@@ -999,12 +1004,11 @@ function planScreen(sid, step = "focus") {
       const [label, cls, icon] = SLOTS[k], list = p[k];
       const cands = candidates(k, { theme: topicObj(p.focus, p.today).theme || p.theme, age: g.age_group }, sid).filter(a => !used.includes(a.id)).slice(0, 8);
       h += `<div class="blk ${cls}"><div class="bh"><h3>${ico(icon)}${label}</h3><span class="mute small">${mins(list)}′</span></div>
-        ${list.map((it, i) => `<div class="it"><button class="lnk grow" data-act="${it.id && act(it.id) ? "showAct" : "pOwnAct"}" data-id="${esc(it.id || "")}" data-slot="${k}" data-i="${i}">${esc(it.title)}${aiTag(it.title)}</button>
-          <span class="mins"><button class="btn ib sm" data-act="pMin" data-slot="${k}" data-i="${i}" data-d="-5" aria-label="5 minutes less">${ico("minus")}</button><output>${it.min}′</output><button class="btn ib sm" data-act="pMin" data-slot="${k}" data-i="${i}" data-d="5" aria-label="5 minutes more">${ico("plus")}</button></span>
-          ${moveBtns(k, i, list.length)}<button class="btn ib sm" data-act="pDel" data-k="${k}" data-i="${i}" aria-label="Remove ${esc(it.title)}">${ico("trash")}</button>
-          ${it.how ? `<p class="how">${esc(it.how)}</p>` : ""}</div>`).join("") || `<p class="mute small">Nothing yet.</p>`}
-        ${cands.length ? `<select class="addsel" data-pl="act" data-slot="${k}" aria-label="Add a suggested activity"><option value="" selected>+ Add a suggested activity</option>${cands.map(a => `<option value="${esc(a.id)}">${esc(a.title)} · ${a.minutes || 10} min</option>`).join("")}</select>` : ""}
-        <div class="acts0"><button class="btn sm" data-act="pBrowse" data-slot="${k}" data-sid="${sid}">${ico("book")}Library</button><button class="btn sm" data-act="pOwnAct" data-slot="${k}">${ico("edit")}Your own</button></div></div>`;
+        ${list.map((it, i) => { const lib = it.id && act(it.id);
+          return `<div class="it"><button class="lnk grow" data-act="${lib ? "showAct" : "pOwnAct"}" data-id="${esc(it.id || "")}" data-slot="${k}" data-i="${i}">${esc(it.title)}${aiTag(it.title)}</button>
+          ${minSel(it.min, { slot: k, i })}${piMenu(it.title, itemOpts(k, i, list.length, [lib ? ["showAct", "How to run it"] : ["pOwnAct", "Edit"]]), { k, slot: k, i, id: it.id || "" })}
+          ${it.how ? `<p class="how">${esc(it.how)}</p>` : ""}</div>`; }).join("") || `<p class="mute small">Nothing yet.</p>`}
+        <select class="addsel" data-pi data-slot="${k}" data-sid="${sid}" aria-label="Add an activity"><option value="" selected>+ Add an activity</option>${cands.length ? `<optgroup label="Suggested for this session">${cands.map(a => `<option value="pAddAct:${esc(a.id)}">${esc(a.title)} · ${a.minutes || 10} min</option>`).join("")}</optgroup>` : ""}<optgroup label="More"><option value="pBrowse">Browse the library…</option><option value="pOwnAct">Write your own…</option></optgroup></select></div>`;
     }
   } else if (step === "ask") {
     h += `<p class="wq">Questions for players</p><p class="wsub">Ask, don't tell.</p>`;
@@ -1016,8 +1020,8 @@ function planScreen(sid, step = "focus") {
     });
     if (!hasActs(p)) h += `<p class="mute">Add activities first.</p>`;
     const rs = refSugs(p, g).filter(q => !p.questions.includes(q));
-    h += `<div class="blk r"><div class="bh"><h3>${ico("ask")}Reflection: ${esc(p.topic || "life skill")}</h3><span class="mins"><button class="btn ib sm" data-act="pMin" data-slot="refMin" data-d="-5" aria-label="5 minutes less">${ico("minus")}</button><output>${p.refMin}′</output><button class="btn ib sm" data-act="pMin" data-slot="refMin" data-d="5" aria-label="5 minutes more">${ico("plus")}</button></span></div>
-        <ul class="chosen">${p.questions.map((q, j) => `<li><span class="t">${esc(q)}${aiTag(q)}</span>${moveBtns("questions", j, p.questions.length)}<button class="btn ib sm" data-act="pDel" data-k="questions" data-i="${j}" aria-label="Remove">${ico("x")}</button></li>`).join("")}</ul>
+    h += `<div class="blk r"><div class="bh"><h3>${ico("ask")}Reflection: ${esc(p.topic || "life skill")}</h3>${minSel(p.refMin, { slot: "refMin" }, 0, 30)}</div>
+        <ul class="chosen">${p.questions.map((q, j) => `<li><span class="t">${esc(q)}${aiTag(q)}</span>${piMenu("Question", itemOpts("questions", j, p.questions.length), { k: "questions", i: j })}</li>`).join("")}</ul>
         ${sugSel("pAddRef", rs, "Add a suggested question")}${addRow("question", "Or type your own question", `data-slot="ref"`)}</div>
       <div class="blk t"><div class="bh"><h3>${ico("star")}Takeaway</h3><span>${p.closeMin}′</span></div><input data-draft="takeaway" maxlength="80" value="${esc(p.takeaway)}" aria-label="Takeaway">
         ${K.topics[p.topic] && K.topics[p.topic].takeaway !== p.takeaway ? `<div class="sugs">${sugBtn("pTake", K.topics[p.topic].takeaway)}</div>` : ""}</div>`;
@@ -1428,6 +1432,7 @@ const PA = {
   pLen(c) { DRAFT.p.length = +c.dataset.v; keepDraft(); },
   pAddPoint(el) { DRAFT.p.points.push(el.dataset.v); redraw(); },
   pDel(el) { DRAFT.p[el.dataset.k].splice(+el.dataset.i, 1); redraw(); },
+  pSetMin(el) { const v = +el.dataset.d; if (el.dataset.slot === "refMin") DRAFT.p.refMin = v; else DRAFT.p[el.dataset.slot][+el.dataset.i].min = v; redraw(); },
   pMove(el) { const l = DRAFT.p[el.dataset.k], i = +el.dataset.i, j = i + +el.dataset.d; [l[i], l[j]] = [l[j], l[i]]; redraw(); },
   pMin(el) { const p = DRAFT.p, d = +el.dataset.d;
     if (el.dataset.slot === "refMin") p.refMin = Math.max(0, Math.min(30, p.refMin + d));
@@ -2284,6 +2289,8 @@ document.addEventListener("change", async e => {
   if (el.hasAttribute("data-alerts") && el.value) { const v = el.value; el.value = ""; if (v === "test") A.alertsTest(); else if (v === "off") A.alertsOff(); return; }
   if (el.dataset.msg && el.value) { const v = el.value, id = el.dataset.msg; el.value = "";
     if (v === "del") chatScreen.ask(id); else if (v === "copy") chatScreen.copy(id); else chatScreen.react(id, v); return; }
+  if (el.hasAttribute("data-pi") && el.value && DRAFT) { const v = el.value, c = v.indexOf(":"), a = c < 0 ? v : v.slice(0, c), x = c < 0 ? null : v.slice(c + 1); el.value = "";
+    A[a]({ dataset: { ...el.dataset, ...(x != null ? { d: x, id: x } : {}) } }); return; }
   if (el.hasAttribute("data-menu") && el.value) { const v = el.value; el.value = "";
     if (v[0] === "#") location.hash = v; else if (/^(tel|mailto):/.test(v)) location.href = v;
     else { const [a, k] = v.split("|"); A[a]({ dataset: { ...el.dataset, ...(k ? { k, v: k } : {}) } }); } return; }
