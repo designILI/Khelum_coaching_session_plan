@@ -117,6 +117,35 @@ create table if not exists public.player_notes (
   updated_at timestamptz not null default now()
 );
 
+-- stars (a good day: skill, effort, leadership, communication, teamwork) and moons (not their best day),
+-- plus the follow-ups a coach logs: a one-on-one check-in, or a talk with the parents. Only the grid's coaches and drivers see these.
+create table if not exists public.player_marks (
+  id uuid primary key default gen_random_uuid(),
+  player_id uuid not null references public.players(id) on delete cascade,
+  group_id uuid not null references public.groups(id) on delete cascade,
+  session_id uuid references public.sessions(id) on delete set null,
+  date date not null default current_date,
+  kind text not null check (kind in ('star', 'moon', 'checkin', 'parents')),
+  tags text[] not null default '{}',
+  note text not null default '',
+  author_id uuid default auth.uid(),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists player_marks_player on public.player_marks (player_id, created_at);
+
+-- phones that asked for alerts (Web Push); each person sees only their own
+create table if not exists public.push_subs (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  endpoint text not null unique,
+  p256dh text not null,
+  auth text not null,
+  agent text default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
 create table if not exists public.library_items (
   id uuid primary key default gen_random_uuid(),
   title text not null,
@@ -212,7 +241,7 @@ create or replace function public.touch() returns trigger language plpgsql as $$
 begin new.updated_at = now(); return new; end $$;
 
 do $$ declare t text; begin
-  foreach t in array array['profiles','programs','program_members','groups','group_coaches','invites','players','sessions','player_notes','library_items','messages','plan_words','program_roles'] loop
+  foreach t in array array['profiles','programs','program_members','groups','group_coaches','invites','players','sessions','player_notes','library_items','messages','plan_words','program_roles','player_marks','push_subs'] loop
     execute format('drop trigger if exists touch_%1$s on public.%1$s; create trigger touch_%1$s before update on public.%1$s for each row execute function public.touch();', t);
   end loop;
 end $$;
@@ -323,6 +352,8 @@ alter table public.library_items enable row level security;
 alter table public.messages enable row level security;
 alter table public.plan_words enable row level security;
 alter table public.program_roles enable row level security;
+alter table public.player_marks enable row level security;
+alter table public.push_subs enable row level security;
 
 do $$ declare r record; begin
   for r in select policyname, tablename from pg_policies where schemaname = 'public' loop
@@ -359,6 +390,8 @@ create policy gc_del on public.group_coaches for delete to authenticated using (
 create policy pl_all on public.players for all to authenticated using (can_edit_group(group_id)) with check (can_edit_group(group_id));
 create policy se_all on public.sessions for all to authenticated using (can_edit_group(group_id)) with check (can_edit_group(group_id));
 create policy pn_all on public.player_notes for all to authenticated using (can_edit_group(group_id)) with check (can_edit_group(group_id));
+create policy mk_all on public.player_marks for all to authenticated using (can_edit_group(group_id)) with check (can_edit_group(group_id));
+create policy ps_all on public.push_subs for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
 
 create policy li_sel on public.library_items for select to authenticated using (true);
 create policy li_ins on public.library_items for insert to authenticated with check (created_by = auth.uid());
@@ -405,6 +438,10 @@ do $$ begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
      and not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'messages') then
     alter publication supabase_realtime add table public.messages;
+  end if;
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+     and not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'player_marks') then
+    alter publication supabase_realtime add table public.player_marks;
   end if;
 end $$;
 

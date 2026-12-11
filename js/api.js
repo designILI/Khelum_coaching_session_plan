@@ -6,8 +6,8 @@
 const CFG = window.HUB_CONFIG || {};
 const LANDING = location.hash; // read before supabase-js removes a sign-in link's tokens from the address
 // tables added after launch: the app keeps working before the database is upgraded
-const OPTIONAL = ["plan_words", "program_roles"];
-const TABLES = ["profiles", "programs", "program_members", "groups", "group_coaches", "invites", "players", "sessions", "player_notes", "library_items", "plan_words", "program_roles"];
+const OPTIONAL = ["plan_words", "program_roles", "player_marks"];
+const TABLES = ["profiles", "programs", "program_members", "groups", "group_coaches", "invites", "players", "sessions", "player_notes", "library_items", "plan_words", "program_roles", "player_marks"];
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16)));
 const now = () => new Date().toISOString();
 const jget = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
@@ -39,6 +39,7 @@ function visible(db, me) {
     players: db.players.filter(x => canGroup(x.group_id)),
     sessions: db.sessions.filter(x => canGroup(x.group_id)),
     player_notes: db.player_notes.filter(x => canGroup(x.group_id)),
+    player_marks: (db.player_marks || []).filter(x => canGroup(x.group_id)),
     library_items: db.library_items.slice(),
     plan_words: (db.plan_words || []).slice(),
     program_roles: (db.program_roles || []).filter(r => member(r.program_id)),
@@ -107,8 +108,8 @@ function demoBackend() {
       const r = db[table].find(x => x.id === id);
       db[table] = db[table].filter(x => x.id !== id);
       if (table === "program_members" && r) { const gs = db.groups.filter(g => g.program_id === r.program_id).map(g => g.id); db.group_coaches = db.group_coaches.filter(c => !(c.user_id === r.user_id && gs.includes(c.group_id))); }
-      if (table === "groups") ["players", "sessions", "player_notes", "group_coaches"].forEach(t => db[t] = db[t].filter(x => x.group_id !== id));
-      if (table === "players") db.player_notes = db.player_notes.filter(n => n.player_id !== id);
+      if (table === "groups") ["players", "sessions", "player_notes", "player_marks", "group_coaches"].forEach(t => db[t] = db[t].filter(x => x.group_id !== id));
+      if (table === "players") { db.player_notes = db.player_notes.filter(n => n.player_id !== id); db.player_marks = db.player_marks.filter(n => n.player_id !== id); }
       save(); emit("data");
     },
     async upload(path, file) {
@@ -129,6 +130,10 @@ function demoBackend() {
     },
     async chatRemove(id) { jset(chatKey, jget(chatKey, window.HubSeedChat ? window.HubSeedChat(db) : []).filter(m => m.id !== id)); },
     chatSubscribe() { return () => {}; },
+    // messages from others since a time, across programmes: for the unread badge
+    async chatRecent(pids, since) { return jget(chatKey, window.HubSeedChat ? window.HubSeedChat(db) : []).filter(m => pids.includes(m.program_id) && m.created_at > since && m.user_id !== me()); },
+    inboxSubscribe() { return () => {}; },
+    async pushSave() {}, async pushDrop() {},
     async aiPlan() { const e = new Error("The AI helper needs the live app. Showing suggestions from the Khelum library."); e.code = "off"; throw e; },
     reset() { localStorage.removeItem(KEY); localStorage.removeItem(chatKey); localStorage.removeItem(WHO); },
   };
@@ -262,6 +267,25 @@ function liveBackend() {
       const ch = sb.channel("chat-" + pid).on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: "program_id=eq." + pid }, p => cb(p.new)).subscribe();
       return () => sb.removeChannel(ch);
     },
+    async chatRecent(pids, since) {
+      if (!pids.length || !navigator.onLine) return [];
+      const { data, error } = await sb.from("messages").select("id,program_id,user_id,body,file,created_at").in("program_id", pids).gt("created_at", since).neq("user_id", me.id).order("created_at", { ascending: false }).limit(500);
+      if (error) throw error; return data;
+    },
+    // one channel for everything that should reach this person while the app is open: new chat messages and stars or moons
+    inboxSubscribe(cb) {
+      const ch = sb.channel("inbox-" + (me && me.id))
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, p => cb({ chat: p.new }))
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "player_marks" }, p => cb({ mark: p.new }))
+        .subscribe();
+      return () => sb.removeChannel(ch);
+    },
+    // phone alerts (Web Push): the notify Edge Function sends to every subscription saved here
+    async pushSave(sub) {
+      const { error } = await sb.from("push_subs").upsert({ user_id: me.id, endpoint: sub.endpoint, p256dh: sub.keys.p256dh, auth: sub.keys.auth, agent: navigator.userAgent.slice(0, 160) }, { onConflict: "endpoint" });
+      if (error) throw error;
+    },
+    async pushDrop(endpoint) { await sb.from("push_subs").delete().eq("endpoint", endpoint); },
   };
   // AI session helper: the plan-helper Edge Function holds the Anthropic key, never this app (see supabase/SETUP.md)
   api.aiPlan = async body => {

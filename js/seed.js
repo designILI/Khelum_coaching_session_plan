@@ -85,6 +85,13 @@ window.HubSeed = function () {
     db.player_notes.push(stamp({ id: nid(), player_id: p1.id, group_id: G1, date: past[0].date, note: "Shy at first, joined in by the end. Pair with Bibek next time.", author_id: PEMA }));
     db.player_notes.push(stamp({ id: nid(), player_id: p2.id, group_id: G2, date: past[0].date, note: "Strong left foot. Helped others with the rules.", author_id: KARMA }));
   }
+  // stars and moons: one player close to a check-in, a few stars for good play and behaviour
+  db.player_marks = [];
+  const g1done = past.filter(s => s.group_id === G1), kid = db.players.find(p => p.full_name === "Hemant Chettri"), star = db.players.find(p => p.full_name === "Anisha Rai");
+  const mark = (p, s, kind, tags, note, i) => db.player_marks.push({ id: nid(), player_id: p.id, group_id: G1, session_id: s.id, date: s.date, kind, tags, note, author_id: PEMA, created_at: new Date(Date.parse(s.date) + i * 1000).toISOString(), updated_at: t0 });
+  g1done.slice(-3).forEach((s, i) => { if (kid) mark(kid, s, "moon", [["tired", "alone", "upset"][i]], i === 2 ? "Sat out twice, did not want to talk." : "", i); });
+  g1done.slice(-4).forEach((s, i) => { if (star) mark(star, s, "star", [["teamwork"], ["leadership", "communication"], ["skill"], ["kindness", "teamwork"]][i], i === 1 ? "Organised her team at kick-off." : "", i); });
+  if (g1done[0]) mark(db.players[1], g1done[0], "star", ["effort"], "", 0);
   return db;
 };
 

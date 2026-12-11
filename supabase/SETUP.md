@@ -79,6 +79,24 @@ Only signed-in coaches can use it. Each plan is two short requests (understand, 
 
 Voice typing uses the phone's own speech service (Chrome or Safari), so speech goes to Google or Apple. Coaches can always type instead.
 
+## 8. Turn on phone alerts (chat and check-ins)
+
+Without this step the app still shows an unread count on **Chat**, and alerts arrive while the app is open or in the background. This step adds alerts when the app is closed: a new chat message, and a player who needs a check-in (3 moons) or a talk with parents (5 moons). Lock-screen alerts about a player never show the child's name, only the grid.
+
+1. **Run the new tables.** Run [`schema.sql`](schema.sql) again in **SQL Editor** (safe to re-run). It adds `player_marks` (stars and moons) and `push_subs` (phones that asked for alerts).
+2. **Make a key pair** on any computer with Node.js: `npx web-push generate-vapid-keys`. It prints a public key and a private key.
+3. **Public key into the app.** In [`js/config.js`](../js/config.js) add `VAPID_PUBLIC_KEY: "<public key>",` below the anon key. It is meant to be public.
+4. **Private key into Supabase, not the app.** **Edge Functions → Secrets**: add `VAPID_PUBLIC_KEY` (the same public key), `VAPID_PRIVATE_KEY` (the private key) and `HOOK_SECRET` (any long random text, for example from `openssl rand -hex 24`).
+5. **Deploy the function.** **Edge Functions → Deploy a new function → Via editor**, name it `notify`, paste [`functions/notify/index.ts`](functions/notify/index.ts), turn **off** "Enforce JWT verification" (the webhook signs in with `HOOK_SECRET` instead) and **Deploy**. With the CLI: `supabase functions deploy notify --no-verify-jwt`.
+6. **Two webhooks.** **Database → Webhooks → Create a new hook**, twice:
+   - Name `chat_alert`, table `messages`, event **Insert**, type **Supabase Edge Functions**, function `notify`, add an HTTP header `x-hook-secret` with your `HOOK_SECRET`.
+   - Name `care_alert`, the same but with table `player_marks`.
+7. **Each coach turns alerts on** in the app: **Me → Alerts → Turn on**, and allows notifications.
+   - **Android (Chrome):** works in the browser or from the home screen.
+   - **iPhone (iOS 16.4 or later):** first add Khelum Huddle to the Home Screen (Safari → Share → Add to Home Screen), open it from there, then turn alerts on. Safari tabs cannot receive alerts.
+
+If alerts do not arrive, open **Edge Functions → notify → Logs**: `not_allowed` means the header does not match `HOOK_SECRET`; `not_configured` means a VAPID secret is missing.
+
 ## How people join
 
 - **Admin** creates a programme (for example *Winter MCFC Program TNA*) and invites its **driver** by email.
@@ -90,7 +108,7 @@ Voice typing uses the phone's own speech service (Chrome or Safari), so speech g
 |---|---|---|
 | Admin | Everything | Everything, including creating programmes and drivers |
 | Driver | All grids, players, sessions and notes in their programme | Grids, calendars, coaches (invite, assign, release) |
-| Grid coach | Their own grids' players, sessions and notes; programme chat | Their grids: players, attendance, plans, notes, session type |
+| Grid coach | Their own grids' players, sessions and notes; programme chat | Their grids: players, attendance, plans, notes, stars and moons, session type |
 
 ## Backups
 

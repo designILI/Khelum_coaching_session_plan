@@ -24,6 +24,7 @@ const cap = s => s ? s[0].toUpperCase() + s.slice(1) : "";
 
 // ---------- icons: simple line drawings, 24 x 24 ----------
 const ICONS = {
+  bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
   moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
   home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
   users: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.2c2.9.2 5 2.6 5 5.8"/>',
@@ -349,6 +350,7 @@ function homeScreen() {
     h += `<a class="pstrip" href="#/progs">${ico("flag")}<b>Programmes</b>${["running", "upcoming", "past", "archived"].filter(n).map(k => `<span style="--c:${PSTAT[k][1]}">${n(k)} ${PSTAT[k][0].toLowerCase()}</span>`).join("") || `<span style="--c:var(--mute)">none yet</span>`}<span class="chev">›</span></a>`;
   }
   if (nx) h += nextCard(nx) + `<p class="remind">${ico("bulb")}<span><b>Coach reminder:</b> ${esc(dayPick(CC.coach.during))}</span></p>`;
+  h += careSection();
   const myRoles = (DB.program_roles || []).filter(r => r.user_id === ME.id && !r.done).sort((a, b) => (a.due || "9").localeCompare(b.due || "9"));
   if (myRoles.length) h += `${hd("flag", "My roles", "var(--berry)", "h2", "sh")}<ul class="plist roles card">${myRoles.map(r => roleRow(r, true)).join("")}</ul>`;
   if (myGroups().length || !progs.some(x => isDriver(x.id))) {
@@ -761,8 +763,8 @@ function groupScreen(gid, tab = "sessions") {
       ${n > g.max_players ? `<p class="warn">${n} players, over the maximum of ${g.max_players}.</p>` : ""}
       ${ps.length ? `<ul class="plist">${ps.map(p => {
         const done = sessionsOf(gid).filter(s => s.status === "done"), came = done.filter(s => (s.attendance || {})[p.id]).length;
-        const notes = DB.player_notes.filter(x => x.player_id === p.id).length;
-        return `<li><a class="grow pl" href="#/pl/${p.id}"><span class="av ${p.gender}">${esc(p.full_name.split(" ").map(w => w[0]).join("").slice(0, 2))}</span><span class="grow"><b>${esc(p.full_name)}</b><small>${PGENDER[p.gender]} · came ${came}/${done.length}${notes ? ` · ${notes} note${notes > 1 ? "s" : ""}` : ""}</small></span><span class="chev">›</span></a></li>`;
+        const notes = DB.player_notes.filter(x => x.player_id === p.id).length, c = ed ? careOf(p.id) : null;
+        return `<li><a class="grow pl" href="#/pl/${p.id}"><span class="av ${p.gender}">${esc(p.full_name.split(" ").map(w => w[0]).join("").slice(0, 2))}</span><span class="grow"><b>${esc(p.full_name)}</b><small>${PGENDER[p.gender]} · came ${came}/${done.length}${notes ? ` · ${notes} note${notes > 1 ? "s" : ""}` : ""}</small></span>${c ? `<span class="mkmini">${c.stars.length ? `<span class="star">${ico("star")}${c.stars.length}</span>` : ""}${c.moons ? `<span class="moon ${c.need || ""}">${ico("moon")}${c.moons}</span>` : ""}</span>` : ""}<span class="chev">›</span></a></li>`;
       }).join("")}</ul>` : empty("No players yet. Upload a CSV file with each player's full name and gender, or add them one by one.", ed ? `<div class="acts"><button class="btn go" data-act="addPlayer" data-gid="${gid}">${ico("plus")}Add a player</button><button class="btn" data-act="csvTemplate">${ico("file")}Sample CSV</button></div>` : "")}`;
   } else if (tab === "info") {
     const cs = coachesOf(gid), drv = isDriver(g.program_id);
@@ -838,7 +840,7 @@ function sessionScreen(sid) {
     <ul class="att">${ps.map(x => {
       const note = DB.player_notes.find(nt => nt.player_id === x.id && nt.date === s.date);
       return `<li><label><input type="checkbox" data-act="mark" data-sid="${sid}" data-pid="${x.id}" ${att[x.id] ? "checked" : ""} ${ed ? "" : "disabled"}><span>${esc(x.full_name)}</span></label>
-        ${ed ? `<button class="nb ${note ? "has" : ""}" data-act="pnote" data-sid="${sid}" data-pid="${x.id}" aria-label="Note on ${esc(x.full_name)}" title="${note ? esc(note.note) : "Add a note"}">${ico(note ? "edit" : "plus")}Note</button>` : ""}</li>`;
+        ${ed ? `${["star", "moon"].map(k => { const m = markOn(x.id, sid, k); return `<button class="mk ${k} ${m ? "on" : ""}" data-act="markKid" data-k="${k}" data-sid="${sid}" data-pid="${x.id}" aria-pressed="${!!m}" aria-label="${k === "star" ? "Star" : "Moon"} for ${esc(x.full_name)}" title="${k === "star" ? (m ? "Star: " + esc((m.tags || []).map(t => STAR_TAGS[t]).join(", ") || "given") : "Give a star") : (m ? "Moon noted" : "Not their best day")}">${ico(k)}</button>`; }).join("")}<button class="nb ${note ? "has" : ""}" data-act="pnote" data-sid="${sid}" data-pid="${x.id}" aria-label="Note on ${esc(x.full_name)}" title="${note ? esc(note.note) : "Add a note"}">${ico(note ? "edit" : "plus")}Note</button>` : ""}</li>`;
     }).join("")}</ul>` : empty(`No players in this grid yet.`, ed ? `<a class="btn" href="#/g/${g.id}/players">${ico("plus")}Add players</a>` : "")}</section>`;
 
   // notes + finish
@@ -1082,8 +1084,9 @@ const cornerRow = c => `<div class="corners">${CC.corners.filter(x => c[x.id]).m
 const momentsFor = stage => ["U6", "U8", "U10"].includes(stage) ? CC.moments.two : CC.moments.four;
 const dayPick = (list, salt = 0) => list.length ? list[(Math.floor(Date.now() / 864e5) + salt) % list.length] : "";
 // the big-text card a coach shows players in the huddle
-function huddleCard(cue, title) {
+function huddleCard(cue, title, stars) {
   modal(`<div class="huddle"><p class="hk">${esc(title || "Today's challenge")}</p><p class="hcue">“${esc(cue)}”</p>
+    ${stars && stars.length ? `<div class="hstars"><p class="hk">${ico("star")}Today's stars</p>${stars.map(({ m, p }) => `<span><b>${esc(p.full_name.split(" ")[0])}</b>${(m.tags || []).length ? `<small>${esc(m.tags.map(t => STAR_TAGS[t] || t).join(" · "))}</small>` : ""}</span>`).join("")}</div>` : ""}
     <ul>${CC.players.map(x => { const c = CC.corners.find(k => k.id === x.corner) || {}; return `<li style="--c:${c.c}">${ico(c.icon || "star")}<span>${esc(x.text)}</span></li>`; }).join("")}</ul>
     <button class="btn go" data-act="closeDlg">${ico("check")}Let's play</button></div>`);
 }
@@ -1236,7 +1239,7 @@ function fxToDraft(s) {
   dropDraft(s.id); DRAFT = { sid: s.id, p, ai: null }; keepDraft(); go(`#/plan/${s.id}/review`);
 }
 const PA3 = {
-  huddle(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid), p = s.plan; huddleCard((p && p.cue) || (p && p.today) || dayPick(CC.players.map(x => x.text)), p && p.cue ? "Today's challenge" : "Remember"); },
+  huddle(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid), p = s.plan; huddleCard((p && p.cue) || (p && p.today) || dayPick(CC.players.map(x => x.text)), p && p.cue ? "Today's challenge" : "Remember", starsToday(s.id)); },
   closeDlg() { closeModal(); },
   fxLib(el) { if (!FX || FX.key !== "lib") fxStart("lib"); if (FX.area !== el.dataset.v) { FX.area = el.dataset.v; FX.pid = ""; } go("#/fix/lib/see"); },
   fxArea(el) { if (FX.area !== el.dataset.v) { FX.area = el.dataset.v; FX.pid = ""; } go(`#/fix/${FX.key}/see`); },
@@ -1397,6 +1400,7 @@ function playerScreen(id) {
   const notes = DB.player_notes.filter(x => x.player_id === id).sort((a, b) => b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at));
   view.innerHTML = `${back(`#/g/${g.id}/players`, g.name || "Players")}<div class="row"><div><h1>${esc(p.full_name)}</h1><p class="mute">${PGENDER[p.gender]} · ${esc(g.name)}</p></div>${ed ? `<button class="btn sm" data-act="editPlayer" data-id="${id}">${ico("edit")}Edit</button>` : ""}</div>
     <div class="kpis"><div class="kpi"><b>${came.length}<small>/${done.length}</small></b><span>sessions attended</span></div><div class="kpi"><b>${done.length ? Math.round(100 * came.length / done.length) + "%" : "–"}</b><span>attendance</span></div><div class="kpi"><b>${notes.length}</b><span>notes</span></div></div>
+    ${ed ? marksPanel(p, ed) : ""}
     <section class="panel">${hd("edit", "Notes", "var(--amber)")}${ed ? `<form id="nf" class="nf"><div class="row2"><input type="date" id="nd" value="${today()}" required><span></span></div><textarea id="nt" required placeholder="How did ${esc(p.full_name.split(" ")[0])} do today?"></textarea><div class="acts"><button class="btn go">${ico("plus")}Add note</button></div></form>` : ""}
     <ul class="notes">${notes.map(n => `<li><small>${esc(nice(n.date))} · ${esc(nameOf(n.author_id))}</small><p>${esc(n.note)}</p>${ed ? `<button class="lnk" data-act="delNote" data-id="${n.id}">Delete</button>` : ""}</li>`).join("") || `<li class="mute">No notes yet.</li>`}</ul></section>
     <section class="panel">${hd("present", "Attendance", "var(--pitch)")}<div class="dots">${done.map(s => `<a href="#/s/${s.id}" class="dot ${(s.attendance || {})[p.id] ? "on" : ""}" title="${esc(nice(s.date))}: ${(s.attendance || {})[p.id] ? "here" : "absent"}"></a>`).join("") || `<span class="mute">No sessions done yet.</span>`}</div></section>`;
@@ -1499,12 +1503,13 @@ function libForm() {
 function chatListScreen() {
   const progs = myPrograms();
   if (progs.length === 1) return go(`#/chat/${progs[0].id}`);
-  view.innerHTML = `${hd("chat", "Chat", "var(--berry)", "h1")}<p class="mute">One chat per programme, for everyone in it.</p>${progs.map(p => `<a class="srow" href="#/chat/${p.id}"><span class="what"><b>${esc(p.name)}</b><small>${DB.program_members.filter(m => m.program_id === p.id).length} people</small></span><span class="chev">›</span></a>`).join("") || empty("You are not in a programme yet.")}`;
+  view.innerHTML = `${hd("chat", "Chat", "var(--berry)", "h1")}<p class="mute">One chat per programme, for everyone in it.</p>${progs.map(p => `<a class="srow" href="#/chat/${p.id}"><span class="what"><b>${esc(p.name)}</b><small>${DB.program_members.filter(m => m.program_id === p.id).length} people</small></span><span class="ubadge" data-unread="${p.id}" ${UNREAD[p.id] ? "" : "hidden"}>${UNREAD[p.id] || ""}</span><span class="chev">›</span></a>`).join("") || empty("You are not in a programme yet.")}`;
 }
 async function chatScreen(pid) {
   const pr = program(pid); if (!pr) return notFound();
   const multi = myPrograms().length > 1;
   view.innerHTML = `<div class="chat">${multi ? back("#/chat", "Chats") : ""}<div class="row"><h1>${esc(pr.name)}</h1><span class="mute small">${DB.program_members.filter(m => m.program_id === pid).length} people</span></div>
+    ${alertState() === "off" && localStorage.getItem("hub.alerts.ask") !== "no" ? `<p class="alertbar">${ico("bell")}<span>Get a ping on your phone for new messages.</span><button class="btn sm go" data-act="alertsOn">Turn on</button><button class="lnk" data-act="chatAlertsNo">Not now</button></p>` : ""}
     <div class="msgs" id="msgs" aria-live="polite"><p class="mute">Loading…</p></div>
     <form class="composer" id="cmp"><label class="att1" title="Attach a photo, PDF or video"><input type="file" id="cfile" accept="image/*,video/*,application/pdf">${ico("clip")}<span class="sr">Attach</span></label>
       <textarea id="ctext" rows="1" placeholder="Message" aria-label="Message"></textarea><button class="btn go ib" id="csend" aria-label="Send">${ico("send")}</button></form><p class="small mute" id="cpend"></p></div>`;
@@ -1523,9 +1528,9 @@ async function chatScreen(pid) {
   };
   try { msgs = (await API.chatList(pid)).filter(m => !PENDING_DEL[m.id]); } catch (e) { box.innerHTML = `<p class="warn">${esc(e.message || "Chat needs a connection.")}</p>`; }
   if (ROUTE[0] !== "chat") return;
-  draw();
+  draw(); markRead(pid, msgs.length ? msgs[msgs.length - 1].created_at : "");
   if (chatOff) chatOff();
-  chatOff = API.chatSubscribe(pid, m => { if (!msgs.some(x => x.id === m.id)) { msgs.push(m); draw(); } });
+  chatOff = API.chatSubscribe(pid, m => { if (!msgs.some(x => x.id === m.id)) { msgs.push(m); draw(); } if (!document.hidden) markRead(pid, m.created_at); });
   chatScreen.del = id => { msgs = msgs.filter(m => m.id !== id); draw(); };
   const fileIn = $("#cfile"), ta = $("#ctext");
   fileIn.onchange = () => { $("#cpend").textContent = fileIn.files[0] ? `Attached: ${fileIn.files[0].name} (${sizeOf(fileIn.files[0].size)})` : ""; };
@@ -1545,6 +1550,215 @@ async function chatScreen(pid) {
   };
 }
 
+// ---------- unread chat and phone alerts ----------
+// what this person last read in each programme's chat stays on this phone
+const readKey = () => "hub.read." + ME.id;
+const readMap = () => { try { return JSON.parse(localStorage.getItem(readKey())) || {}; } catch { return {}; } };
+// first time on a phone: messages from the last three days count as new
+const lastRead = pid => readMap()[pid] || new Date(Date.now() - 3 * 864e5).toISOString();
+let UNREAD = {}, inboxOff = null;
+function markRead(pid, at) {
+  const m = readMap(); m[pid] = [new Date().toISOString(), at || "", m[pid] || ""].sort().pop();
+  localStorage.setItem(readKey(), JSON.stringify(m)); UNREAD[pid] = 0; drawBadges();
+}
+const unreadTotal = () => Object.values(UNREAD).reduce((a, b) => a + (b || 0), 0);
+async function checkUnread() {
+  if (!ME || !DB) return;
+  const progs = myPrograms(); if (!progs.length) { UNREAD = {}; return drawBadges(); }
+  const since = progs.map(p => lastRead(p.id)).sort()[0];
+  let list; try { list = await API.chatRecent(progs.map(p => p.id), since); } catch { return; }
+  const next = {}; progs.forEach(p => { next[p.id] = list.filter(m => m.program_id === p.id && m.user_id !== ME.id && m.created_at > lastRead(p.id)).length; });
+  // the chat open on screen is being read right now
+  if (ROUTE[0] === "chat" && ROUTE[1] && !document.hidden) next[ROUTE[1]] = 0;
+  UNREAD = next; drawBadges();
+}
+function badgeOn(a, n, label, dot) {
+  if (!a) return;
+  let b = $(".tbadge", a);
+  if (!n) { if (b) b.remove(); a.removeAttribute("aria-label"); return; }
+  if (!b) { b = document.createElement("span"); a.append(b); }
+  b.className = "tbadge" + (dot ? " dot" : ""); b.textContent = dot ? "" : n > 99 ? "99+" : n; b.setAttribute("aria-hidden", "true");
+  a.setAttribute("aria-label", label);
+}
+function drawBadges() {
+  if (!ME || !DB) return;
+  const n = unreadTotal(), care = careList().length;
+  badgeOn($('#tabs a[data-tab="chat"]'), n, `Chat, ${n} unread`);
+  badgeOn($('#tabs a[data-tab="home"]'), care, `Home, ${care} ${care === 1 ? "player needs" : "players need"} a check-in`, true);
+  $$("[data-unread]").forEach(el => { const k = UNREAD[el.dataset.unread] || 0; el.hidden = !k; el.textContent = k > 99 ? "99+" : k; });
+  // the number on the app icon, where the phone supports it
+  try { if (navigator.setAppBadge) (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {}); } catch {}
+}
+function startInbox() {
+  if (inboxOff) inboxOff();
+  inboxOff = API.inboxSubscribe(ev => {
+    if (ev.chat) onMessage(ev.chat);
+    if (ev.mark) onMarkIn(ev.mark);
+  });
+}
+function onMessage(m) {
+  if (!ME || m.user_id === ME.id) return;
+  if (ROUTE[0] === "chat" && ROUTE[1] === m.program_id && !document.hidden) return; // the open chat shows it
+  UNREAD[m.program_id] = (UNREAD[m.program_id] || 0) + 1; drawBadges();
+  const pr = program(m.program_id), who = nameOf(m.user_id).split(" ")[0], text = m.body ? m.body.replace(/\s+/g, " ").slice(0, 140) : "sent a file";
+  if (document.hidden) localAlert(pr ? pr.name : "Khelum Huddle", `${who}: ${text}`, `#/chat/${m.program_id}`, "chat-" + m.id);
+  else toast(`${who} in ${pr ? pr.name : "chat"}: ${text}`, 4500);
+}
+// a star or moon another coach just gave: keep the copy fresh and say when a player now needs a follow-up
+function onMarkIn(m) {
+  if (!ME || m.author_id === ME.id || (DB.player_marks || []).some(x => x.id === m.id) || !canEdit(m.group_id)) return;
+  const before = careOf(m.player_id).need;
+  API.mirror("player_marks", m); DB = API.cached();
+  const after = careOf(m.player_id).need, g = group(m.group_id) || {};
+  drawBadges();
+  if (after && after !== before) {
+    const c = CARE[after];
+    // the lock screen names the grid, never the child
+    if (document.hidden) localAlert(c.title, `A player in ${g.name || "your grid"} ${c.why}.`, `#/pl/${m.player_id}`, "care-" + m.player_id);
+    else toast(`${c.title}: ${(DB.players.find(p => p.id === m.player_id) || {}).full_name || "a player"}`, 6000);
+  }
+  if (["home", "pl", "s", "g"].includes(ROUTE[0]) && !$("#dlg").open && !document.activeElement.matches("textarea,input")) render();
+}
+async function localAlert(title, body, url, tag) {
+  if (!("Notification" in window) || Notification.permission !== "granted" || localStorage.getItem("hub.alerts") === "off") return;
+  try {
+    const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
+    const o = { body, tag, data: { url }, icon: "icons/icon-192.png", badge: "icons/icon-192.png" };
+    if (reg) await reg.showNotification(title, o); else { const n = new Notification(title, o); n.onclick = () => { focus(); location.hash = url; n.close(); }; }
+  } catch {}
+}
+if (navigator.serviceWorker) navigator.serviceWorker.addEventListener("message", e => { if (e.data && e.data.go) location.hash = e.data.go; });
+
+const VAPID = () => (window.HUB_CONFIG || {}).VAPID_PUBLIC_KEY || "";
+const b64key = s => { const p = (s + "=".repeat((4 - s.length % 4) % 4)).replace(/-/g, "+").replace(/_/g, "/"); return Uint8Array.from(atob(p), c => c.charCodeAt(0)); };
+const isIOS = () => /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+// "on", "off", "blocked", or "nosupport" (for example an iPhone browser tab: iOS alerts need the Home Screen app)
+const alertState = () => !("Notification" in window) ? "nosupport" : Notification.permission === "denied" ? "blocked" : Notification.permission === "granted" && localStorage.getItem("hub.alerts") !== "off" ? "on" : "off";
+async function pushReg() {
+  if (API.mode !== "live" || !VAPID() || !("PushManager" in window) || !navigator.serviceWorker) return null;
+  const reg = await navigator.serviceWorker.getRegistration(); return reg && reg.pushManager ? reg : null;
+}
+// keep this phone's push subscription saved; quiet, so it can run at every start
+async function pushSync() {
+  if (alertState() !== "on") return;
+  try { const reg = await pushReg(); if (!reg) return; let sub = await reg.pushManager.getSubscription(); if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64key(VAPID()) }); await API.pushSave(sub.toJSON()); } catch (e) { console.warn("push", e); }
+}
+async function pushOff() {
+  try { const reg = await pushReg(); const sub = reg && await reg.pushManager.getSubscription(); if (sub) { await API.pushDrop(sub.endpoint); await sub.unsubscribe(); } } catch {}
+}
+function alertsPanel() {
+  const st = alertState();
+  const msg = { on: `You get a ping for new chat messages and when a player needs a check-in.${API.mode === "live" && !VAPID() ? " For now only while the app is open or in the background; your admin can turn on alerts for a closed app (supabase/SETUP.md, step 8)." : ""}`,
+    off: "Get a ping on this phone for new chat messages and when a player needs a check-in.",
+    blocked: "Notifications are blocked for this app. Allow them in your phone's settings for this site, then come back.",
+    nosupport: isIOS() && !standalone() ? "On iPhone, first add Khelum Huddle to your Home Screen (Share → Add to Home Screen), open it from there, then turn alerts on." : "This browser cannot show notifications." }[st];
+  return `<section class="panel" id="alerts">${hd("bell", "Alerts", "var(--berry)")}<p class="small ${st === "on" ? "" : "mute"}">${st === "on" ? `<span class="st done">${ico("check")}On</span> ` : ""}${esc(msg)}</p>
+    <div class="acts0">${st === "off" ? `<button class="btn go" data-act="alertsOn">${ico("bell")}Turn on</button>` : st === "on" ? `<button class="btn" data-act="alertsTest">${ico("bell")}Send a test</button><button class="btn" data-act="alertsOff">Turn off</button>` : ""}</div></section>`;
+}
+
+// ---------- stars and moons ----------
+// a star: a good day, for skill and for how they behaved. A moon: not their best day. Only coaches and drivers see moons.
+const STAR_TAGS = { skill: "Skill", effort: "Effort", leadership: "Leadership", communication: "Communication", teamwork: "Teamwork", kindness: "Kindness" };
+const MOON_TAGS = { tired: "Low energy", upset: "Upset or sad", alone: "Left out", behaviour: "Behaviour", hurt: "Hurt or unwell", unsure: "Not sure why" };
+const CARE = {
+  checkin: { title: "Time for a check-in", short: "Check in one-on-one", icon: "hello", n: 3, why: "has had 3 tough days", done: "I checked in",
+    tips: ["Pick a calm moment before or after the session, where other adults can still see you both.", "Start with something good: “I liked how you … today.”", "Ask, then listen: “How is football feeling for you at the moment?” “Is anything making it harder?”", "Agree one small thing together: a job in the next game, a friend to pair with, a goal for next time.", "Write a short note afterwards so the next coach knows."] },
+  parents: { title: "Time to talk to parents", short: "Talk to the parents", icon: "users", n: 5, why: "has had 5 tough days", done: "I talked to the parents",
+    tips: ["Ask for a short chat at pick-up or by phone; bring the driver or another coach if you can.", "Share what you saw, not labels: “For a few sessions he has seemed tired and quiet.”", "Ask what they notice at home or school, and listen more than you talk.", "Agree one thing each side will try, and when you will talk again.", "Write a short note afterwards. It stays private to coaches."] },
+};
+const marksOf = pid => (DB.player_marks || []).filter(m => m.player_id === pid).sort((a, b) => a.created_at.localeCompare(b.created_at));
+// 3 moons since the last follow-up of any kind: check in one-on-one. 5 since the last talk with parents: talk to the parents.
+function careOf(pid) {
+  const ms = marksOf(pid); let sinceAny = 0, moons = 0, last = null;
+  ms.forEach(m => { if (m.kind === "moon") { sinceAny++; moons++; } else if (m.kind === "checkin") { sinceAny = 0; last = m; } else if (m.kind === "parents") { sinceAny = 0; moons = 0; last = m; } });
+  return { moons, sinceAny, last, need: moons >= 5 ? "parents" : sinceAny >= 3 ? "checkin" : null, stars: ms.filter(m => m.kind === "star"), all: ms };
+}
+// players in grids I look after who need a follow-up now
+const careList = () => (DB.players || []).filter(p => canEdit(p.group_id) && liveGroup(p.group_id)).map(p => ({ p, c: careOf(p.id) })).filter(x => x.c.need).sort((a, b) => (a.c.need === "parents" ? 0 : 1) - (b.c.need === "parents" ? 0 : 1));
+const markOn = (pid, sid, kind) => (DB.player_marks || []).find(m => m.player_id === pid && m.session_id === sid && m.kind === kind);
+const moonDots = n => `<span class="moons" title="${n} of 5">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= n ? "on" : ""} ${i === 3 || i === 5 ? "step" : ""}"></i>`).join("")}</span>`;
+const starTally = stars => { const t = {}; stars.forEach(s => (s.tags.length ? s.tags : ["star"]).forEach(k => t[k] = (t[k] || 0) + 1)); return t; };
+function careBanner(p, c) {
+  const k = CARE[c.need];
+  return `<div class="care ${c.need}"><p><b>${ico(k.icon)}${esc(k.short)}</b>. ${esc(p.full_name.split(" ")[0])} ${esc(k.why)} since ${c.last ? "the last follow-up" : "you started noting them"}.</p>
+    <details><summary>How to do it well</summary><ul>${k.tips.map(t => `<li>${esc(t)}</li>`).join("")}</ul><p class="small">If you think a child may be at risk, do not wait for moons: tell your safeguarding lead today. <a href="#/guide/safe">Keeping children safe</a></p></details>
+    <div class="acts0"><button class="btn sm go" data-act="careDone" data-pid="${p.id}" data-k="${c.need}">${ico("check")}${esc(k.done)}</button>${c.need === "parents" ? "" : `<button class="btn sm" data-act="careDone" data-pid="${p.id}" data-k="parents">I talked to the parents</button>`}</div></div>`;
+}
+function marksPanel(p, ed) {
+  const c = careOf(p.id), tally = starTally(c.stars), first = esc(p.full_name.split(" ")[0]);
+  const row = m => {
+    const k = m.kind, tags = (m.tags || []).map(t => (k === "star" ? STAR_TAGS : MOON_TAGS)[t] || t);
+    const label = k === "star" ? "Star" : k === "moon" ? "Moon" : k === "checkin" ? "Checked in" : "Talked to parents";
+    return `<li class="mk-${k}"><span class="mki">${ico(k === "star" ? "star" : k === "moon" ? "moon" : k === "checkin" ? "hello" : "users")}</span><div class="grow"><small>${esc(nice(m.date))} · ${esc(nameOf(m.author_id))}</small><p><b>${label}</b>${tags.length ? ` · ${esc(tags.join(", "))}` : ""}</p>${m.note ? `<p>${esc(m.note)}</p>` : ""}</div>${ed ? `<button class="lnk" data-act="delMark" data-id="${m.id}">Delete</button>` : ""}</li>`;
+  };
+  return `<section class="panel" id="marks">${hd("star", "Stars and moons", "var(--amber)")}
+    ${c.need ? careBanner(p, c) : ""}
+    <div class="mkline"><span class="mkstat star">${ico("star")}<b>${c.stars.length}</b> star${c.stars.length === 1 ? "" : "s"}</span><span class="mkstat moon">${ico("moon")}${moonDots(c.moons)}<small>${c.moons} moon${c.moons === 1 ? "" : "s"}${c.last ? " since the last talk with parents" : ""}</small></span></div>
+    ${Object.keys(tally).length ? `<p class="tally">${Object.entries(tally).sort((a, b) => b[1] - a[1]).map(([t, n]) => `<span class="tag">${esc(STAR_TAGS[t] || "Star")} ×${n}</span>`).join("")}</p>` : ""}
+    <p class="small mute">Give stars and moons from each session's attendance list. 3 moons: check in with ${first} one-on-one. 5 moons: talk to the parents. Moons are only for coaches and drivers.</p>
+    ${c.all.length ? `<ul class="mklist">${c.all.slice().reverse().slice(0, 30).map(row).join("")}</ul>` : ""}</section>`;
+}
+function careSection() {
+  const list = careList(); if (!list.length) return "";
+  return `${hd("heart", "Check on", "var(--berry)", "h2", "sh")}${list.map(({ p, c }) => `<a class="srow carerow ${c.need}" href="#/pl/${p.id}"><span class="mkb">${ico("moon")}</span><span class="what"><b>${esc(p.full_name)}</b><small>${esc((group(p.group_id) || {}).name || "")} · ${c.need === "parents" ? c.moons : c.sinceAny} moons · ${esc(CARE[c.need].short)}</small></span><span class="chev">›</span></a>`).join("")}`;
+}
+// today's stars for the huddle: never moons
+const starsToday = sid => (DB.player_marks || []).filter(m => m.session_id === sid && m.kind === "star").map(m => ({ m, p: DB.players.find(x => x.id === m.player_id) })).filter(x => x.p);
+function markDialog(kind, s, pl) {
+  const old = markOn(pl.id, s.id, kind), first = pl.full_name.split(" ")[0], star = kind === "star";
+  const c = careOf(pl.id), n = c.moons + (old ? 0 : 1);
+  modal(`<form id="mkf">${dhead(`${star ? "Star" : "Moon"} for ${first}`, star ? "What did they do well today? Pick any." : "Not their best day. Only coaches and drivers see moons.")}
+    ${chips("mkTags", star ? STAR_TAGS : MOON_TAGS, null, true, null, `aria-label="${star ? "Why a star" : "What you noticed"}"`)}
+    <label class="l" for="mkn">${star ? "What did you see? (optional)" : "What happened? (optional)"}</label><textarea id="mkn" rows="2" placeholder="${star ? "Helped a new player find space" : "Quiet all session, sat out twice"}">${esc(old ? old.note : "")}</textarea>
+    ${star ? "" : `<p class="small mute">${moonDots(Math.min(5, n))} ${old ? `${c.moons} moons` : `This makes ${n} moon${n === 1 ? "" : "s"}`}${c.last ? " since the last talk with parents" : ""}. 3 moons: a one-on-one check-in. 5 moons: talk to the parents.</p>`}
+    <div class="acts"><button class="btn go">${ico(star ? "star" : "moon")}${old ? "Save" : star ? "Give star" : "Add moon"}</button>${old ? `<button type="button" class="btn danger" data-act="delMark" data-id="${old.id}">Remove</button>` : ""}</div></form>`, d => {
+    if (old) (old.tags || []).forEach(t => { const b = $(`.chip[data-v="${t}"]`, d); if (b) b.setAttribute("aria-pressed", "true"); });
+    $("#mkf", d).onsubmit = async e => {
+      e.preventDefault();
+      const row = { tags: chipVal(d, "mkTags"), note: $("#mkn", d).value.trim() };
+      const before = careOf(pl.id).need;
+      if (old) await save("player_marks", old.id, row);
+      else await add("player_marks", { player_id: pl.id, group_id: pl.group_id, session_id: s.id, date: s.date, kind, author_id: ME.id, ...row });
+      closeModal(); render();
+      const after = careOf(pl.id).need;
+      if (!star && after && after !== before) careDialog(pl, after);
+      else toast(star ? `Star for ${first}${row.tags.length ? `: ${row.tags.map(t => STAR_TAGS[t]).join(", ")}` : ""}` : `Moon noted for ${first}`);
+    };
+  });
+}
+function careDialog(pl, need) {
+  const k = CARE[need], first = pl.full_name.split(" ")[0];
+  modal(`${dhead(k.title, `${esc(first)} ${esc(k.why)}.`)}<ul class="fxhow">${k.tips.map(t => `<li>${esc(t)}</li>`).join("")}</ul>
+    <p class="small">If you think a child may be at risk, do not wait: tell your safeguarding lead today.</p>
+    <div class="acts"><a class="btn go" href="#/pl/${pl.id}" data-act="close">${ico("user")}Open ${esc(first)}'s page</a><button class="btn" data-act="close">Later</button></div>`);
+}
+const PA4 = {
+  markKid(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid), pl = DB.players.find(x => x.id === el.dataset.pid); if (s && pl) markDialog(el.dataset.k, s, pl); },
+  async delMark(el) { const m = (DB.player_marks || []).find(x => x.id === el.dataset.id); if (!m) return; await del("player_marks", m.id); closeModal(); render(); undoToast(`${cap(m.kind === "checkin" ? "check-in" : m.kind === "parents" ? "parent talk" : m.kind)} removed`, async () => { await add("player_marks", m); render(); }); },
+  careDone(el) {
+    const pl = DB.players.find(x => x.id === el.dataset.pid), kind = el.dataset.k, k = CARE[kind];
+    modal(`<form id="cdf">${dhead(k.done, esc(pl.full_name))}<label class="l" for="cdn">${kind === "parents" ? "What did you agree?" : "What did you talk about? What will you try?"}</label>
+      <textarea id="cdn" rows="3" placeholder="${kind === "parents" ? "Tired from exams; mum will check sleep; talk again in two weeks" : "Misses his friend who moved grid; pair him with Bibek"}"></textarea>
+      <label class="l" for="cdd">Date</label><input type="date" id="cdd" value="${today()}" required>
+      <p class="small mute">${kind === "parents" ? "This starts the moon count again." : "The next check-in comes after 3 more moons."} Only coaches and drivers see this.</p>
+      <div class="acts"><button class="btn go">${ico("check")}Save</button></div></form>`, d => $("#cdf", d).onsubmit = async e => {
+      e.preventDefault();
+      await add("player_marks", { player_id: pl.id, group_id: pl.group_id, date: $("#cdd", d).value, kind, tags: [], note: $("#cdn", d).value.trim(), author_id: ME.id });
+      closeModal(); render(); toast("Saved. Thank you for checking in.");
+    });
+  },
+  async alertsOn() {
+    if (alertState() === "nosupport") return render();
+    let r = Notification.permission; if (r !== "granted") r = await Notification.requestPermission();
+    if (r !== "granted") { render(); return toast("Notifications are blocked. Allow them in your phone's settings.", 6000); }
+    localStorage.setItem("hub.alerts", "on"); await pushSync(); render(); toast("Alerts on");
+  },
+  async alertsOff() { localStorage.setItem("hub.alerts", "off"); await pushOff(); render(); toast("Alerts off"); },
+  async alertsTest() { await localAlert("Khelum Huddle", "Alerts work on this phone.", "#/me", "test"); toast("Test sent. Check your notifications."); },
+  chatAlertsNo() { localStorage.setItem("hub.alerts.ask", "no"); const b = $(".alertbar"); if (b) b.remove(); },
+};
+
 // ---------- me ----------
 function meScreen() {
   const p = myProfile();
@@ -1556,6 +1770,7 @@ function meScreen() {
       <div class="acts"><button class="btn go">${ico("check")}Save</button><button type="button" class="btn" data-act="signOut">${ico("out")}${API.mode === "demo" ? "Switch person" : "Sign out"}</button></div></form></section>
     <section class="panel">${hd("moon", "Look", "var(--sky)")}<p class="mute small">Dark is easier on the eyes at evening sessions under floodlights.</p>
       <div class="look">${chips("theme", { evening: "Dark after 6 pm", auto: "Like my phone", light: "Light", dark: "Dark" }, localStorage.getItem("hub.theme") || "evening")}</div></section>
+    ${alertsPanel()}
     ${API.mode === "live" ? `<section class="panel">${hd("lock", "Password", "var(--amber)")}<form id="pwf"><p class="mute small">Set a password so you can sign in without waiting for an email.</p>
       <label class="l" for="np">New password (at least 8 characters)</label><input id="np" type="password" autocomplete="new-password" minlength="8" required>
       <div class="acts"><button class="btn">Save password</button></div></form></section>` : ""}
@@ -1579,10 +1794,11 @@ const A = {
   ...PA,
   ...PA2,
   ...PA3,
+  ...PA4,
   close: closeModal,
   async demoAs(el) { await API.signInAs(el.dataset.id); await start(); },
   async reload() { await refresh(true); render(); toast("Up to date"); },
-  async signOut() { if (API.mode !== "demo" && API.pending() && !confirmAsk(`${API.pending()} changes have not reached the server yet. Sign out anyway?`)) return; await API.signOut(); ME = null; location.hash = ""; await start(); },
+  async signOut() { if (API.mode !== "demo" && API.pending() && !confirmAsk(`${API.pending()} changes have not reached the server yet. Sign out anyway?`)) return; await pushOff(); if (inboxOff) { inboxOff(); inboxOff = null; } UNREAD = {}; try { navigator.clearAppBadge && navigator.clearAppBadge().catch(() => {}); } catch {} await API.signOut(); ME = null; location.hash = ""; await start(); },
   theme(c) { localStorage.setItem("hub.theme", c.dataset.v); window.applyTheme && window.applyTheme(); },
   async resetDemo() { if (!confirmAsk("Reset all demo data on this device?")) return; API.reset(); location.hash = ""; location.reload(); },
   async shareApp() { const url = location.href.split("#")[0]; if (navigator.share) navigator.share({ title: "Khelum Huddle", url }).catch(() => {}); else { await navigator.clipboard.writeText(url); toast("Link copied"); } },
@@ -1807,7 +2023,7 @@ function render() {
   setNav(); syncPill(); syncWho();
   const [r, a, b] = ROUTE, y = window.scrollY, same = render.last === location.hash;
   ({ home: homeScreen, groups: groupsScreen, p: () => programScreen(a, b), progs: programsScreen, g: () => groupScreen(a, b), s: () => sessionScreen(a), plan: () => planScreen(a, b), ai: () => aiScreen(a), fix: () => fixScreen(a, b), guide: guideScreen, pl: () => playerScreen(a), lib: libraryScreen, chat: () => a ? chatScreen(a) : chatListScreen(), me: meScreen }[r] || homeScreen)();
-  fillFiles(view);
+  fillFiles(view); drawBadges();
   if (same) window.scrollTo(0, y); else if (r === "s" && b === "att" && $("#att")) $("#att").scrollIntoView(); else window.scrollTo(0, 0);
   render.last = location.hash;
 }
@@ -1844,6 +2060,7 @@ async function start() {
   if (fromLink || /access_token|error_description/.test(location.hash)) history.replaceState(null, "", location.pathname + location.search + (ME ? "#/home" : ""));
   if (ME) { DB = API.cached(); if (API.mode === "live") { try { await API.acceptInvites(); } catch {} } await refresh(true); }
   render();
+  if (ME) { startInbox(); checkUnread(); pushSync(); }
 }
 window.addEventListener("hashchange", render);
 window.addEventListener("online", syncPill); window.addEventListener("offline", syncPill);
@@ -1852,6 +2069,11 @@ API.on(w => {
   if (w === "sync") syncPill();
   if (w === "signedout") { ME = null; render(); }
   if (w === "signedin" && !ME) start();
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden || !ME) return;
+  if (ROUTE[0] === "chat" && ROUTE[1]) markRead(ROUTE[1]);
+  checkUnread();
 });
 document.addEventListener("visibilitychange", () => { if (!document.hidden && ME && API.mode === "live" && ROUTE[0] !== "chat") refresh(true).then(() => { if (!$("#dlg").open && !document.activeElement.matches("textarea,input")) render(); }); });
 start();

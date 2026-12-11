@@ -54,6 +54,7 @@ Everything works offline. Changes are saved on the phone and sent when it is bac
 - `data/stages.js`: the age guide (U6 to U16+: game size, session length, focus, how to coach, what to avoid) and the "How we coach" presets for programmes, based on the US Youth Soccer Player Development Model
 - `data/concepts.js`: key ideas that remind coaches and players: the FA four corners, moments of the game (US Soccer), coach reminders before, during and after a session, keeping children safe, the Dutch session shape, and the player promises on the huddle card
 - `supabase/functions/plan-helper/`: the AI session helper (Supabase Edge Function)
+- `supabase/functions/notify/`: phone alerts (Web Push) for new chat messages and for players who need a check-in (3 moons) or a talk with parents (5 moons); set-up in `supabase/SETUP.md`, step 8
 - `js/api.js`: data layer: Supabase (live) or this device (demo), with offline queue
 - `js/config.js`: Supabase project URL and anon key (empty = demo mode)
 - `js/seed.js`: demo data
