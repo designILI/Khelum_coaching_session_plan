@@ -300,6 +300,7 @@ function liveBackend() {
       if (e.code === "off") e.message = "The AI helper is not switched on yet. Showing suggestions from the Khelum library.";
       throw e;
     }
+    if (data.result && data.web) data.result._web = data.web; // looked online: used, none, failed or off
     return data.result;
   };
   sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") emit("signedout"); if (ev === "SIGNED_IN") emit("signedin"); });
