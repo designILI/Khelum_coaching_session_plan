@@ -221,7 +221,19 @@ tr[data-href]{cursor:pointer}
 .blk ul,.blk ol{margin:6px 0 0;padding-left:22px}
 .blk li{margin:3px 0}
 .it{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;border-top:1px dashed var(--line);margin-top:6px}
-.it .how{flex-basis:100%;margin:0;color:var(--mute);font-size:14.5px}
+.it .how{flex-basis:100%;margin:0;color:var(--mute);font-size:14.5px;white-space:pre-line}
+/* fix a problem: one question per screen, big targets */
+.fxstep{display:flex;align-items:center;gap:6px;margin:4px 0 8px;font-size:14px;color:var(--mute)}.fxstep span{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:var(--soft);color:var(--mute);font-variant-numeric:tabular-nums}
+.fxstep span.now{background:var(--sel);color:#fff}.fxstep span.done{background:color-mix(in srgb,var(--pitch) 22%,var(--panel));color:var(--ink)}.fxstep b{margin-left:4px;color:var(--ink)}
+.fxareas{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}.fxareas .tile{min-height:120px}.fxareas.sm .tile{min-height:0;padding:12px}.fxareas.sm .tile b{font-size:17px}
+.fxlist{display:grid;gap:8px;margin:10px 0}
+.fxopt{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--panel);color:var(--ink);border:2px solid var(--line);border-radius:var(--r);padding:16px;font:inherit;font-size:17px;min-height:60px;cursor:pointer}
+.fxopt>span{flex:1}.fxopt svg{flex:none;color:var(--mute)}.fxopt:hover,.fxopt[aria-pressed=true]{border-color:var(--sel)}.fxopt:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.fxq{margin:6px 0 14px}.fxq .sh3{margin-bottom:6px}
+.stepper{display:flex;align-items:center;gap:14px}.stepper output{font:700 34px/1 "Barlow Condensed",sans-serif;min-width:56px;text-align:center;font-variant-numeric:tabular-nums}
+.fxsum{background:var(--soft);border-radius:var(--r);padding:12px 14px;margin:8px 0}.fxsum p{margin:4px 0}
+.blk>ul.asks{list-style:none;padding-left:0}ul.fxhow{margin:6px 0;padding-left:20px}ul.fxhow li{margin:3px 0}
+.fxlib{margin-bottom:14px}
 .it .asks{flex-basis:100%;margin:2px 0 0;padding:0;list-style:none}
 .it .asks li{display:flex;gap:6px;align-items:flex-start;font-size:14.5px;color:color-mix(in srgb,var(--grape) 70%,var(--shade))}
 .it .asks .i{margin-top:2px}
@@ -476,6 +488,8 @@ details.more>summary::before{content:"+";display:grid;place-items:center;width:2
 <script src="data/khelum.js"></script>
 <script src="data/activities.js"></script>
 <script src="data/topics.js"></script>
+<script src="data/problems.js"></script>
+<script src="data/stages.js"></script>
 <script src="lib/qrcode.js"></script>
 <script src="js/config.js"></script>
 <script src="js/seed.js"></script>

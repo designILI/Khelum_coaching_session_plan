@@ -121,7 +121,7 @@ const present = s => Object.values(s.attendance || {}).filter(Boolean).length;
 // ---------- library: built-in drills + items people uploaded ----------
 const custom = it => ({ id: "lib:" + it.id, title: it.title, kind: it.kind || "Technical", categories: it.categories || [], ages: it.ages || [], minutes: it.minutes || 15,
   equipment: it.equipment || [], instructions: it.instructions || [], coaching: it.coaching || [], progression: [], images: [], files: it.files || [], custom: true, row: it });
-const allActs = () => [...BUILT, ...DB.library_items.map(custom)];
+const allActs = () => [...BUILT, ...FXACTS, ...DB.library_items.map(custom)];
 const act = id => allActs().find(a => a.id === id);
 
 // ---------- session planner ----------
@@ -548,7 +548,7 @@ function programScreen(pid, tab = "overview") {
     if (mine.length) h += `<section class="panel">${hd("flag", "My roles here", "var(--berry)")}<ul class="plist roles">${mine.map(r => roleRow(r, false)).join("")}</ul></section>`;
     if (pr.description) h += `<p class="about">${esc(pr.description)}</p>`;
     const firstFull = Object.keys(GUIDE).find(k => (d[k] || []).length);
-    h += `<h2 class="sh">${ico("star")} How we coach</h2>` + Object.entries(GUIDE).map(([k, [label, icon, c]]) => {
+    h += `<div class="row"><h2 class="sh">${ico("star")} How we coach</h2>${drv ? `<button class="btn sm" data-act="pPreset" data-pid="${pid}">${ico("spark")}${firstFull ? "Use a model" : "Start from a model"}</button>` : ""}</div>` + Object.entries(GUIDE).map(([k, [label, icon, c]]) => {
       const list = d[k] || [];
       return fold(icon, label, `${list.length ? `<ol>${list.map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : `<p class="mute small">Not set yet.</p>`}${drv ? `<button class="btn sm" data-act="pList" data-pid="${pid}" data-k="${k}">${ico(list.length ? "edit" : "plus")}${list.length ? "Edit" : "Add"}</button>` : ""}`, k === firstFull, c, `<span class="cnt">${list.length || ""}</span>`);
     }).join("");
@@ -819,11 +819,12 @@ function sessionScreen(sid) {
   h += `<section class="panel"><div class="row">${hd("list", "Plan", "var(--grape)")}${has ? `<span class="mute small">${ico("clock")} ${planMinutes(p)} min</span>` : ""}</div>`;
   if (!has) {
     h += ed ? `<div class="tiles">
+        <a class="tile" style="--c:var(--cone)" href="#/fix/${sid}/area"><span class="badge">${ico("target")}</span><b>Fix a problem</b><small>Answer a few questions. Get a plan that fits your group.</small></a>
         <a class="tile" style="--c:var(--grape)" href="#/ai/${sid}"><span class="badge">${ico("spark")}</span><b>Plan with the helper</b><small>Talk or type what you want. It suggests, you decide.</small></a>
         <button class="tile" style="--c:var(--pitch)" data-act="pNew" data-sid="${sid}"><span class="badge">${ico("list")}</span><b>Step by step</b><small>Focus, points, activities, questions.</small></button>
         <label class="tile" style="--c:var(--sky)"><input type="file" class="sr" accept="image/*,application/pdf" multiple data-act="planFiles" data-sid="${sid}"><span class="badge">${ico("camera")}</span><b>Photo or PDF</b><small>Of a plan written on paper.</small></label></div>` : `<p class="mute">No plan yet.</p>`;
   } else {
-    h += planView(p) + (ed ? `<div class="acts"><button class="btn go" data-act="pEdit" data-sid="${sid}">${ico("edit")}Edit plan</button><a class="btn" href="#/ai/${sid}">${ico("spark")}Helper</a></div>` : "");
+    h += planView(p) + (ed ? `<div class="acts"><button class="btn go" data-act="pEdit" data-sid="${sid}">${ico("edit")}Edit plan</button><a class="btn" href="#/fix/${sid}/area">${ico("target")}Fix a problem</a><a class="btn" href="#/ai/${sid}">${ico("spark")}Helper</a></div>` : "");
   }
   const files = s.attachments || [];
   if (files.length || (ed && has)) h += `<h3 class="sh3">${ico("camera")} Photos and PDFs</h3><div class="files">${files.map((f, i) => `<div class="fbox">${fileView(f)}${ed ? `<button class="x sm" data-act="rmFile" data-sid="${sid}" data-i="${i}" aria-label="Remove ${esc(f.name)}">${ico("x")}</button>` : ""}</div>`).join("")}
@@ -1065,6 +1066,177 @@ function draftFrom(s, H, r, source) {
   const marks = source === "ai" ? uniq([...p.points, ...p.warm.map(x => x.title), ...p.core.map(x => x.title), ...p.warm.concat(p.core).flatMap(x => x.ask), ...p.questions, p.takeaway]) : [];
   return { sid: s.id, p, ai: { source, marks, points: source === "ai" ? H.points : [] } };
 }
+// ---------- Fix a problem: the app asks, the coach answers, the plan fits the group ----------
+// Data: data/problems.js (what coaches see and what to try) and data/stages.js (what each age needs).
+const PB = window.KHELUM_PROBLEMS || { areas: [], problems: [], acts: {} }, ST = window.KHELUM_STAGES || { bands: [], method: [], presets: [] };
+const LIBAGE = { U6: "U8", U8: "U8", U10: "U10", U12: "U12", U14: "U13", U16: "U13" };
+const problemOf = id => PB.problems.find(p => p.id === id);
+const areaOf = id => PB.areas.find(a => a.id === id);
+const band = id => ST.bands.find(b => b.id === id) || ST.bands[2];
+// the youngest age in the grid decides the stage
+const stageOf = ageGroup => { const y = agesOf({ age_group: ageGroup }).map(a => ({ U6: "U6", U8: "U8", U10: "U10", U12: "U12", U13: "U12", U14: "U14", U15: "U14" })[a] || (/U1[6-9]|Adult/.test(a) ? "U16" : "")).filter(Boolean);
+  const order = ST.bands.map(b => b.id); return y.sort((a, b) => order.indexOf(a) - order.indexOf(b))[0] || "U10"; };
+// the problem library's activities, also listed in the drill library
+const FXACTS = Object.entries(PB.acts).map(([id, x]) => { const fixes = PB.problems.filter(p => p.acts.includes(id));
+  return { id: "fx:" + id, title: x.title, kind: x.type === "warm" ? "Warm-up" : "Technical", categories: [...new Set(fixes.flatMap(p => p.themes))], ages: [...new Set(x.ages.map(a => LIBAGE[a]))], stages: x.ages,
+    minutes: 10, equipment: x.kit ? [x.kit] : [], instructions: [x.setup, ...x.how], coaching: [], easier: x.easier, progression: x.harder ? [x.harder] : [], images: [], fixes: fixes.map(p => p.id), src: x }; });
+const focusOfTopic = t => Object.keys(FOC).find(k => FOC[k].topics.some(x => x.name === t)) || "both";
+const LEVEL_FX = { beginner: "new", foundation: "mixed", advanced: "exp" };
+
+let FX = null;
+function fxStart(key) {
+  const s = key !== "lib" && DB.sessions.find(x => x.id === key), g = s ? group(s.group_id) || {} : (myGroups()[0] || {});
+  const kids = s && present(s) ? present(s) : g.id ? playersOf(g.id).length : 0;
+  FX = { key, area: "", pid: "", alt: 0, stage: stageOf(g.age_group), level: LEVEL_FX[g.level] || "mixed", kids: kids || 12,
+    coaches: g.id ? Math.min(3, Math.max(1, coachesOf(g.id).length)) : 1, length: (s && s.plan && s.plan.length) || (stageOf(g.age_group) === "U6" ? 45 : 60), space: "half", balls: "each" };
+  return FX;
+}
+// split n players into k nearly equal groups: "6, 6 and 5"
+const splitN = (n, k) => { const b = Math.floor(n / k), x = n % k; return Array.from({ length: k }, (_, i) => b + (i < x ? 1 : 0)); };
+const andList = l => l.length < 2 ? String(l[0] || "") : l.slice(0, -1).join(", ") + " and " + l[l.length - 1];
+function groupsFor(n, [lo, hi]) {
+  let k = Math.max(1, Math.ceil(n / hi)); while (k > 1 && n / k < lo) k--;
+  const l = splitN(n, k); return k === 1 ? `All ${n} players together` : `${k} groups of ${l.every(x => x === l[0]) ? l[0] : andList(l)}`;
+}
+function pitchesFor(n, side) {
+  side = Math.max(2, Math.min(side, Math.floor(n / 2) || 2));
+  const p = Math.max(1, Math.floor(n / (2 * side)) || 1, Math.ceil(n / (2 * side + 2))), teams = splitN(n, 2 * p), games = [];
+  for (let i = 0; i < p; i++) games.push(`${teams[2 * i]}v${teams[2 * i + 1]}`);
+  return { p, side, text: p === 1 ? `One game: ${games[0]}` : `${p} games side by side: ${andList(games)}` };
+}
+const fxActs = (pr, stage, type) => pr.acts.map(id => ({ id, ...PB.acts[id] })).filter(a => a.ages.includes(stage) && (!type || a.type === type));
+// build the plan from the coach's answers
+function fixPlan(f) {
+  const pr = problemOf(f.pid), b = band(f.stage), yg = ["U6", "U8"].includes(f.stage), n = Math.max(2, f.kids);
+  const refMin = yg ? 5 : 10, closeMin = 5, actMin = Math.max(20, f.length - refMin - closeMin);
+  const m = b.split.map(x => Math.max(5, Math.round(actMin * x / 5) * 5)); m[2] = Math.max(5, actMin - m[0] - m[1]);
+  const warms = fxActs(pr, f.stage, "warm"), anyWarm = Object.entries(PB.acts).map(([id, a]) => ({ id, ...a })).filter(a => a.type === "warm" && a.ages.includes(f.stage));
+  const prac = fxActs(pr, f.stage, "practice"), libAlt = BUILT.filter(a => a.ages.includes(LIBAGE[f.stage]) && a.kind !== "Warm-up" && a.categories.some(c => pr.themes.includes(c)));
+  const pool = [...prac.map(a => ({ fx: a })), ...libAlt.map(a => ({ lib: a }))], pick = pool.length ? pool[f.alt % pool.length] : null;
+  const warm = warms[0] || (yg ? anyWarm[0] : null), game = pitchesFor(n, b.side), lvl = { new: "easier", exp: "harder" }[f.level];
+  const step = (a, size) => [a.setup, ...a.how, `Groups: ${groupsFor(n, a.group[1] <= 16 ? [Math.min(a.group[0], 2 * b.side), Math.min(a.group[1], 2 * b.side)] : a.group)}.`, lvl ? `${lvl === "easier" ? "Make it easier" : "Make it harder"}: ${a[lvl]}` : `Easier: ${a.easier} Harder: ${a.harder}`].join("\n");
+  const asks = pr.ask.slice(0, b.asks), items = [];
+  items.push(warm ? { slot: "warm", id: "fx:" + warm.id, title: warm.title, min: m[0], how: step(warm), ask: [], kit: warm.kit }
+    : { slot: "warm", id: "", title: "Free play", min: m[0], how: `${game.text}, no rules except fair play. Start as players arrive.\nWatch: does the problem show up? That's what you'll work on.`, ask: [] });
+  if (pick && pick.fx) items.push({ slot: "core", id: "fx:" + pick.fx.id, title: pick.fx.title, min: m[1], how: step(pick.fx), ask: asks.slice(0, 1), kit: pick.fx.kit });
+  else if (pick) items.push({ slot: "core", id: pick.lib.id, title: pick.lib.title, min: m[1], how: `From the Khelum library. Groups: ${groupsFor(n, [4, 8])}.`, ask: asks.slice(0, 1), kit: (pick.lib.equipment || []).join(", ") });
+  items.push({ slot: "core", id: "", title: `${game.side}v${game.side} game with a rule`, min: m[2], how: `${game.text}${b.keepers ? "" : ", no keepers"}.\nRule: ${pr.rule}\nCoach while they play; freeze only if you must.`, ask: asks.slice(1) });
+  // tips that fit this group
+  const tips = [];
+  if (f.length > b.maxMin) tips.push(`${b.label}: sessions of about ${b.maxMin} minutes work best. Shorten it if they tire.`);
+  if (n / f.coaches > 12) tips.push(`${n} players and ${f.coaches === 1 ? "one coach" : f.coaches + " coaches"}: set up all the areas before they arrive, and ask confident older players to start each game.`);
+  if (game.p > f.coaches) tips.push("More games than coaches: let players referee themselves and move between games.");
+  if (f.balls === "few") tips.push("Short of balls: one ball per pair in practice, and keep a spare ball by each game.");
+  if (f.balls === "pairs" && yg) tips.push("Young players learn fastest with a ball each: borrow or share between grids if you can.");
+  if (f.space === "small" && game.p > 1) tips.push("Small space: make the games narrow and short, or rotate two games while the rest do a ball challenge.");
+  if (f.level === "mixed") tips.push("Mixed group: same game, different challenges. Give confident players a limit (two touches, weaker foot).");
+  tips.push(`Talk for under ${b.talkSec} seconds at a time, then let them play.`);
+  return { pr, b, items, tips, points: pr.points.slice(0, f.level === "new" ? 2 : 3), refMin, closeMin, alts: pool.length };
+}
+
+const FX_STEPS = [["area", "Area"], ["see", "Problem"], ["group", "Group"], ["plan", "Plan"]];
+function fixScreen(key = "lib", step = "area") {
+  const s = key !== "lib" && DB.sessions.find(x => x.id === key);
+  if (key !== "lib" && !s) return notFound();
+  if (s && !canEdit(s.group_id)) return go(`#/s/${key}`);
+  if (!FX || FX.key !== key) fxStart(key);
+  if (step !== "area" && !FX.area) return go(`#/fix/${key}/area`);
+  if (["group", "plan"].includes(step) && !FX.pid) return go(`#/fix/${key}/see`);
+  const g = s ? group(s.group_id) || {} : null, si = FX_STEPS.findIndex(x => x[0] === step);
+  let h = `${s ? back(`#/s/${key}`, `${g.name} · ${nice(s.date)}`) : back("#/lib", "Library")}
+    <p class="fxstep" aria-label="Step ${si + 1} of 4">${FX_STEPS.map((x, i) => `<span class="${i === si ? "now" : i < si ? "done" : ""}">${i + 1}</span>`).join("")}<b>${FX_STEPS[si][1]}</b></p>`;
+  if (step === "area") {
+    h += `<h1 class="wq">What do you want to improve?</h1><p class="wsub">Pick one. A few quick questions, then a session that fits your group.</p>
+      <div class="fxareas">${PB.areas.map(a => `<button class="tile" style="--c:${a.c}" data-act="fxArea" data-v="${a.id}" aria-pressed="${FX.area === a.id}"><span class="badge">${ico(a.icon)}</span><b>${esc(a.label)}</b><small>${esc(a.hint)}</small></button>`).join("")}</div>
+      ${s ? `<p class="small mute">${ico("spark")} Not sure? <a href="#/ai/${key}">Tell the helper in your own words</a>.</p>` : ""}`;
+  } else if (step === "see") {
+    const ar = areaOf(FX.area);
+    h += `<h1 class="wq">What do you see in games?</h1><p class="wsub">${esc(ar.label)}: pick the one that sounds most like your players.</p>
+      <div class="fxlist">${PB.problems.filter(p => p.area === FX.area).map(p => `<button class="fxopt" data-act="fxPick" data-v="${p.id}" aria-pressed="${FX.pid === p.id}"><span>“${esc(p.see)}”</span>${ico("next")}</button>`).join("")}</div>
+      <div class="wfoot"><a class="btn" href="#/fix/${key}/area">${ico("prev")}Back</a>${s ? `<a class="btn" href="#/ai/${key}">${ico("spark")}Something else</a>` : ""}</div>`;
+  } else if (step === "group") {
+    h += `<h1 class="wq">Tell me about the group</h1><p class="wsub">${g ? `Filled in from ${esc(g.name)}. ` : ""}Change anything that's different today.</p>
+      <div class="fxq"><h2 class="sh3">${ico("users")} How old are most players?</h2>${chips("fxStage", Object.fromEntries(ST.bands.map(b => [b.id, b.id === "U16" ? "U16+" : b.id])), FX.stage)}</div>
+      <div class="fxq"><h2 class="sh3">${ico("ball")} How confident are they with the ball?</h2>${chips("fxLevel", { new: "Mostly new", mixed: "A mix", exp: "Mostly confident" }, FX.level)}</div>
+      <div class="fxq"><h2 class="sh3" id="kidsl">${ico("users")} How many players today?</h2><div class="stepper"><button class="btn ib" data-act="fxKids" data-d="-1" aria-label="One fewer">${ico("minus")}</button><output id="fxk" aria-labelledby="kidsl">${FX.kids}</output><button class="btn ib" data-act="fxKids" data-d="1" aria-label="One more">${ico("plus")}</button></div></div>
+      <div class="fxq"><h2 class="sh3">${ico("user")} Coaches</h2>${chips("fxCoaches", { 1: "Just me", 2: "Two", 3: "Three or more" }, String(FX.coaches))}</div>
+      <div class="fxq"><h2 class="sh3">${ico("clock")} Time</h2>${chips("fxLen", { 45: "45 min", 60: "60 min", 75: "75 min", 90: "90 min" }, String(FX.length))}</div>
+      <div class="fxq"><h2 class="sh3">${ico("pin")} Space</h2>${chips("fxSpace", { small: "Small area", half: "Half pitch", full: "Full pitch" }, FX.space)}</div>
+      <div class="fxq"><h2 class="sh3">${ico("ball")} Balls</h2>${chips("fxBalls", { each: "One each", pairs: "One per two", few: "Only a few" }, FX.balls)}</div>
+      <div class="wfoot"><a class="btn" href="#/fix/${key}/see">${ico("prev")}Back</a><a class="btn go" href="#/fix/${key}/plan">${ico("spark")}Show my plan</a></div>`;
+  } else {
+    const P = fixPlan(FX), pr = P.pr, b = P.b, yg = ["U6", "U8"].includes(FX.stage);
+    const blk = (it, i) => `<div class="blk ${it.slot === "warm" ? "w" : "c"}"><div class="bh"><h3>${ico(it.slot === "warm" ? "sun" : i === 2 ? "trophy" : "cone")}${i + 1} · ${i === 0 ? (it.id ? "Warm-up" : "Play") : i === 1 ? "Practice" : "Play"}: ${it.id && act(it.id) ? `<button class="lnk" data-act="showAct" data-id="${esc(it.id)}">${esc(it.title)}</button>` : esc(it.title)}</h3><span>${it.min}′</span></div>
+      <ul class="fxhow">${it.how.split("\n").map(l => `<li>${esc(l)}</li>`).join("")}</ul>${it.kit ? `<p class="small mute">${ico("cone")} ${esc(it.kit)}</p>` : ""}
+      ${it.ask.length ? `<ul class="asks">${it.ask.map(q => `<li>${ico("ask")}<span>${esc(q)}</span></li>`).join("")}</ul>` : ""}</div>`;
+    h += `<h1 class="wq">Your plan</h1><p class="wsub">“${esc(pr.see)}”</p>
+      <div class="fxsum"><p><b>${ico("target")} Players get better at:</b> ${esc(pr.aim)}</p><p class="small">${esc(b.label)} · ${FX.kids} players · ${FX.length} min · ${FX.coaches === 1 ? "1 coach" : `${FX.coaches}${FX.coaches === 3 ? "+" : ""} coaches`}</p></div>
+      <p class="note small">${ico("bulb")} ${esc(yg ? pr.young : pr.older)}</p>
+      <h2 class="sh3">${ico("bulb")} Look for and praise</h2><ol class="pts">${P.points.map(x => `<li>${esc(x)}</li>`).join("")}</ol>
+      ${P.items.map(blk).join("")}
+      <div class="blk r"><div class="bh"><h3>${ico("ask")}4 · Talk: ${esc(pr.life)}</h3><span>${P.refMin}′</span></div><ul>${lifeQs({ topic: pr.life, age: ST.bands.indexOf(b) < 2 ? "U8" : "U12" }).slice(0, b.asks).map(q => `<li>${esc(q)}</li>`).join("")}</ul></div>
+      ${fold("info", "Tips for this group", `<ul>${P.tips.map(t => `<li>${esc(t)}</li>`).join("")}</ul>`, true, "var(--sky)")}
+      ${fold("users", `${esc(b.label)}: age guide`, stageBody(b), false, "var(--grape)")}
+      <div class="acts0">${P.alts > 1 ? `<button class="btn sm" data-act="fxAlt">${ico("refresh")}Another practice idea</button>` : ""}<a class="btn sm" href="#/fix/${key}/group">${ico("edit")}Change answers</a></div>
+      <div class="wfoot"><a class="btn" href="#/fix/${key}/see">${ico("prev")}Back</a><button class="btn go" data-act="fxUse">${ico("check")}${s ? "Use this plan" : "Use for a session"}</button></div>`;
+  }
+  view.innerHTML = h;
+}
+const stageBody = b => `<p class="small"><b>${esc(b.years)}</b> · ${esc(b.game)} · ${esc(b.balls)} · up to ${b.maxMin} min</p>
+  <p><b>What they're like:</b> ${esc(b.like)}</p><p><b>Focus:</b> ${esc(b.focus)}</p><p><b>How to coach:</b> ${esc(b.style)}</p>
+  <p><b>Avoid:</b></p><ul>${b.avoid.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
+// the age guide, from the library and the plan
+function guideScreen() {
+  const mine = [...new Set(myGroups().map(g => stageOf(g.age_group)))];
+  view.innerHTML = `${back("#/lib", "Library")}${hd("users", "Age guide", "var(--grape)", "h1")}
+    <p class="mute">What each age needs, so sessions fit the players. Based on published youth development models.</p>
+    <section class="panel"><h2 class="sh3">${ico("star")} At every age</h2><ul>${ST.method.map(x => `<li>${esc(x)}</li>`).join("")}</ul></section>
+    ${ST.bands.map(b => fold("users", `${esc(b.label)} <span class="mute small">${esc(b.years)}</span>`, stageBody(b), mine.includes(b.id), "var(--grape)")).join("")}`;
+}
+// write the plan into a session's draft, then the coach reviews it in the planner
+function fxToDraft(s) {
+  const P = fixPlan(FX), pr = P.pr, g = group(s.group_id) || {};
+  const p = toV2({ ...s, plan: null });
+  Object.assign(p, { focus: focusOfTopic(pr.topic), today: pr.topic, goal: pr.aim, topic: pr.life, points: P.points, length: FX.length, refMin: P.refMin, closeMin: P.closeMin,
+    warm: P.items.filter(x => x.slot === "warm").map(({ id, title, min, how, ask }) => ({ id, title, min, how, ask })),
+    core: P.items.filter(x => x.slot === "core").map(({ id, title, min, how, ask }) => ({ id, title, min, how, ask })),
+    tip: P.tips.slice(0, 2).join(" "), fix: { problem: pr.id, stage: FX.stage, kids: FX.kids, level: FX.level } });
+  const t = K.topics[pr.life]; if (t) { p.questions = (young(g.age_group) ? t.young : t.older).slice(0, P.b.asks); p.takeaway = t.takeaway; }
+  dropDraft(s.id); DRAFT = { sid: s.id, p, ai: null }; keepDraft(); go(`#/plan/${s.id}/review`);
+}
+const PA3 = {
+  fxLib(el) { if (!FX || FX.key !== "lib") fxStart("lib"); if (FX.area !== el.dataset.v) { FX.area = el.dataset.v; FX.pid = ""; } go("#/fix/lib/see"); },
+  fxArea(el) { if (FX.area !== el.dataset.v) { FX.area = el.dataset.v; FX.pid = ""; } go(`#/fix/${FX.key}/see`); },
+  fxPick(el) { FX.pid = el.dataset.v; FX.alt = 0; go(`#/fix/${FX.key}/group`); },
+  fxStage(c) { FX.stage = c.dataset.v; },
+  fxLevel(c) { FX.level = c.dataset.v; },
+  fxCoaches(c) { FX.coaches = +c.dataset.v; },
+  fxLen(c) { FX.length = +c.dataset.v; },
+  fxSpace(c) { FX.space = c.dataset.v; },
+  fxBalls(c) { FX.balls = c.dataset.v; },
+  fxKids(el) { FX.kids = Math.max(2, Math.min(80, FX.kids + +el.dataset.d)); $("#fxk").textContent = FX.kids; },
+  fxAlt() { FX.alt++; render(); },
+  fxUse() {
+    if (FX.key !== "lib") return fxToDraft(DB.sessions.find(x => x.id === FX.key));
+    const t = today(), list = DB.sessions.filter(s => s.date >= t && !["done", "cancelled"].includes(s.status) && canEdit(s.group_id) && liveGroup(s.group_id))
+      .sort((a, b) => (a.date + a.start_time).localeCompare(b.date + b.start_time)).slice(0, 8);
+    if (!list.length) return toast("No upcoming sessions you can plan. Ask your driver to add the calendar.", true);
+    modal(`${dhead("Which session?", "The plan opens in the planner so you can check it before saving.")}<div class="fxlist">${list.map(s => `<button class="fxopt" data-act="fxTo" data-sid="${s.id}"><span><b>${esc((group(s.group_id) || {}).name)}</b> · ${esc(nice(s.date))} ${esc(s.start_time || "")}${hasPlan(s) ? ` <small class="warn">replaces its plan</small>` : ""}</span>${ico("next")}</button>`).join("")}</div>`);
+  },
+  fxTo(el) { closeModal(); fxToDraft(DB.sessions.find(x => x.id === el.dataset.sid)); },
+  // programme presets for "How we coach"
+  pPreset(el) {
+    const pr = program(el.dataset.pid);
+    modal(`${dhead("Start from a model", "Fills goals, coaching principles and non-negotiables. You can edit every line after.")}
+      <div class="fxlist">${ST.presets.map(x => `<button class="fxopt" data-act="pPresetUse" data-pid="${pr.id}" data-v="${x.id}"><span><b>${esc(x.label)}</b><small class="mute"> ${esc(x.principles.slice(0, 2).join(" · "))}</small></span>${ico("next")}</button>`).join("")}</div>`);
+  },
+  async pPresetUse(el) {
+    const pr = program(el.dataset.pid), x = ST.presets.find(p => p.id === el.dataset.v), before = detailsOf(pr);
+    closeModal(); await save("programs", pr.id, { details: { ...before, goals: x.goals, principles: x.principles, musts: x.musts } }); render();
+    undoToast(`${x.label} added`, async () => { await save("programs", pr.id, { details: { ...detailsOf(program(pr.id)), goals: before.goals || [], principles: before.principles || [], musts: before.musts || [] } }); render(); });
+  },
+};
+
 // library picker shared by the planner
 function libPicker(g, slot, onPick) {
   const age = planAge(g.age_group), f = { q: "", age: agesOf(g).length === 1 ? age : "", theme: "", mine: false };
@@ -1235,12 +1407,15 @@ let LQ = { q: "", age: "", theme: "", mine: false };
 function libraryScreen() {
   const list = filterActs(LQ);
   view.innerHTML = `<div class="row">${hd("book", "Library", "var(--sky)", "h1")}<button class="btn go" data-act="newLib">${ico("plus")}Add</button></div>
-    <p class="mute">${BUILT.length} Khelum drills and games${DB.library_items.length ? ` and ${DB.library_items.length} added by coaches` : ""}. Use them in any session plan.</p>
-    ${libBar(LQ)}<div class="libgrid" id="lg">${list.map(a => libCard(a)).join("") || empty("Nothing matches.")}</div>`;
+    <p class="mute">${BUILT.length + FXACTS.length} Khelum drills and games${DB.library_items.length ? ` and ${DB.library_items.length} added by coaches` : ""}. Use them in any session plan.</p>
+    <section class="panel fxlib"><h2 class="sh3">${ico("target")} What do you want to improve?</h2><p class="small mute">Pick an area. The app asks about your players, then suggests a session.</p>
+      <div class="fxareas sm">${PB.areas.map(a => `<button class="tile" style="--c:${a.c}" data-act="fxLib" data-v="${a.id}"><span class="badge">${ico(a.icon)}</span><b>${esc(a.label)}</b></button>`).join("")}</div>
+      <a class="btn sm" href="#/guide">${ico("users")}Age guide: what each age needs</a></section>
+    <h2 class="sh3">${ico("book")} All drills and games</h2>${libBar(LQ)}<div class="libgrid" id="lg">${list.map(a => libCard(a)).join("") || empty("Nothing matches.")}</div>`;
   bindLibBar(LQ, () => { $("#lg").innerHTML = filterActs(LQ).map(a => libCard(a)).join("") || empty("Nothing matches."); });
 }
 const libBar = f => `<div class="libbar"><input type="search" id="lq" placeholder="Search drills" value="${esc(f.q)}" aria-label="Search">
-  <select id="la" aria-label="Age">${opts({ "": "All ages", U8: "U8", U10: "U10", U12: "U11–U12", U13: "U13+" }, f.age)}</select>
+  <select id="la" aria-label="Age">${opts({ "": "All ages", U8: "U6–U8", U10: "U9–U10", U12: "U11–U12", U13: "U13+" }, f.age)}</select>
   <select id="lt" aria-label="Theme">${opts({ "": "All themes", ...Object.fromEntries(K.themes.map(t => [t, t])) }, f.theme)}</select>
   <label class="check"><input type="checkbox" id="lm" ${f.mine ? "checked" : ""}> Added by coaches</label></div>`;
 function bindLibBar(f, cb, root = document) {
@@ -1252,10 +1427,12 @@ function filterActs(f) {
   return allActs().filter(a => (!f.age || a.ages.includes(f.age)) && (!f.theme || a.categories.includes(f.theme)) && (!f.mine || a.custom)
     && (!q || [a.title, a.kind, ...a.categories, ...a.instructions].join(" ").toLowerCase().includes(q)));
 }
+const LIBORDER = ["U6", "U8", "U10", "U12", "U13", "U14", "U16"];
+const ageSpan = a => { const l = (a.stages || a.ages).filter(x => LIBORDER.includes(x)).sort((x, y) => LIBORDER.indexOf(x) - LIBORDER.indexOf(y)); if (!l.length) return "All ages"; const last = l[l.length - 1]; return l.length === 1 ? l[0] : `${l[0]}–${last === "U13" ? "U13+" : last === "U16" ? "U16+" : last}`; };
 function libCard(a, pick) {
   const img = a.images[0] ? `<img src="${esc(a.images[0])}" alt="" loading="lazy">` : (a.files || []).find(f => /^image\//.test(f.type)) ? `<img data-file="${esc(a.files.find(f => /^image\//.test(f.type)).path)}" alt="" loading="lazy">` : `<div class="noimg">${esc(a.kind)}</div>`;
   return `<button class="lib" data-act="${pick ? "pickAct" : "showAct"}" data-id="${esc(a.id)}">${img}<h3>${esc(a.title)}</h3>
-    <p class="small mute">${esc(a.kind)} · ${a.minutes || (a.durations || [15])[0]} min${a.categories[0] ? ` · ${esc(a.categories[0])}` : ""}</p>
+    <p class="small mute">${esc(a.kind)} · ${esc(ageSpan(a))}${a.categories[0] ? ` · ${esc(a.categories[0])}` : ""}</p>
     ${a.custom ? `<p>${tag("Coach upload", "k")}</p>` : ""}</button>`;
 }
 function actDetail(a) {
@@ -1263,10 +1440,12 @@ function actDetail(a) {
   return `${dhead(a.title, `${esc(a.kind)} · ${a.minutes || ""} min${a.custom ? ` · added by ${esc(nameOf(a.row.created_by))}` : ""}`)}
     ${a.images.map(src => `<img class="dimg" src="${esc(src)}" alt="Set-up diagram for ${esc(a.title)}">`).join("")}
     ${(a.files || []).length ? `<div class="files">${a.files.map(f => `<div class="fbox">${fileView(f, true)}</div>`).join("")}</div>` : ""}
-    <p>${a.ages.map(x => tag(AGE_LABEL[x] || x)).join("")}${a.categories.map(c => tag(c, "k")).join("")}</p>
+    <p>${(a.stages || a.ages).map(x => tag(AGE_LABEL[x] || x)).join("")}${a.categories.map(c => tag(c, "k")).join("")}</p>
+    ${(a.fixes || []).length ? `<h4>Helps when…</h4><ul>${a.fixes.map(id => `<li>“${esc(problemOf(id).see)}”</li>`).join("")}</ul>` : ""}
     ${a.equipment.length ? `<h4>Equipment</h4><p>${a.equipment.map(esc).join(", ")}</p>` : ""}
     ${a.instructions.length ? `<h4>How it works</h4><ol>${a.instructions.map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}
     ${a.coaching.length ? `<h4>Coaching points</h4><ul>${a.coaching.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+    ${a.easier ? `<h4>Make it easier</h4><p>${esc(a.easier)}</p>` : ""}
     ${(a.progression || []).length ? `<h4>Make it harder</h4><ul>${a.progression.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
     ${own ? `<div class="acts"><button class="btn danger" data-act="delLib" data-id="${esc(a.row.id)}">Remove from library</button></div>` : ""}`;
 }
@@ -1366,6 +1545,7 @@ function notFound() { view.innerHTML = empty("This page is not available. It may
 const A = {
   ...PA,
   ...PA2,
+  ...PA3,
   close: closeModal,
   async demoAs(el) { await API.signInAs(el.dataset.id); await start(); },
   async reload() { await refresh(true); render(); toast("Up to date"); },
@@ -1581,7 +1761,7 @@ $("#dlg").addEventListener("click", e => { if (e.target.id === "dlg") closeModal
 
 // ================= routing and start =================
 function setNav() {
-  const tab = { home: "home", groups: "groups", p: "groups", g: "groups", s: "groups", progs: "groups", plan: "groups", ai: "groups", pl: "groups", lib: "lib", chat: "chat", me: "me" }[ROUTE[0]] || "home";
+  const tab = { home: "home", groups: "groups", p: "groups", g: "groups", s: "groups", progs: "groups", plan: "groups", ai: "groups", fix: ROUTE[1] === "lib" ? "lib" : "groups", guide: "lib", pl: "groups", lib: "lib", chat: "chat", me: "me" }[ROUTE[0]] || "home";
   $$("#tabs a").forEach(a => a.setAttribute("aria-current", a.dataset.tab === tab ? "page" : "false"));
 }
 function render() {
@@ -1593,7 +1773,7 @@ function render() {
   if (ROUTE[0] !== "ai" && REC) { REC.abort(); REC = null; }
   setNav(); syncPill(); syncWho();
   const [r, a, b] = ROUTE, y = window.scrollY, same = render.last === location.hash;
-  ({ home: homeScreen, groups: groupsScreen, p: () => programScreen(a, b), progs: programsScreen, g: () => groupScreen(a, b), s: () => sessionScreen(a), plan: () => planScreen(a, b), ai: () => aiScreen(a), pl: () => playerScreen(a), lib: libraryScreen, chat: () => a ? chatScreen(a) : chatListScreen(), me: meScreen }[r] || homeScreen)();
+  ({ home: homeScreen, groups: groupsScreen, p: () => programScreen(a, b), progs: programsScreen, g: () => groupScreen(a, b), s: () => sessionScreen(a), plan: () => planScreen(a, b), ai: () => aiScreen(a), fix: () => fixScreen(a, b), guide: guideScreen, pl: () => playerScreen(a), lib: libraryScreen, chat: () => a ? chatScreen(a) : chatListScreen(), me: meScreen }[r] || homeScreen)();
   fillFiles(view);
   if (same) window.scrollTo(0, y); else if (r === "s" && b === "att" && $("#att")) $("#att").scrollIntoView(); else window.scrollTo(0, 0);
   render.last = location.hash;
