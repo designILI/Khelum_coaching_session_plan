@@ -24,6 +24,7 @@ const cap = s => s ? s[0].toUpperCase() + s.slice(1) : "";
 
 // ---------- icons: simple line drawings, 24 x 24 ----------
 const ICONS = {
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3z"/>',
   bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
   moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
   home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
@@ -921,7 +922,7 @@ function planView(p) {
   const F = p.focus && FOC[p.focus];
   const acts = (k, n) => { const [label, cls, icon] = SLOTS[k]; return `<div class="blk ${cls}"><div class="bh"><h3>${ico(icon)}${n} · ${label}</h3><span>${mins(p[k])}′</span></div>
     ${(p[k] || []).map(it => `<div class="it">${it.id && act(it.id) ? `<button class="lnk grow" data-act="showAct" data-id="${esc(it.id)}">${esc(it.title)}</button>` : `<b class="grow">${esc(it.title)}</b>`}<span>${it.min}′</span>
-      ${itemDiagram(it)}${it.how ? `<p class="how">${esc(it.how)}</p>` : ""}${(it.ask || []).length ? `<ul class="asks">${it.ask.map(q => `<li>${ico("ask")}<span>${esc(q)}</span></li>`).join("")}</ul>` : ""}</div>`).join("") || `<p class="mute small">Nothing here yet.</p>`}</div>`; };
+      ${itemDiagram(it)}${srcLink(it)}${it.how ? `<p class="how">${esc(it.how)}</p>` : ""}${(it.ask || []).length ? `<ul class="asks">${it.ask.map(q => `<li>${ico("ask")}<span>${esc(q)}</span></li>`).join("")}</ul>` : ""}</div>`).join("") || `<p class="mute small">Nothing here yet.</p>`}</div>`; };
   return `${p.focus || p.today || (p.points || []).length ? `<div class="blk f"><div class="bh"><h3>${ico(F ? FOCI[p.focus].icon : "target")}${esc(p.today || (F ? F.label : "Focus"))}</h3>${F ? tag(F.label, "p") : ""}</div>
       ${p.fix && p.fix.own ? `<p class="small">${ico("ask")} <b>You said:</b> “${esc(p.fix.own)}”</p>` : ""}${p.goal ? `<p class="small">${ico("target")} <b>Players get better at:</b> ${esc(p.goal)}</p>` : ""}
       ${(p.points || []).length ? `<ol class="pts">${p.points.map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}</div>` : ""}
@@ -1029,7 +1030,7 @@ function aiScreen(sid) {
   const s = DB.sessions.find(x => x.id === sid); if (!s) return notFound();
   if (!canEdit(s.group_id)) return go(`#/s/${sid}`);
   const g = group(s.group_id) || {};
-  if (!AIS || AIS.sid !== sid) AIS = { sid, step: "talk", text: "", lang: localStorage.getItem("hub.lang") || "en-IN" };
+  if (!AIS || AIS.sid !== sid) AIS = { sid, step: "talk", text: "", lang: localStorage.getItem("hub.lang") || "en-IN", web: localStorage.getItem("hub.web") !== "0" };
   let h = `${back(`#/s/${sid}`, `${g.name} · ${nice(s.date)}`)}${hd("spark", "Plan with the helper", "var(--grape)", "h1")}`;
   if (AIS.step === "think") { view.innerHTML = h + `<div class="thinking">${ico("spark")}<p>${esc(AIS.msg)}</p></div>`; return; }
   if (AIS.step === "talk") {
@@ -1054,6 +1055,7 @@ function aiScreen(sid) {
     <label class="l" for="aigoal">${ico("target")} Players will get better at</label><input id="aigoal" maxlength="200" value="${esc(H.goal)}">
     <h3 class="sh3">${ico("heart")} Life skill</h3>${chips("aiLife", Object.fromEntries(TOPICS.map(t => [t, t])), H.life_skill, false, LIFE_ICO)}
     ${H.questions.map((q, i) => `<h3 class="sh3">${ico("ask")} ${esc(q.question)}</h3>${chips("aiAns", Object.fromEntries(q.options.map(o => [o, o])), H.answers[i], false, null, `data-q="${i}"`)}`).join("")}
+    ${AIS.source === "ai" ? `<button class="webopt" data-act="aiWeb" aria-pressed="${AIS.web !== false}"><span class="badge">${ico("globe")}</span><span><b>Look online too</b><small>Free coaching sites: iCoachKids, England Football, US Soccer, JFA</small></span><span class="tick">${ico("check")}</span></button>` : ""}
     <div class="wfoot"><button class="btn" data-act="aiBack">${ico("prev")}Back</button><button class="btn ai" data-act="aiDesign" data-sid="${sid}">${ico("spark")}Design it</button></div>`;
   view.innerHTML = h;
   $("#aigoal").oninput = e => { H.goal = e.target.value; };
@@ -1071,7 +1073,9 @@ function draftFrom(s, H, r, source) {
   const p = toV2({ ...s, plan: s.plan ? { length: s.plan.length } : null });
   Object.assign(p, { focus: H.focus, today: H.topic, goal: H.goal, topic: H.life_skill, theme: topicObj(H.focus, H.topic).theme || p.theme, intent: AIS.text, ai: source === "ai" });
   const t = K.topics[p.topic]; if (t) { p.questions = (young(group(s.group_id).age_group) ? t.young : t.older).slice(0, 3); p.takeaway = t.takeaway; }
-  const one = x => { const lib = x.library_id && act(x.library_id); return { id: lib ? lib.id : "", title: lib ? lib.title : String(x.title || "Activity"), min: Math.max(5, Math.min(60, Math.round((+x.minutes || 10) / 5) * 5)), how: String(x.how || ""), ask: (x.ask || []).map(String).slice(0, 3) }; };
+  const one = x => { const lib = x.library_id && act(x.library_id), u = !lib && /^https:\/\/[^\s"<>]+$/.test(String(x.source_url || "")) ? String(x.source_url) : "";
+    return { id: lib ? lib.id : "", title: lib ? lib.title : String(x.title || "Activity"), min: Math.max(5, Math.min(60, Math.round((+x.minutes || 10) / 5) * 5)), how: String(x.how || ""), ask: (x.ask || []).map(String).slice(0, 3),
+      ...(u ? { src: { url: u, title: String(x.source_title || "").slice(0, 80) } } : {}) }; };
   p.points = (r.points || []).map(String).slice(0, 4);
   p.warm = (r.warm || []).slice(0, 2).map(one); p.core = (r.core || []).slice(0, 3).map(one);
   if ((r.reflection || []).length) p.questions = r.reflection.map(String).slice(0, 3);
@@ -1465,20 +1469,24 @@ const PA = {
   aiLife(c) { AIS.heard.life_skill = c.dataset.v; },
   aiAns(c) { AIS.heard.answers[c.closest("[data-chips]").dataset.q] = c.dataset.v; },
   aiBack() { AIS.step = "talk"; render(); },
+  aiWeb(el) { AIS.web = !(AIS.web !== false); localStorage.setItem("hub.web", AIS.web ? "1" : "0"); el.setAttribute("aria-pressed", AIS.web); },
   async aiDesign(el) {
     const H = AIS.heard; H.goal = $("#aigoal").value.trim();
     if (!H.topic) return toast("Pick a topic of the day");
     const s = DB.sessions.find(x => x.id === el.dataset.sid), g = group(s.group_id) || {}, age = planAge(g.age_group);
-    Object.assign(AIS, { step: "think", msg: "Designing a first draft for you to shape…" }); render();
+    const web = AIS.source === "ai" && AIS.web !== false;
+    Object.assign(AIS, { step: "think", msg: web ? "Looking at free coaching sites and designing a first draft for you. This can take a minute…" : "Designing a first draft for you to shape…" }); render();
     let r = null, source = AIS.source;
     if (source === "ai") {
       const library = allActs().filter(a => a.ages.includes(age)).map(a => ({ id: a.id, title: a.title, kind: a.kind, themes: a.categories, minutes: a.minutes || 10, points: (a.coaching || []).slice(0, 3) }));
       const answers = H.questions.map((q, i) => ({ question: q.question, answer: H.answers[i] || "" })).filter(x => x.answer);
-      try { r = await API.aiPlan({ mode: "design", text: AIS.text, ...aiContext(s), library, confirmed: { focus: H.focus, topic: H.topic, goal: H.goal, life_skill: H.life_skill, points: H.points, answers } }); }
+      try { r = await API.aiPlan({ mode: "design", web, text: AIS.text, ...aiContext(s), library, confirmed: { focus: H.focus, topic: H.topic, goal: H.goal, life_skill: H.life_skill, points: H.points, answers } }); }
       catch (e) { source = "library"; toast(e.code === "off" ? e.message : "The helper could not answer just now. Showing suggestions from the Khelum library.", true); }
     }
     if (!r) r = localDesign(s, H);
     if (!AIS || AIS.sid !== s.id) return;
+    if (web && r._web === "failed") toast("Couldn't look online just now. The plan uses the Khelum library.");
+    else if (web && r._web === "none") toast("Nothing online fitted well. The plan uses the Khelum library.");
     DRAFT = draftFrom(s, H, r, source); DRAFT.ai.points = H.points; keepDraft(); AIS = null;
     go(`#/plan/${s.id}/points`);
   },
@@ -1557,6 +1565,9 @@ function filterActs(f) {
 }
 const LIBORDER = ["U6", "U8", "U10", "U12", "U13", "U14", "U16"];
 const ageSpan = a => { const l = (a.stages || a.ages).filter(x => LIBORDER.includes(x)).sort((x, y) => LIBORDER.indexOf(x) - LIBORDER.indexOf(y)); if (!l.length) return "All ages"; const last = l[l.length - 1]; return l.length === 1 ? l[0] : `${l[0]}–${last === "U13" ? "U13+" : last === "U16" ? "U16+" : last}`; };
+// an idea the helper adapted from a free coaching site links back to its page
+const srcLink = it => { const u = it.src && it.src.url; if (!u || !/^https:\/\//.test(u)) return ""; let host = ""; try { host = new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; }
+  return `<a class="src" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${ico("globe")}<span>Adapted from <b>${esc(it.src.title || host)}</b> · ${esc(host)}</span></a>`; };
 // one consistent set-up picture for every activity (js/diagram.js)
 const diagram = (a, cls = "") => window.KHELUM_DIAGRAM ? `<div class="dg ${cls}">${window.KHELUM_DIAGRAM.svg(a)}</div>` : "";
 const itemDiagram = it => { const a = it.id && act(it.id); const pic = diagram(a || { id: it.id || "", title: it.title, how: it.how }, "sm");
