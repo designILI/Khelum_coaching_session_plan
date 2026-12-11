@@ -379,9 +379,11 @@ function trackPanel(pr, folded, open) {
   });
   const sum = k => rows.reduce((a, r) => a + r[k], 0), att = rows.filter(r => r.att != null);
   const todayAll = DB.sessions.filter(s => s.date === t && gs.some(g => g.id === s.group_id)).sort((a, b) => a.start_time.localeCompare(b.start_time));
-  const top = `${hd("flag", esc(pr.name), "var(--grape)")}<a class="btn sm" href="#/p/${pr.id}">${ico("edit")}Manage</a>`;
+  const top = hd("flag", esc(pr.name), "var(--grape)");
+  const bar = `<div class="rbar"><label class="kindsel">${ico("cal")}<span class="sr">Show</span><select data-home="range" aria-label="Period">${Object.entries({ week: "This week", month: "This month", all: "Whole programme" }).map(([k, v]) => `<option value="${k}"${k === RANGE ? " selected" : ""}>${v}</option>`).join("")}</select></label>
+    <a class="lnk tman" href="#/p/${pr.id}">${ico("edit")}Manage</a></div>`;
   return `${folded ? `<details class="panel track tfold" ${open ? "open" : ""}><summary>${top}<span class="chev">${ico("down")}</span></summary>` : `<section class="panel track"><div class="row">${top}</div>`}
-    ${chips("range", { week: "This week", month: "This month", all: "All" }, RANGE)}
+    ${bar}
     <div class="kpis"><div class="kpi"><b>${sum("done")}<small>/${sum("due")}</small></b><span>sessions done</span></div>
       <div class="kpi"><b>${att.length ? Math.round(att.reduce((a, r) => a + r.att, 0) / att.length) + "%" : "–"}</b><span>attendance</span></div>
       <div class="kpi"><b>${sum("ready")}<small>/${sum("up")}</small></b><span>plans ready, next 7 days</span></div></div>
@@ -2129,6 +2131,7 @@ document.addEventListener("change", async e => {
   const el = e.target;
   if (el.dataset.plmenu && el.value) { const v = el.value, pl = DB.players.find(x => x.id === el.dataset.plmenu); el.value = "";
     if (v === "note") noteDialog(pl); else if (v === "edit") A.editPlayer({ dataset: { id: pl.id } }); else A.markKid({ dataset: { k: v, sid: el.dataset.sid, pid: pl.id } }); return; }
+  if (el.dataset.home === "range") { RANGE = el.value; render(); return; }
   if (el.dataset.sess === "kind") { await save("sessions", el.dataset.sid, { kind: el.value }); render(); return; }
   if (el.dataset.kid && el.value) { const v = el.value, d = { dataset: { sid: el.dataset.sid, pid: el.dataset.kid, k: v } }; el.value = ""; if (v === "note") A.pnote(d); else A.markKid(d); return; }
   if (el.dataset.sug && el.value && DRAFT) { A[el.dataset.sug]({ dataset: { ...el.dataset, v: el.value } }); return; }
