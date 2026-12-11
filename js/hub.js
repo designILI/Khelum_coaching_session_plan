@@ -348,7 +348,7 @@ function homeScreen() {
     const all = myPrograms(true), n = k => all.filter(x => progStatus(x) === k).length;
     h += `<a class="pstrip" href="#/progs">${ico("flag")}<b>Programmes</b>${["running", "upcoming", "past", "archived"].filter(n).map(k => `<span style="--c:${PSTAT[k][1]}">${n(k)} ${PSTAT[k][0].toLowerCase()}</span>`).join("") || `<span style="--c:var(--mute)">none yet</span>`}<span class="chev">›</span></a>`;
   }
-  if (nx) h += nextCard(nx);
+  if (nx) h += nextCard(nx) + `<p class="remind">${ico("bulb")}<span><b>Coach reminder:</b> ${esc(dayPick(CC.coach.during))}</span></p>`;
   const myRoles = (DB.program_roles || []).filter(r => r.user_id === ME.id && !r.done).sort((a, b) => (a.due || "9").localeCompare(b.due || "9"));
   if (myRoles.length) h += `${hd("flag", "My roles", "var(--berry)", "h2", "sh")}<ul class="plist roles card">${myRoles.map(r => roleRow(r, true)).join("")}</ul>`;
   if (myGroups().length || !progs.some(x => isDriver(x.id))) {
@@ -842,6 +842,11 @@ function sessionScreen(sid) {
     }).join("")}</ul>` : empty(`No players in this grid yet.`, ed ? `<a class="btn" href="#/g/${g.id}/players">${ico("plus")}Add players</a>` : "")}</section>`;
 
   // notes + finish
+  if (ed && s.status !== "cancelled") {
+    h += `<section class="panel">${hd("hello", "Huddle", "var(--berry)")}<p class="small mute">Show players today's challenge and the team promises, big on your phone.</p>
+      <div class="acts0"><button class="btn go" data-act="huddle" data-sid="${sid}">${ico("hello")}Show players</button></div>
+      ${fold("bulb", "Coach reminders", `<p class="small"><b>Before</b></p><ul>${CC.coach.before.map(x => `<li>${esc(x)}</li>`).join("")}</ul><p class="small"><b>During</b></p><ul>${CC.coach.during.map(x => `<li>${esc(x)}</li>`).join("")}</ul><p class="small"><b>After</b></p><ul>${CC.coach.after.map(x => `<li>${esc(x)}</li>`).join("")}</ul><a class="btn sm" href="#/guide/safe">${ico("shield")}Keeping children safe</a>`, false, "var(--amber)")}</section>`;
+  }
   h += `<section class="panel">${hd("edit", "Session notes", "var(--amber)")}${ed ? `<textarea id="snotes" data-sid="${sid}" placeholder="What went well, what to change next time">${esc(s.notes)}</textarea>` : `<p>${esc(s.notes) || "–"}</p>`}
     ${ed ? `<div class="acts">${s.status === "done" || s.status === "cancelled" ? `<button class="btn" data-act="status" data-sid="${sid}" data-v="${hasPlan(s) ? "planned" : "unplanned"}">${ico("refresh")}Reopen</button>` : `<button class="btn go" data-act="status" data-sid="${sid}" data-v="done">${ico("check")}Mark done</button>`}
     <button class="btn" data-act="sharePlan" data-sid="${sid}">${ico("share")}Share</button></div>
@@ -913,6 +918,7 @@ function planView(p) {
       ${p.goal ? `<p class="small">${ico("target")} <b>Players get better at:</b> ${esc(p.goal)}</p>` : ""}
       ${(p.points || []).length ? `<ol class="pts">${p.points.map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}</div>` : ""}
     <p class="small">${p.topic ? tag(p.topic) : ""}${p.theme ? tag(p.theme, "k") : ""}</p>
+    ${p.cue ? `<div class="cue"><span>${ico("hello")} Say to players</span><b>“${esc(p.cue)}”</b></div>` : ""}${p.corners ? cornerRow(p.corners) : ""}
     ${acts("warm", 1)}${acts("core", 2)}
     <div class="blk r"><div class="bh"><h3>${ico("ask")}3 · Reflection</h3><span>${p.refMin}′</span></div><ul>${(p.questions || []).map(q => `<li>${esc(q)}</li>`).join("")}</ul></div>
     <div class="blk t"><div class="bh"><h3>${ico("star")}4 · Takeaway</h3><span>${p.closeMin}′</span></div><p class="take">“${esc(p.takeaway)}”</p></div>
@@ -1068,6 +1074,19 @@ function draftFrom(s, H, r, source) {
 }
 // ---------- Fix a problem: the app asks, the coach answers, the plan fits the group ----------
 // Data: data/problems.js (what coaches see and what to try) and data/stages.js (what each age needs).
+const CC = window.KHELUM_CONCEPTS || { corners: [], lifeCorners: {}, bodyByStage: {}, moments: { two: [], four: [] }, coach: { before: [], during: [], after: [] }, safe: [], players: [], shape: {} };
+// the four corners for a plan: skills from the aim, body from the age, mind and team from the life skill
+const cornersFor = (aim, stage, life) => { const l = CC.lifeCorners[life] || CC.lifeCorners.Teamwork || ["", ""];
+  return { tech: aim, phys: CC.bodyByStage[stage] || "", psych: l[0], soc: l[1] }; };
+const cornerRow = c => `<div class="corners">${CC.corners.filter(x => c[x.id]).map(x => `<div style="--c:${x.c}"><span class="badge">${ico(x.icon)}</span><p><b>${esc(x.kid)}</b>${esc(c[x.id])}</p></div>`).join("")}</div>`;
+const momentsFor = stage => ["U6", "U8", "U10"].includes(stage) ? CC.moments.two : CC.moments.four;
+const dayPick = (list, salt = 0) => list.length ? list[(Math.floor(Date.now() / 864e5) + salt) % list.length] : "";
+// the big-text card a coach shows players in the huddle
+function huddleCard(cue, title) {
+  modal(`<div class="huddle"><p class="hk">${esc(title || "Today's challenge")}</p><p class="hcue">“${esc(cue)}”</p>
+    <ul>${CC.players.map(x => { const c = CC.corners.find(k => k.id === x.corner) || {}; return `<li style="--c:${c.c}">${ico(c.icon || "star")}<span>${esc(x.text)}</span></li>`; }).join("")}</ul>
+    <button class="btn go" data-act="closeDlg">${ico("check")}Let's play</button></div>`);
+}
 const PB = window.KHELUM_PROBLEMS || { areas: [], problems: [], acts: {} }, ST = window.KHELUM_STAGES || { bands: [], method: [], presets: [] };
 const LIBAGE = { U6: "U8", U8: "U8", U10: "U10", U12: "U12", U14: "U13", U16: "U13" };
 const problemOf = id => PB.problems.find(p => p.id === id);
@@ -1131,7 +1150,8 @@ function fixPlan(f) {
   if (f.space === "small" && game.p > 1) tips.push("Small space: make the games narrow and short, or rotate two games while the rest do a ball challenge.");
   if (f.level === "mixed") tips.push("Mixed group: same game, different challenges. Give confident players a limit (two touches, weaker foot).");
   tips.push(`Talk for under ${b.talkSec} seconds at a time, then let them play.`);
-  return { pr, b, items, tips, points: pr.points.slice(0, f.level === "new" ? 2 : 3), refMin, closeMin, alts: pool.length };
+  tips.push(CC.shape.gameShare ? `Most of the time in games: ${CC.shape.gameShare.toLowerCase()}` : "");
+  return { pr, b, items, tips: tips.filter(Boolean), points: pr.points.slice(0, f.level === "new" ? 2 : 3), refMin, closeMin, alts: pool.length, corners: cornersFor(pr.aim, f.stage, pr.life) };
 }
 
 const FX_STEPS = [["area", "Area"], ["see", "Problem"], ["group", "Group"], ["plan", "Plan"]];
@@ -1172,6 +1192,8 @@ function fixScreen(key = "lib", step = "area") {
     h += `<h1 class="wq">Your plan</h1><p class="wsub">“${esc(pr.see)}”</p>
       <div class="fxsum"><p><b>${ico("target")} Players get better at:</b> ${esc(pr.aim)}</p><p class="small">${esc(b.label)} · ${FX.kids} players · ${FX.length} min · ${FX.coaches === 1 ? "1 coach" : `${FX.coaches}${FX.coaches === 3 ? "+" : ""} coaches`}</p></div>
       <p class="note small">${ico("bulb")} ${esc(yg ? pr.young : pr.older)}</p>
+      <div class="cue"><span>${ico("hello")} Say to players</span><b>“${esc(pr.cue)}”</b></div>
+      <h2 class="sh3">${ico("star")} Four corners today</h2>${cornerRow(P.corners)}
       <h2 class="sh3">${ico("bulb")} Look for and praise</h2><ol class="pts">${P.points.map(x => `<li>${esc(x)}</li>`).join("")}</ol>
       ${P.items.map(blk).join("")}
       <div class="blk r"><div class="bh"><h3>${ico("ask")}4 · Talk: ${esc(pr.life)}</h3><span>${P.refMin}′</span></div><ul>${lifeQs({ topic: pr.life, age: ST.bands.indexOf(b) < 2 ? "U8" : "U12" }).slice(0, b.asks).map(q => `<li>${esc(q)}</li>`).join("")}</ul></div>
@@ -1184,14 +1206,23 @@ function fixScreen(key = "lib", step = "area") {
 }
 const stageBody = b => `<p class="small"><b>${esc(b.years)}</b> · ${esc(b.game)} · ${esc(b.balls)} · up to ${b.maxMin} min</p>
   <p><b>What they're like:</b> ${esc(b.like)}</p><p><b>Focus:</b> ${esc(b.focus)}</p><p><b>How to coach:</b> ${esc(b.style)}</p>
-  <p><b>Avoid:</b></p><ul>${b.avoid.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
+  <p><b>Avoid:</b></p><ul>${b.avoid.map(x => `<li>${esc(x)}</li>`).join("")}</ul>
+  <p><b>Moments of the game to coach:</b> ${momentsFor(b.id).map(m => esc(m.label.toLowerCase())).join(" · ")}</p>`;
 // the age guide, from the library and the plan
 function guideScreen() {
   const mine = [...new Set(myGroups().map(g => stageOf(g.age_group)))];
   view.innerHTML = `${back("#/lib", "Library")}${hd("users", "Age guide", "var(--grape)", "h1")}
     <p class="mute">What each age needs, so sessions fit the players. Based on published youth development models.</p>
     <section class="panel"><h2 class="sh3">${ico("star")} At every age</h2><ul>${ST.method.map(x => `<li>${esc(x)}</li>`).join("")}</ul></section>
-    ${ST.bands.map(b => fold("users", `${esc(b.label)} <span class="mute small">${esc(b.years)}</span>`, stageBody(b), mine.includes(b.id), "var(--grape)")).join("")}`;
+    ${ST.bands.map(b => fold("users", `${esc(b.label)} <span class="mute small">${esc(b.years)}</span>`, stageBody(b), mine.includes(b.id), "var(--grape)")).join("")}
+    <h2 class="sh">${ico("star")} Four corners</h2><p class="mute">Every player grows in four ways, and each helps the others. Plan for all four.</p>
+    <div class="corners big">${CC.corners.map(x => `<div style="--c:${x.c}"><span class="badge">${ico(x.icon)}</span><p><b>${esc(x.label)}</b>${esc(x.coach)}<small>Look for: ${esc(x.look)}</small></p></div>`).join("")}</div>
+    <h2 class="sh">${ico("swap")} Moments of the game</h2><p class="mute">Up to U10, coach two moments. From U11, coach four.</p>
+    ${fold("swap", "Two moments (U10 and under)", CC.moments.two.map(m => `<p><b>${esc(m.label)}</b></p><ul>${m.lines.map(l => `<li>${esc(l)}</li>`).join("")}</ul>`).join(""), false, "var(--cone)")}
+    ${fold("swap", "Four moments (U11 and up)", CC.moments.four.map(m => `<p><b>${esc(m.label)}</b></p><ul>${m.lines.map(l => `<li>${esc(l)}</li>`).join("")}</ul>`).join(""), false, "var(--sky)")}
+    <h2 class="sh">${ico("cone")} Shape of a session</h2><ul><li>${esc(CC.shape.gameShare || "")}</li><li>${esc(CC.shape.fourv4 || "")}</li><li>Build challenge step by step: ${esc((CC.shape.resistance || []).join(" → "))}.</li></ul>
+    <h2 class="sh" id="safe">${ico("shield")} Keeping children safe</h2><section class="panel"><ul>${CC.safe.map(x => `<li>${esc(x)}</li>`).join("")}</ul><p class="small mute">Good practice, based on child safeguarding policies such as the U.S. Center for SafeSport's. Follow Khelum's own child protection policy too.</p></section>`;
+  if (ROUTE[1] === "safe") requestAnimationFrame(() => { const el = $("#safe"); if (el) el.scrollIntoView(); });
 }
 // write the plan into a session's draft, then the coach reviews it in the planner
 function fxToDraft(s) {
@@ -1200,11 +1231,13 @@ function fxToDraft(s) {
   Object.assign(p, { focus: focusOfTopic(pr.topic), today: pr.topic, goal: pr.aim, topic: pr.life, points: P.points, length: FX.length, refMin: P.refMin, closeMin: P.closeMin,
     warm: P.items.filter(x => x.slot === "warm").map(({ id, title, min, how, ask }) => ({ id, title, min, how, ask })),
     core: P.items.filter(x => x.slot === "core").map(({ id, title, min, how, ask }) => ({ id, title, min, how, ask })),
-    tip: P.tips.slice(0, 2).join(" "), fix: { problem: pr.id, stage: FX.stage, kids: FX.kids, level: FX.level } });
+    tip: P.tips.slice(0, 2).join(" "), cue: pr.cue, corners: P.corners, fix: { problem: pr.id, stage: FX.stage, kids: FX.kids, level: FX.level } });
   const t = K.topics[pr.life]; if (t) { p.questions = (young(g.age_group) ? t.young : t.older).slice(0, P.b.asks); p.takeaway = t.takeaway; }
   dropDraft(s.id); DRAFT = { sid: s.id, p, ai: null }; keepDraft(); go(`#/plan/${s.id}/review`);
 }
 const PA3 = {
+  huddle(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid), p = s.plan; huddleCard((p && p.cue) || (p && p.today) || dayPick(CC.players.map(x => x.text)), p && p.cue ? "Today's challenge" : "Remember"); },
+  closeDlg() { closeModal(); },
   fxLib(el) { if (!FX || FX.key !== "lib") fxStart("lib"); if (FX.area !== el.dataset.v) { FX.area = el.dataset.v; FX.pid = ""; } go("#/fix/lib/see"); },
   fxArea(el) { if (FX.area !== el.dataset.v) { FX.area = el.dataset.v; FX.pid = ""; } go(`#/fix/${FX.key}/see`); },
   fxPick(el) { FX.pid = el.dataset.v; FX.alt = 0; go(`#/fix/${FX.key}/group`); },

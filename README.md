@@ -52,6 +52,7 @@ Everything works offline. Changes are saved on the phone and sent when it is bac
 - `data/topics.js`: attacking and defending topics with coaching points and player questions
 - `data/problems.js`: the problem library for "Fix a problem": what coaches see in games, why it happens at each age, game rules, and activities with ages and group sizes
 - `data/stages.js`: the age guide (U6 to U16+: game size, session length, focus, how to coach, what to avoid) and the "How we coach" presets for programmes, based on the US Youth Soccer Player Development Model
+- `data/concepts.js`: key ideas that remind coaches and players: the FA four corners, moments of the game (US Soccer), coach reminders before, during and after a session, keeping children safe, the Dutch session shape, and the player promises on the huddle card
 - `supabase/functions/plan-helper/`: the AI session helper (Supabase Edge Function)
 - `js/api.js`: data layer: Supabase (live) or this device (demo), with offline queue
 - `js/config.js`: Supabase project URL and anon key (empty = demo mode)

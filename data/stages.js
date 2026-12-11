@@ -55,7 +55,7 @@ window.KHELUM_STAGES = {
     { id: "players-first", label: "Players first (all ages)",
       goals: ["Every child gets lots of touches in every session", "Every child plays at least half of every match", "Players enjoy football and want to come back", "Every player tries every position, including keeper from age 9"],
       principles: ["Play first: start and end every session with a game", "Ask, don't tell: let players find the answer", "Small teams and many balls: no lines, laps or lectures", "Plan for the age: see the age guide in the app", "Praise effort and bravery, not only results", "Change the game instead of stopping it"],
-      musts: ["Check the ground is safe before we start", "Water breaks in every session", "No running or push-ups as punishment", "Talk to the group for under a minute at a time", "Scores aren't the point for under-10s"] },
+      musts: ["Check the ground is safe before we start", "Water breaks in every session", "No running or push-ups as punishment", "No coach is alone with one child out of sight of others", "Talk to the group for under a minute at a time", "Scores aren't the point for under-10s"] },
     { id: "young", label: "Young players (U6–U10)",
       goals: ["Every child has a ball for most of the session", "Children feel safe, welcome and proud", "Players use both feet"],
       principles: ["Fun first: games and stories, not drills", "One coaching point at a time", "No keepers or fixed positions under 8", "3v3 and 4v4: everyone touches the ball"],
