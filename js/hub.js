@@ -921,7 +921,7 @@ function planView(p) {
   const F = p.focus && FOC[p.focus];
   const acts = (k, n) => { const [label, cls, icon] = SLOTS[k]; return `<div class="blk ${cls}"><div class="bh"><h3>${ico(icon)}${n} · ${label}</h3><span>${mins(p[k])}′</span></div>
     ${(p[k] || []).map(it => `<div class="it">${it.id && act(it.id) ? `<button class="lnk grow" data-act="showAct" data-id="${esc(it.id)}">${esc(it.title)}</button>` : `<b class="grow">${esc(it.title)}</b>`}<span>${it.min}′</span>
-      ${it.how ? `<p class="how">${esc(it.how)}</p>` : ""}${(it.ask || []).length ? `<ul class="asks">${it.ask.map(q => `<li>${ico("ask")}<span>${esc(q)}</span></li>`).join("")}</ul>` : ""}</div>`).join("") || `<p class="mute small">Nothing here yet.</p>`}</div>`; };
+      ${itemDiagram(it)}${it.how ? `<p class="how">${esc(it.how)}</p>` : ""}${(it.ask || []).length ? `<ul class="asks">${it.ask.map(q => `<li>${ico("ask")}<span>${esc(q)}</span></li>`).join("")}</ul>` : ""}</div>`).join("") || `<p class="mute small">Nothing here yet.</p>`}</div>`; };
   return `${p.focus || p.today || (p.points || []).length ? `<div class="blk f"><div class="bh"><h3>${ico(F ? FOCI[p.focus].icon : "target")}${esc(p.today || (F ? F.label : "Focus"))}</h3>${F ? tag(F.label, "p") : ""}</div>
       ${p.fix && p.fix.own ? `<p class="small">${ico("ask")} <b>You said:</b> “${esc(p.fix.own)}”</p>` : ""}${p.goal ? `<p class="small">${ico("target")} <b>Players get better at:</b> ${esc(p.goal)}</p>` : ""}
       ${(p.points || []).length ? `<ol class="pts">${p.points.map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}</div>` : ""}
@@ -1198,7 +1198,7 @@ function fixScreen(key = "lib", step = "area") {
   } else {
     const P = fixPlan(FX), pr = P.pr, b = P.b, yg = ["U6", "U8"].includes(FX.stage);
     const blk = (it, i) => `<div class="blk ${it.slot === "warm" ? "w" : "c"}"><div class="bh"><h3>${ico(it.slot === "warm" ? "sun" : i === 2 ? "trophy" : "cone")}${i + 1} · ${i === 0 ? (it.id ? "Warm-up" : "Play") : i === 1 ? "Practice" : "Play"}: ${it.id && act(it.id) ? `<button class="lnk" data-act="showAct" data-id="${esc(it.id)}">${esc(it.title)}</button>` : esc(it.title)}</h3><span>${it.min}′</span></div>
-      <ul class="fxhow">${it.how.split("\n").map(l => `<li>${esc(l)}</li>`).join("")}</ul>${it.kit ? `<p class="small mute">${ico("cone")} ${esc(it.kit)}</p>` : ""}
+      ${itemDiagram(it)}<ul class="fxhow">${it.how.split("\n").map(l => `<li>${esc(l)}</li>`).join("")}</ul>${it.kit ? `<p class="small mute">${ico("cone")} ${esc(it.kit)}</p>` : ""}
       ${it.ask.length ? `<ul class="asks">${it.ask.map(q => `<li>${ico("ask")}<span>${esc(q)}</span></li>`).join("")}</ul>` : ""}</div>`;
     h += `<h1 class="wq">Your plan</h1><p class="wsub">“${esc(FX.own || pr.see)}”</p>
       <div class="fxsum"><p><b>${ico("target")} Players get better at:</b> ${esc(pr.aim)}</p><p class="small">${esc(b.label)} · ${FX.kids} players · ${FX.length} min · ${FX.coaches === 1 ? "1 coach" : `${FX.coaches}${FX.coaches === 3 ? "+" : ""} coaches`}</p></div>
@@ -1557,8 +1557,12 @@ function filterActs(f) {
 }
 const LIBORDER = ["U6", "U8", "U10", "U12", "U13", "U14", "U16"];
 const ageSpan = a => { const l = (a.stages || a.ages).filter(x => LIBORDER.includes(x)).sort((x, y) => LIBORDER.indexOf(x) - LIBORDER.indexOf(y)); if (!l.length) return "All ages"; const last = l[l.length - 1]; return l.length === 1 ? l[0] : `${l[0]}–${last === "U13" ? "U13+" : last === "U16" ? "U16+" : last}`; };
+// one consistent set-up picture for every activity (js/diagram.js)
+const diagram = (a, cls = "") => window.KHELUM_DIAGRAM ? `<div class="dg ${cls}">${window.KHELUM_DIAGRAM.svg(a)}</div>` : "";
+const itemDiagram = it => { const a = it.id && act(it.id); const pic = diagram(a || { id: it.id || "", title: it.title, how: it.how }, "sm");
+  return a ? `<button class="dgbtn" data-act="showAct" data-id="${esc(it.id)}" aria-label="Open ${esc(it.title)}">${pic}</button>` : pic; };
 function libCard(a, pick) {
-  const img = a.images[0] ? `<img src="${esc(a.images[0])}" alt="" loading="lazy">` : (a.files || []).find(f => /^image\//.test(f.type)) ? `<img data-file="${esc(a.files.find(f => /^image\//.test(f.type)).path)}" alt="" loading="lazy">` : `<div class="noimg">${esc(a.kind)}</div>`;
+  const img = diagram(a);
   return `<button class="lib" data-act="${pick ? "pickAct" : "showAct"}" data-id="${esc(a.id)}">${img}<h3>${esc(a.title)}</h3>
     <p class="lmeta"><span>${ico("users")}${esc(ageSpan(a))}</span>${a.minutes ? `<span>${ico("clock")}${a.minutes}′</span>` : ""}</p>
     ${a.custom ? `<p>${tag("Coach upload", "k")}</p>` : ""}</button>`;
@@ -1566,7 +1570,8 @@ function libCard(a, pick) {
 function actDetail(a) {
   const own = a.custom && (a.row.created_by === ME.id || isAdmin());
   return `${dhead(a.title, `${esc(a.kind)} · ${a.minutes || ""} min${a.custom ? ` · added by ${esc(nameOf(a.row.created_by))}` : ""}`)}
-    ${a.images.map(src => `<img class="dimg" src="${esc(src)}" alt="Set-up diagram for ${esc(a.title)}">`).join("")}
+    ${diagram(a, "big")}${window.KHELUM_DIAGRAM ? window.KHELUM_DIAGRAM.legend() : ""}
+    ${a.images.length ? fold("edit", "Original drawing", a.images.map(src => `<img class="dimg" src="${esc(src)}" alt="Hand-drawn set-up for ${esc(a.title)}" loading="lazy">`).join("")) : ""}
     ${(a.files || []).length ? `<div class="files">${a.files.map(f => `<div class="fbox">${fileView(f, true)}</div>`).join("")}</div>` : ""}
     <p>${(a.stages || a.ages).map(x => tag(AGE_LABEL[x] || x)).join("")}${a.categories.map(c => tag(c, "k")).join("")}</p>
     ${(a.fixes || []).length ? `<h4>Helps when…</h4><ul>${a.fixes.map(id => `<li>“${esc(problemOf(id).see)}”</li>`).join("")}</ul>` : ""}
