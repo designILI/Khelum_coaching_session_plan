@@ -906,6 +906,8 @@ const keepDraft = () => { try { sessionStorage.setItem(draftKey(DRAFT.sid), JSON
 const dropDraft = sid => { try { sessionStorage.removeItem(draftKey(sid)); } catch {} if (DRAFT && DRAFT.sid === sid) DRAFT = null; };
 const fromAI = t => !!(DRAFT && DRAFT.ai && (DRAFT.ai.marks || []).includes(t));
 const aiTag = t => fromAI(t) ? ` <span class="ai-mark" title="Suggested by the helper">${ico("spark")}</span>` : "";
+// suggestions as one dropdown: pick one and it's added (✦ marks the helper's ideas)
+const sugSel = (act, list, label, extra = "") => list.length ? `<select class="addsel" data-sug="${act}" ${extra} aria-label="${esc(label)}"><option value="" selected>+ ${esc(label)}</option>${list.map(x => `<option value="${esc(x)}">${fromAI(x) ? "✦ " : ""}${esc(x)}</option>`).join("")}</select>` : "";
 const sugBtn = (act, text, extra = "") => `<button class="sug ${fromAI(text) ? "ai" : ""}" data-act="${act}" data-v="${esc(text)}" ${extra}>${ico(fromAI(text) ? "spark" : "plus")}${esc(text)}</button>`;
 const addRow = (kind, ph, extra = "") => `<form class="addrow" data-add="${kind}" ${extra}><input maxlength="120" placeholder="${esc(ph)}" aria-label="${esc(ph)}"><button class="btn go ib" aria-label="Add">${ico("plus")}</button></form>`;
 const moveBtns = (k, i, n, extra = "") => `${i > 0 ? `<button class="btn ib sm" data-act="pMove" data-k="${k}" data-i="${i}" data-d="-1" ${extra} aria-label="Move up">${ico("up")}</button>` : ""}${i < n - 1 ? `<button class="btn ib sm" data-act="pMove" data-k="${k}" data-i="${i}" data-d="1" ${extra} aria-label="Move down">${ico("down")}</button>` : ""}`;
@@ -958,11 +960,10 @@ function planScreen(sid, step = "focus") {
   } else if (step === "points") {
     const sugs = uniq([...(d.ai && d.ai.points || []), ...pointSugs(p)]).filter(x => !p.points.includes(x));
     h += `<p class="wq">Coaching points</p><p class="wsub">Pick 1–3 to look for and praise.</p>
-      <ol class="chosen">${p.points.map((t, i) => `<li><span class="n">${i + 1}</span><span class="t">${esc(t)}${aiTag(t)}</span>${moveBtns("points", i, p.points.length)}<button class="btn ib sm" data-act="pDel" data-k="points" data-i="${i}" aria-label="Remove">${ico("x")}</button></li>`).join("") || `<li class="mute">None yet. Tap a suggestion below.</li>`}</ol>
+      <ol class="chosen">${p.points.map((t, i) => `<li><span class="n">${i + 1}</span><span class="t">${esc(t)}${aiTag(t)}</span>${moveBtns("points", i, p.points.length)}<button class="btn ib sm" data-act="pDel" data-k="points" data-i="${i}" aria-label="Remove">${ico("x")}</button></li>`).join("") || `<li class="mute">None yet. Pick one below.</li>`}</ol>
       ${p.points.length > 3 ? `<p class="warn">${ico("info")} That's a lot for one session. Players remember two or three.</p>` : ""}
-      <h3 class="sh3">${ico("spark")} Suggestions${p.today ? ` for ${esc(p.today)}` : ""}</h3>
-      <div class="sugs">${sugs.map(x => sugBtn("pAddPoint", x)).join("") || `<span class="mute small">No more suggestions. Add your own below.</span>`}</div>
-      ${addRow("point", "Add your own point")}`;
+      ${sugSel("pAddPoint", sugs, "Add a suggested point")}
+      ${addRow("point", "Or type your own point")}`;
   } else if (step === "acts") {
     const used = [...p.warm, ...p.core].map(x => x.id).filter(Boolean);
     h += `<p class="wq">Activities</p><p class="wsub">Game → practice → match.</p>${timeBar(p)}
@@ -981,16 +982,16 @@ function planScreen(sid, step = "focus") {
   } else if (step === "ask") {
     h += `<p class="wq">Questions for players</p><p class="wsub">Ask, don't tell.</p>`;
     for (const k of ["warm", "core"]) p[k].forEach((it, i) => {
-      const asks = it.ask || [], sugs = uniq([...askSugs(p)]).filter(q => !asks.includes(q)).slice(0, 4);
+      const asks = it.ask || [], sugs = uniq([...askSugs(p)]).filter(q => !asks.includes(q)).slice(0, 8);
       h += `<div class="blk ${SLOTS[k][1]}"><div class="bh"><h3>${ico(SLOTS[k][2])}${esc(it.title)}</h3><span>${it.min}′</span></div>
         <ul class="chosen">${asks.map((q, j) => `<li><span class="t">${esc(q)}${aiTag(q)}</span><button class="btn ib sm" data-act="pDelAsk" data-slot="${k}" data-i="${i}" data-j="${j}" aria-label="Remove">${ico("x")}</button></li>`).join("")}</ul>
-        <div class="sugs">${sugs.map(q => sugBtn("pAddAsk", q, `data-slot="${k}" data-i="${i}"`)).join("")}</div>${addRow("question", "Your own question", `data-slot="${k}" data-i="${i}"`)}</div>`;
+        ${sugSel("pAddAsk", sugs, "Add a suggested question", `data-slot="${k}" data-i="${i}"`)}${addRow("question", "Or type your own question", `data-slot="${k}" data-i="${i}"`)}</div>`;
     });
     if (!hasActs(p)) h += `<p class="mute">Add activities first.</p>`;
     const rs = refSugs(p, g).filter(q => !p.questions.includes(q));
     h += `<div class="blk r"><div class="bh"><h3>${ico("ask")}Reflection: ${esc(p.topic || "life skill")}</h3><span class="mins"><button class="btn ib sm" data-act="pMin" data-slot="refMin" data-d="-5" aria-label="5 minutes less">${ico("minus")}</button><output>${p.refMin}′</output><button class="btn ib sm" data-act="pMin" data-slot="refMin" data-d="5" aria-label="5 minutes more">${ico("plus")}</button></span></div>
         <ul class="chosen">${p.questions.map((q, j) => `<li><span class="t">${esc(q)}${aiTag(q)}</span>${moveBtns("questions", j, p.questions.length)}<button class="btn ib sm" data-act="pDel" data-k="questions" data-i="${j}" aria-label="Remove">${ico("x")}</button></li>`).join("")}</ul>
-        <div class="sugs">${rs.map(q => sugBtn("pAddRef", q)).join("")}</div>${addRow("question", "Your own question", `data-slot="ref"`)}</div>
+        ${sugSel("pAddRef", rs, "Add a suggested question")}${addRow("question", "Or type your own question", `data-slot="ref"`)}</div>
       <div class="blk t"><div class="bh"><h3>${ico("star")}Takeaway</h3><span>${p.closeMin}′</span></div><input data-draft="takeaway" maxlength="80" value="${esc(p.takeaway)}" aria-label="Takeaway">
         ${K.topics[p.topic] && K.topics[p.topic].takeaway !== p.takeaway ? `<div class="sugs">${sugBtn("pTake", K.topics[p.topic].takeaway)}</div>` : ""}</div>`;
   } else {
@@ -2114,6 +2115,7 @@ document.addEventListener("click", e => {
 });
 document.addEventListener("change", async e => {
   const el = e.target;
+  if (el.dataset.sug && el.value && DRAFT) { A[el.dataset.sug]({ dataset: { ...el.dataset, v: el.value } }); return; }
   if (el.dataset.pl && DRAFT) { const k = el.dataset.pl, v = el.value, c = { dataset: { v, slot: el.dataset.slot, id: v } };
     if (k === "today") { if (v === "__own") { const f = $("#owntopic"); if (f) { f.hidden = false; $("input", f).focus(); } return; } A.pToday(c); }
     if (k === "life") A.pLife(c);
