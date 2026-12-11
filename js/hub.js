@@ -923,7 +923,7 @@ function planView(p) {
     ${(p[k] || []).map(it => `<div class="it">${it.id && act(it.id) ? `<button class="lnk grow" data-act="showAct" data-id="${esc(it.id)}">${esc(it.title)}</button>` : `<b class="grow">${esc(it.title)}</b>`}<span>${it.min}′</span>
       ${it.how ? `<p class="how">${esc(it.how)}</p>` : ""}${(it.ask || []).length ? `<ul class="asks">${it.ask.map(q => `<li>${ico("ask")}<span>${esc(q)}</span></li>`).join("")}</ul>` : ""}</div>`).join("") || `<p class="mute small">Nothing here yet.</p>`}</div>`; };
   return `${p.focus || p.today || (p.points || []).length ? `<div class="blk f"><div class="bh"><h3>${ico(F ? FOCI[p.focus].icon : "target")}${esc(p.today || (F ? F.label : "Focus"))}</h3>${F ? tag(F.label, "p") : ""}</div>
-      ${p.goal ? `<p class="small">${ico("target")} <b>Players get better at:</b> ${esc(p.goal)}</p>` : ""}
+      ${p.fix && p.fix.own ? `<p class="small">${ico("ask")} <b>You said:</b> “${esc(p.fix.own)}”</p>` : ""}${p.goal ? `<p class="small">${ico("target")} <b>Players get better at:</b> ${esc(p.goal)}</p>` : ""}
       ${(p.points || []).length ? `<ol class="pts">${p.points.map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}</div>` : ""}
     <p class="small">${p.topic ? tag(p.topic) : ""}${p.theme ? tag(p.theme, "k") : ""}</p>
     ${p.cue ? `<div class="cue"><span>${ico("hello")} Say to players</span><b>“${esc(p.cue)}”</b></div>` : ""}${p.corners ? cornerRow(p.corners) : ""}
@@ -1177,12 +1177,14 @@ function fixScreen(key = "lib", step = "area") {
   if (step === "area") {
     h += `<h1 class="wq">What do you want to improve?</h1><p class="wsub">Pick one.</p>
       <div class="fxareas">${PB.areas.map(a => `<button class="tile" style="--c:${a.c}" data-act="fxArea" data-v="${a.id}" aria-pressed="${FX.area === a.id}"><span class="badge">${ico(a.icon)}</span><b>${esc(a.label)}</b><small>${esc(a.hint)}</small></button>`).join("")}</div>
-      ${s ? `<p class="small mute">${ico("spark")} Not sure? <a href="#/ai/${key}">Tell the helper in your own words</a>.</p>` : ""}`;
+      ${ownBox(key)}`;
   } else if (step === "see") {
     const ar = areaOf(FX.area);
     h += `<h1 class="wq">What do you see in games?</h1><p class="wsub">Pick the closest.</p>
-      <div class="fxlist">${PB.problems.filter(p => p.area === FX.area).map(p => `<button class="fxopt" data-act="fxPick" data-v="${p.id}" aria-pressed="${FX.pid === p.id}"><span>“${esc(p.see)}”</span>${ico("next")}</button>`).join("")}</div>
-      <div class="wfoot"><a class="btn" href="#/fix/${key}/area">${ico("prev")}Back</a>${s ? `<a class="btn" href="#/ai/${key}">${ico("spark")}Something else</a>` : ""}</div>`;
+      <div class="fxlist">${PB.problems.filter(p => p.area === FX.area).map(p => `<button class="fxopt" data-act="fxPick" data-v="${p.id}" aria-pressed="${FX.pid === p.id && !FX.own}"><span>“${esc(p.see)}”</span>${ico("next")}</button>`).join("")}
+        ${ownWords(FX.area).map(w => `<button class="fxopt coach" data-act="fxPick" data-v="${w.pid}" data-own="${esc(w.text)}" aria-pressed="${FX.pid === w.pid && FX.own === w.text}"><span>“${esc(w.text)}”<small>${ico("users")}Added by a coach</small></span>${ico("next")}</button>`).join("")}</div>
+      ${ownBox(key)}
+      <div class="wfoot"><a class="btn" href="#/fix/${key}/area">${ico("prev")}Back</a></div>`;
   } else if (step === "group") {
     h += `<h1 class="wq">Tell me about the group</h1><p class="wsub">${g ? `From ${esc(g.name)}. ` : ""}Change what's different today.</p>
       <div class="fxq"><h2 class="sh3">${ico("users")} How old are most players?</h2>${chips("fxStage", Object.fromEntries(ST.bands.map(b => [b.id, b.id === "U16" ? "U16+" : b.id])), FX.stage)}</div>
@@ -1198,7 +1200,7 @@ function fixScreen(key = "lib", step = "area") {
     const blk = (it, i) => `<div class="blk ${it.slot === "warm" ? "w" : "c"}"><div class="bh"><h3>${ico(it.slot === "warm" ? "sun" : i === 2 ? "trophy" : "cone")}${i + 1} · ${i === 0 ? (it.id ? "Warm-up" : "Play") : i === 1 ? "Practice" : "Play"}: ${it.id && act(it.id) ? `<button class="lnk" data-act="showAct" data-id="${esc(it.id)}">${esc(it.title)}</button>` : esc(it.title)}</h3><span>${it.min}′</span></div>
       <ul class="fxhow">${it.how.split("\n").map(l => `<li>${esc(l)}</li>`).join("")}</ul>${it.kit ? `<p class="small mute">${ico("cone")} ${esc(it.kit)}</p>` : ""}
       ${it.ask.length ? `<ul class="asks">${it.ask.map(q => `<li>${ico("ask")}<span>${esc(q)}</span></li>`).join("")}</ul>` : ""}</div>`;
-    h += `<h1 class="wq">Your plan</h1><p class="wsub">“${esc(pr.see)}”</p>
+    h += `<h1 class="wq">Your plan</h1><p class="wsub">“${esc(FX.own || pr.see)}”</p>
       <div class="fxsum"><p><b>${ico("target")} Players get better at:</b> ${esc(pr.aim)}</p><p class="small">${esc(b.label)} · ${FX.kids} players · ${FX.length} min · ${FX.coaches === 1 ? "1 coach" : `${FX.coaches}${FX.coaches === 3 ? "+" : ""} coaches`}</p></div>
       <p class="note small">${ico("bulb")} ${esc(yg ? pr.young : pr.older)}</p>
       <div class="cue"><span>${ico("hello")} Say to players</span><b>“${esc(pr.cue)}”</b></div>
@@ -1240,16 +1242,100 @@ function fxToDraft(s) {
   Object.assign(p, { focus: focusOfTopic(pr.topic), today: pr.topic, goal: pr.aim, topic: pr.life, points: P.points, length: FX.length, refMin: P.refMin, closeMin: P.closeMin,
     warm: P.items.filter(x => x.slot === "warm").map(({ id, title, min, how, ask }) => ({ id, title, min, how, ask })),
     core: P.items.filter(x => x.slot === "core").map(({ id, title, min, how, ask }) => ({ id, title, min, how, ask })),
-    tip: P.tips.slice(0, 2).join(" "), cue: pr.cue, corners: P.corners, fix: { problem: pr.id, stage: FX.stage, kids: FX.kids, level: FX.level } });
+    tip: P.tips.slice(0, 2).join(" "), cue: pr.cue, corners: P.corners, fix: { problem: pr.id, stage: FX.stage, kids: FX.kids, level: FX.level, ...(FX.own ? { own: FX.own } : {}) } });
   const t = K.topics[pr.life]; if (t) { p.questions = (young(g.age_group) ? t.young : t.older).slice(0, P.b.asks); p.takeaway = t.takeaway; }
   dropDraft(s.id); DRAFT = { sid: s.id, p, ai: null }; keepDraft(); go(`#/plan/${s.id}/review`);
 }
+// ---------- Fix a problem in the coach's own words: talk or type, then the closest problems ----------
+// extra words coaches use for each problem, so plain speech finds a match
+const FX_WORDS = {
+  scared: "scared afraid fear nervous timid touch avoid confidence brave",
+  kickaway: "kick away boot hoof whack lose control close dribble",
+  losepressure: "lose pressure tackled defender close protect shield strong",
+  nobeat: "beat take on 1v1 skill trick brave dribble past",
+  onefoot: "foot weak left right both feet",
+  headdown: "head down look up see scan vision",
+  bunch: "bunch chase run after follow swarm bees crowd cluster together beehive spread space position",
+  badpass: "pass passes passing nobody hard soft weight accurate wrong",
+  touch: "touch first control receive bounce trap",
+  standstill: "stand still static move passing movement",
+  giveaway: "give away lose possession keep panic rush",
+  quiet: "quiet talk call shout communicate communication silent name",
+  noshoot: "shoot shooting shot near goal afraid score",
+  miss: "miss target blast power aim wide accuracy",
+  nochances: "chances create attack score goals final",
+  divein: "dive lunge beaten tackle rush defender patient jockey",
+  nowin: "win back press lazy chase defend effort",
+  switchoff: "switch off transition lose react slow lazy",
+  gaps: "gaps cover space behind defence shape positions",
+  keeper: "keeper goalkeeper goalie gloves save in goal",
+  focus: "focus listen attention distracted mess about bored silly behaviour energy tired",
+  leftout: "left out never get ball excluded ignore selfish share",
+  upset: "upset argue arguments fight blame sulk cry angry mistakes temper",
+  shy: "shy quiet join new nervous lonely friends",
+  mixed: "mixed gap strong weak new experienced ability levels different",
+};
+const STOP = new Set("a an the and or but to of in on at for with my our we they them their kids kid players player team is are was were be been it its i me you do does did not no too very so just get got some all always never when then this that have has can cant can't dont don't nobody ball game games each other want wants like one".split(" "));
+const stem = w => w.replace(/(ing|ed|es|s)$/, "").replace(/(.)\1$/, "$1");
+const toks = t => String(t || "").toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter(w => w.length > 1 && !STOP.has(w)).map(stem);
+// the problems closest to what the coach said, best first
+function fxMatch(text, area) {
+  const q = new Set(toks(text)); if (!q.size) return [];
+  return PB.problems.map(p => {
+    const strong = new Set(toks(`${p.see} ${FX_WORDS[p.id] || ""}`)), weak = new Set(toks(`${p.aim} ${p.topic} ${p.cue}`));
+    let sc = 0; q.forEach(w => { if (strong.has(w)) sc += 2; else if (weak.has(w)) sc += 1; });
+    if (area && p.area === area && sc) sc += 0.5;
+    return { p, sc };
+  }).filter(x => x.sc >= 2).sort((a, b) => b.sc - a.sc).filter((x, i, all) => x.sc >= all[0].sc * 0.6).slice(0, 3).map(x => x.p);
+}
+// coaches' own phrasings, shared with every coach and listed under the matching area
+const ownWords = area => uniq((DB.plan_words || []).filter(w => w.kind === "problem" && problemOf(w.topic) && (!area || problemOf(w.topic).area === area)).map(w => w.topic + "\u0001" + w.text)).map(x => { const [pid, text] = x.split("\u0001"); return { pid, text }; });
+function ownBox(key) {
+  return `<section class="own"><h2 class="sh3">${ico(SR ? "mic" : "edit")} Or say it your way</h2>
+    <div class="ownrow"><textarea id="fxown" rows="2" maxlength="400" placeholder="${SR ? "Talk or type" : "Type"}: what do you see in games?">${esc(FX.own || "")}</textarea>${SR ? `<button class="mic sm" id="mic" data-act="fxMic" aria-label="Talk">${ico("mic")}</button>` : ""}</div>
+    <div class="acts0"><button class="btn go" data-act="fxOwn">${ico("spark")}Find a fit</button></div><div id="fxmatch" aria-live="polite"></div></section>`;
+}
+function micInto(ta, btn, lang) {
+  if (REC) { REC.stop(); return; }
+  if (!SR) return toast("Voice typing is not available here. Please type.");
+  const r = new SR(); REC = r; r.lang = lang || localStorage.getItem("hub.lang") || "en-IN"; r.interimResults = true; r.continuous = true;
+  const base = ta.value ? ta.value.replace(/\s*$/, " ") : "";
+  btn.classList.add("on"); btn.innerHTML = ico("stop");
+  r.onresult = e => { let t = ""; for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript; ta.value = base + t; ta.dispatchEvent(new Event("input")); };
+  r.onerror = e => { if (e.error === "not-allowed") toast("Allow the microphone to talk, or type instead"); };
+  r.onend = () => { REC = null; btn.classList.remove("on"); btn.innerHTML = ico("mic"); };
+  try { r.start(); } catch { REC = null; toast("Voice typing is not available here. Please type."); }
+}
+const PA5 = {
+  fxMic(el) { micInto($("#fxown"), el); },
+  fxOwn() {
+    if (REC) REC.stop();
+    const t = $("#fxown").value.trim(), box = $("#fxmatch"); FX.own = t;
+    if (t.length < 3) return toast("Say or type what you see in games");
+    const m = fxMatch(t, FX.area), s = FX.key !== "lib";
+    box.innerHTML = m.length
+      ? `<p class="small mute">${ico("target")} Closest to what you said</p><div class="fxlist">${m.map(p => `<button class="fxopt" data-act="fxPickOwn" data-v="${p.id}"><span>“${esc(p.see)}”<small>${esc(areaOf(p.area).label)}</small></span>${ico("next")}</button>`).join("")}</div>
+        ${s ? `<p class="small mute">None of these? <a href="#/ai/${FX.key}" data-act="fxToAi">Plan with the helper</a></p>` : ""}`
+      : `<p class="small">${ico("info")} No close match yet. ${s ? `<a href="#/ai/${FX.key}" data-act="fxToAi">Plan with the helper</a> using your words, or pick` : "Try other words, or pick"} from the list.</p>`;
+    box.scrollIntoView({ behavior: "smooth", block: "center" });
+  },
+  async fxPickOwn(el) {
+    const p = problemOf(el.dataset.v); FX.area = p.area; FX.pid = p.id; FX.alt = 0;
+    // keep the coach's words for everyone, unless the same words are already there
+    if (FX.own && !(DB.plan_words || []).some(w => w.kind === "problem" && w.topic === p.id && w.text.toLowerCase() === FX.own.toLowerCase())) {
+      try { await add("plan_words", { kind: "problem", focus: p.area, topic: p.id, text: FX.own.slice(0, 200) }); } catch {}
+    }
+    go(`#/fix/${FX.key}/group`);
+  },
+  fxToAi() { if (FX.own) { AIS = { sid: FX.key, step: "talk", text: FX.own, lang: localStorage.getItem("hub.lang") || "en-IN" }; } },
+};
+
 const PA3 = {
   huddle(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid), p = s.plan; huddleCard((p && p.cue) || (p && p.today) || dayPick(CC.players.map(x => x.text)), p && p.cue ? "Today's challenge" : "Remember", starsToday(s.id)); },
   closeDlg() { closeModal(); },
   fxLib(el) { if (!FX || FX.key !== "lib") fxStart("lib"); if (FX.area !== el.dataset.v) { FX.area = el.dataset.v; FX.pid = ""; } go("#/fix/lib/see"); },
-  fxArea(el) { if (FX.area !== el.dataset.v) { FX.area = el.dataset.v; FX.pid = ""; } go(`#/fix/${FX.key}/see`); },
-  fxPick(el) { FX.pid = el.dataset.v; FX.alt = 0; go(`#/fix/${FX.key}/group`); },
+  fxArea(el) { if (FX.area !== el.dataset.v) { FX.area = el.dataset.v; FX.pid = ""; FX.own = ""; } go(`#/fix/${FX.key}/see`); },
+  fxPick(el) { FX.pid = el.dataset.v; FX.own = el.dataset.own || ""; FX.alt = 0; go(`#/fix/${FX.key}/group`); },
   fxStage(c) { FX.stage = c.dataset.v; },
   fxLevel(c) { FX.level = c.dataset.v; },
   fxCoaches(c) { FX.coaches = +c.dataset.v; },
@@ -1800,6 +1886,7 @@ const A = {
   ...PA2,
   ...PA3,
   ...PA4,
+  ...PA5,
   close: closeModal,
   jump(el) { const t = $(el.dataset.to); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); },
   async demoAs(el) { await API.signInAs(el.dataset.id); await start(); },
@@ -2025,7 +2112,7 @@ function render() {
   if (!myProfile().full_name) return nameScreen();
   ROUTE = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
   if (ROUTE[0] !== "chat" && chatOff) { chatOff(); chatOff = null; }
-  if (ROUTE[0] !== "ai" && REC) { REC.abort(); REC = null; }
+  if (!["ai", "fix"].includes(ROUTE[0]) && REC) { REC.abort(); REC = null; }
   setNav(); syncPill(); syncWho();
   const [r, a, b] = ROUTE, y = window.scrollY, same = render.last === location.hash;
   ({ home: homeScreen, groups: groupsScreen, p: () => programScreen(a, b), progs: programsScreen, g: () => groupScreen(a, b), s: () => sessionScreen(a), plan: () => planScreen(a, b), ai: () => aiScreen(a), fix: () => fixScreen(a, b), guide: guideScreen, pl: () => playerScreen(a), lib: libraryScreen, chat: () => a ? chatScreen(a) : chatListScreen(), me: meScreen }[r] || homeScreen)();

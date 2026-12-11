@@ -176,7 +176,7 @@ create index if not exists messages_program_time on public.messages (program_id,
 -- topics, coaching points and player questions that coaches add in the session planner; shared with every coach
 create table if not exists public.plan_words (
   id uuid primary key default gen_random_uuid(),
-  kind text not null check (kind in ('topic', 'point', 'question')),
+  kind text not null check (kind in ('topic', 'point', 'question', 'problem')),  -- problem: a coach's own words for a Fix-a-problem problem (topic = its id)
   focus text not null default '',   -- attacking, defending or both
   topic text not null default '',   -- the topic a point or question belongs to
   text text not null,
@@ -184,6 +184,9 @@ create table if not exists public.plan_words (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+-- older databases: allow the 'problem' kind too
+alter table public.plan_words drop constraint if exists plan_words_kind_check;
+alter table public.plan_words add constraint plan_words_kind_check check (kind in ('topic', 'point', 'question', 'problem'));
 
 -- roles in a programme with a person, a deadline and one line on what is expected
 create table if not exists public.program_roles (
