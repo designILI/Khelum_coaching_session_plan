@@ -300,7 +300,7 @@ function sessionRow(s, showGroup = true) {
   const [ki, kc] = KIND_ICO[s.kind] || KIND_ICO.training;
   const d = pd(s.date), rel = when(s.date), named = /^(Today|Tomorrow|Yesterday)$/.test(rel), time = [named && rel, s.start_time].filter(Boolean).map(esc).join(" · ");
   return `<a class="srow ${s.status}" href="#/s/${s.id}"><span class="dt${s.date === today() ? " today" : ""}" aria-hidden="true"><small>${DN[d.getDay()]}</small><b>${d.getDate()}</b><small>${MN[d.getMonth()]}</small></span><span class="sr">${esc(nice(s.date))}</span>
-    <span class="what"><b>${showGroup ? esc(g.name) : `Session ${n} of ${of}`}</b>${time ? `<small class="when"><b>${time}</b></small>` : ""}<small>${showGroup ? `Session ${s.status === "cancelled" ? "–" : n} of ${of} · ` : ""}<span class="kind" style="--c:${kc}">${ico(ki)}${KINDS[s.kind]}</span>${s.status === "done" ? ` · ${present(s)}/${ps} here` : hasPlan(s) && s.status !== "cancelled" ? " · plan ready" : ""}</small></span>
+    <span class="what"><b>${showGroup ? esc(g.name) : `Session ${n} <span class="mute">/ ${of}</span>`}</b><small>${time ? `<b class="when">${time}</b> · ` : ""}<span class="kind" style="--c:${kc}">${ico(ki)}${KINDS[s.kind]}</span>${s.status === "done" ? ` · ${present(s)}/${ps} here` : hasPlan(s) && s.status !== "cancelled" ? " · plan ready" : ""}</small></span>
     ${s.status === "unplanned" && s.date > addDays(today(), 2) ? "" : `<span class="st ${s.status}">${ico(STATUS_ICO[s.status])}<span>${STATUS[s.status]}</span></span>`}</a>`;
 }
 
@@ -339,7 +339,7 @@ function homeScreen() {
   const todays = mine.filter(s => s.date === t && s !== nx).sort(byTime);
   const next = mine.filter(s => s.date > t && s.status !== "cancelled" && s !== nx).sort(byTime).slice(0, 3);
   const toClose = mine.filter(s => s.date < t && s.date >= addDays(t, -14) && ["unplanned", "planned"].includes(s.status));
-  let h = `<div class="hi"><h1>Hello, ${esc((p.full_name || "coach").split(" ")[0])}</h1><p class="mute">${myRole() === "none" ? "" : roleBadge(myRole(), "sm")} ${esc(nice(t))}${progs.length === 1 ? " · " + esc(progs[0].name) : ""}</p></div>`;
+  let h = `<div class="hi"><h1>Hello, ${esc((p.full_name || "coach").split(" ")[0])}</h1><p class="mute">${esc(nice(t))}</p></div>`;
   if (!progs.length) {
     h += isAdmin() ? empty("No programmes yet. Start with one, for example a winter camp.", `<button class="btn go" data-act="newProgram">${ico("plus")}New programme</button>`)
       : empty(`You are not in a programme yet. Ask your driver or admin to invite <b>${esc(ME.email)}</b>, then tap below.`, `<button class="btn" data-act="reload">${ico("refresh")}Check again</button>`);
@@ -454,11 +454,11 @@ function progCard(pr) {
 function programsScreen() {
   const all = myPrograms(true);
   let h = `${back("#/home", "Home")}<div class="row">${hd("flag", "Programmes", "var(--grape)", "h1")}${isAdmin() ? `<button class="btn go" data-act="newProgram">${ico("plus")}New programme</button>` : ""}</div>
-    <p class="mute">${isAdmin() ? "Run several programmes at once. Archive finished ones to keep Home, Grids and Chat tidy; nothing is deleted." : "Programmes you are part of."}</p>`;
+    `;
   if (!all.length) h += empty(isAdmin() ? "No programmes yet." : "You are not in a programme yet.");
   for (const k of ["running", "upcoming", "past"]) {
     const list = all.filter(p => progStatus(p) === k).sort((a, b) => (k === "upcoming" ? 1 : -1) * (a.start_date || "").localeCompare(b.start_date || ""));
-    if (list.length) h += `${hd(PSTAT[k][2], `${PSTAT[k][0]} <span class="mute">${list.length}</span>`, PSTAT[k][1], "h2", "sh")}${k === "past" && isAdmin() ? `<p class="mute small">Finished programmes stay on Home and Grids until you archive them.</p>` : ""}${list.map(progCard).join("")}`;
+    if (list.length) h += `${hd(PSTAT[k][2], `${PSTAT[k][0]} <span class="mute">${list.length}</span>`, PSTAT[k][1], "h2", "sh")}${k === "past" && isAdmin() ? `<p class="mute small">${ico("info")} Archive to tidy Home. Nothing is deleted.</p>` : ""}${list.map(progCard).join("")}`;
   }
   const arch = all.filter(p => p.archived);
   if (arch.length) h += `<details class="archived"><summary>${hd("file", `Archived <span class="mute">${arch.length}</span>`, PSTAT.archived[1], "h2", "sh")}</summary>${arch.map(progCard).join("")}</details>`;
@@ -818,13 +818,19 @@ function sessionScreen(sid) {
 
   // plan: the coach chooses how to build it; the plan itself is edited in the step-by-step planner
   const has = !!(p && hasActs(p));
-  h += `<section class="panel"><div class="row">${hd("list", "Plan", "var(--grape)")}${has ? `<span class="mute small">${ico("clock")} ${planMinutes(p)} min</span>` : ""}</div>`;
+  // where the coach is in this session, and the next thing to do
+  if (ed && s.status !== "cancelled") {
+    const steps = [["plan", "Plan", "list", hasPlan(s)], ["att", "Attendance", "present", present(s) > 0], ["fin", "Done", "check", s.status === "done"]];
+    const cur = (steps.find(x => !x[3]) || [])[0];
+    h += `<ol class="flow" aria-label="Session steps">${steps.map(([k, l, i, ok], n) => `<li class="${ok ? "ok" : k === cur ? "now" : ""}"><button data-act="jump" data-to="#${k}" ${k === cur ? 'aria-current="step"' : ""}><span class="fn">${ok ? ico("check") : n + 1}</span>${l}</button></li>`).join("")}</ol>`;
+  }
+  h += `<section class="panel" id="plan"><div class="row">${hd("list", "Plan", "var(--grape)")}${has ? `<span class="mute small">${ico("clock")} ${planMinutes(p)} min</span>` : ""}</div>`;
   if (!has) {
-    h += ed ? `<div class="tiles">
-        <a class="tile" style="--c:var(--cone)" href="#/fix/${sid}/area"><span class="badge">${ico("target")}</span><b>Fix a problem</b><small>Answer a few questions. Get a plan that fits your group.</small></a>
-        <a class="tile" style="--c:var(--grape)" href="#/ai/${sid}"><span class="badge">${ico("spark")}</span><b>Plan with the helper</b><small>Talk or type what you want. It suggests, you decide.</small></a>
-        <button class="tile" style="--c:var(--pitch)" data-act="pNew" data-sid="${sid}"><span class="badge">${ico("list")}</span><b>Step by step</b><small>Focus, points, activities, questions.</small></button>
-        <label class="tile" style="--c:var(--sky)"><input type="file" class="sr" accept="image/*,application/pdf" multiple data-act="planFiles" data-sid="${sid}"><span class="badge">${ico("camera")}</span><b>Photo or PDF</b><small>Of a plan written on paper.</small></label></div>` : `<p class="mute">No plan yet.</p>`;
+    h += ed ? `<a class="tile main" style="--c:var(--cone)" href="#/fix/${sid}/area"><span class="badge">${ico("target")}</span><span><b>Fix a problem</b><small>4 taps → a plan for your group</small></span><span class="chev">›</span></a>
+      <p class="or">or</p><div class="tiles three mini">
+        <a class="tile" style="--c:var(--grape)" href="#/ai/${sid}"><span class="badge">${ico("spark")}</span><b>Helper</b></a>
+        <button class="tile" style="--c:var(--pitch)" data-act="pNew" data-sid="${sid}"><span class="badge">${ico("list")}</span><b>Step by step</b></button>
+        <label class="tile" style="--c:var(--sky)"><input type="file" class="sr" accept="image/*,application/pdf" multiple data-act="planFiles" data-sid="${sid}"><span class="badge">${ico("camera")}</span><b>Photo</b></label></div>` : `<p class="mute">No plan yet.</p>`;
   } else {
     h += planView(p) + (ed ? `<div class="acts"><button class="btn go" data-act="pEdit" data-sid="${sid}">${ico("edit")}Edit plan</button><a class="btn" href="#/fix/${sid}/area">${ico("target")}Fix a problem</a><a class="btn" href="#/ai/${sid}">${ico("spark")}Helper</a></div>` : "");
   }
@@ -840,16 +846,16 @@ function sessionScreen(sid) {
     <ul class="att">${ps.map(x => {
       const note = DB.player_notes.find(nt => nt.player_id === x.id && nt.date === s.date);
       return `<li><label><input type="checkbox" data-act="mark" data-sid="${sid}" data-pid="${x.id}" ${att[x.id] ? "checked" : ""} ${ed ? "" : "disabled"}><span>${esc(x.full_name)}</span></label>
-        ${ed ? `${["star", "moon"].map(k => { const m = markOn(x.id, sid, k); return `<button class="mk ${k} ${m ? "on" : ""}" data-act="markKid" data-k="${k}" data-sid="${sid}" data-pid="${x.id}" aria-pressed="${!!m}" aria-label="${k === "star" ? "Star" : "Moon"} for ${esc(x.full_name)}" title="${k === "star" ? (m ? "Star: " + esc((m.tags || []).map(t => STAR_TAGS[t]).join(", ") || "given") : "Give a star") : (m ? "Moon noted" : "Not their best day")}">${ico(k)}</button>`; }).join("")}<button class="nb ${note ? "has" : ""}" data-act="pnote" data-sid="${sid}" data-pid="${x.id}" aria-label="Note on ${esc(x.full_name)}" title="${note ? esc(note.note) : "Add a note"}">${ico(note ? "edit" : "plus")}Note</button>` : ""}</li>`;
+        ${ed ? `${["star", "moon"].map(k => { const m = markOn(x.id, sid, k); return `<button class="mk ${k} ${m ? "on" : ""}" data-act="markKid" data-k="${k}" data-sid="${sid}" data-pid="${x.id}" aria-pressed="${!!m}" aria-label="${k === "star" ? "Star" : "Moon"} for ${esc(x.full_name)}" title="${k === "star" ? (m ? "Star: " + esc((m.tags || []).map(t => STAR_TAGS[t]).join(", ") || "given") : "Give a star") : (m ? "Moon noted" : "Not their best day")}">${ico(k)}</button>`; }).join("")}<button class="nb ${note ? "has" : ""}" data-act="pnote" data-sid="${sid}" data-pid="${x.id}" aria-label="Note on ${esc(x.full_name)}" title="${note ? esc(note.note) : "Add a note"}">${ico("edit")}</button>` : ""}</li>`;
     }).join("")}</ul>` : empty(`No players in this grid yet.`, ed ? `<a class="btn" href="#/g/${g.id}/players">${ico("plus")}Add players</a>` : "")}</section>`;
 
   // notes + finish
   if (ed && s.status !== "cancelled") {
-    h += `<section class="panel">${hd("hello", "Huddle", "var(--berry)")}<p class="small mute">Show players today's challenge and the team promises, big on your phone.</p>
+    h += `<section class="panel">${hd("hello", "Huddle", "var(--berry)")}
       <div class="acts0"><button class="btn go" data-act="huddle" data-sid="${sid}">${ico("hello")}Show players</button></div>
       ${fold("bulb", "Coach reminders", `<p class="small"><b>Before</b></p><ul>${CC.coach.before.map(x => `<li>${esc(x)}</li>`).join("")}</ul><p class="small"><b>During</b></p><ul>${CC.coach.during.map(x => `<li>${esc(x)}</li>`).join("")}</ul><p class="small"><b>After</b></p><ul>${CC.coach.after.map(x => `<li>${esc(x)}</li>`).join("")}</ul><a class="btn sm" href="#/guide/safe">${ico("shield")}Keeping children safe</a>`, false, "var(--amber)")}</section>`;
   }
-  h += `<section class="panel">${hd("edit", "Session notes", "var(--amber)")}${ed ? `<textarea id="snotes" data-sid="${sid}" placeholder="What went well, what to change next time">${esc(s.notes)}</textarea>` : `<p>${esc(s.notes) || "–"}</p>`}
+  h += `<section class="panel" id="fin">${hd("edit", "Session notes", "var(--amber)")}${ed ? `<textarea id="snotes" data-sid="${sid}" placeholder="What went well, what to change next time">${esc(s.notes)}</textarea>` : `<p>${esc(s.notes) || "–"}</p>`}
     ${ed ? `<div class="acts">${s.status === "done" || s.status === "cancelled" ? `<button class="btn" data-act="status" data-sid="${sid}" data-v="${hasPlan(s) ? "planned" : "unplanned"}">${ico("refresh")}Reopen</button>` : `<button class="btn go" data-act="status" data-sid="${sid}" data-v="done">${ico("check")}Mark done</button>`}
     <button class="btn" data-act="sharePlan" data-sid="${sid}">${ico("share")}Share</button></div>
     <details class="more"><summary>More</summary><div class="acts">${s.status === "done" || s.status === "cancelled" ? "" : `<button class="btn" data-act="status" data-sid="${sid}" data-v="cancelled">${ico("x")}Cancel session</button>`}<button class="btn danger" data-act="delSession" data-sid="${sid}">${ico("trash")}Delete</button></div></details>` : ""}</section>`;
@@ -1169,7 +1175,7 @@ function fixScreen(key = "lib", step = "area") {
   let h = `${s ? back(`#/s/${key}`, `${g.name} · ${nice(s.date)}`) : back("#/lib", "Library")}
     <p class="fxstep" aria-label="Step ${si + 1} of 4">${FX_STEPS.map((x, i) => `<span class="${i === si ? "now" : i < si ? "done" : ""}">${i + 1}</span>`).join("")}<b>${FX_STEPS[si][1]}</b></p>`;
   if (step === "area") {
-    h += `<h1 class="wq">What do you want to improve?</h1><p class="wsub">Pick one. A few quick questions, then a session that fits your group.</p>
+    h += `<h1 class="wq">What do you want to improve?</h1><p class="wsub">Pick one.</p>
       <div class="fxareas">${PB.areas.map(a => `<button class="tile" style="--c:${a.c}" data-act="fxArea" data-v="${a.id}" aria-pressed="${FX.area === a.id}"><span class="badge">${ico(a.icon)}</span><b>${esc(a.label)}</b><small>${esc(a.hint)}</small></button>`).join("")}</div>
       ${s ? `<p class="small mute">${ico("spark")} Not sure? <a href="#/ai/${key}">Tell the helper in your own words</a>.</p>` : ""}`;
   } else if (step === "see") {
@@ -1444,8 +1450,7 @@ let LQ = { q: "", age: "", theme: "", mine: false };
 function libraryScreen() {
   const list = filterActs(LQ);
   view.innerHTML = `<div class="row">${hd("book", "Library", "var(--sky)", "h1")}<button class="btn go" data-act="newLib">${ico("plus")}Add</button></div>
-    <p class="mute">${BUILT.length + FXACTS.length} Khelum drills and games${DB.library_items.length ? ` and ${DB.library_items.length} added by coaches` : ""}. Use them in any session plan.</p>
-    <section class="panel fxlib"><h2 class="sh3">${ico("target")} What do you want to improve?</h2><p class="small mute">Pick an area. The app asks about your players, then suggests a session.</p>
+    <section class="panel fxlib"><h2 class="sh3">${ico("target")} What do you want to improve?</h2>
       <div class="fxareas sm">${PB.areas.map(a => `<button class="tile" style="--c:${a.c}" data-act="fxLib" data-v="${a.id}"><span class="badge">${ico(a.icon)}</span><b>${esc(a.label)}</b></button>`).join("")}</div>
       <a class="btn sm" href="#/guide">${ico("users")}Age guide: what each age needs</a></section>
     <h2 class="sh3">${ico("book")} All drills and games</h2>${libBar(LQ)}<div class="libgrid" id="lg">${list.map(a => libCard(a)).join("") || empty("Nothing matches.")}</div>`;
@@ -1469,7 +1474,7 @@ const ageSpan = a => { const l = (a.stages || a.ages).filter(x => LIBORDER.inclu
 function libCard(a, pick) {
   const img = a.images[0] ? `<img src="${esc(a.images[0])}" alt="" loading="lazy">` : (a.files || []).find(f => /^image\//.test(f.type)) ? `<img data-file="${esc(a.files.find(f => /^image\//.test(f.type)).path)}" alt="" loading="lazy">` : `<div class="noimg">${esc(a.kind)}</div>`;
   return `<button class="lib" data-act="${pick ? "pickAct" : "showAct"}" data-id="${esc(a.id)}">${img}<h3>${esc(a.title)}</h3>
-    <p class="small mute">${esc(a.kind)} · ${esc(ageSpan(a))}${a.categories[0] ? ` · ${esc(a.categories[0])}` : ""}</p>
+    <p class="lmeta"><span>${ico("users")}${esc(ageSpan(a))}</span>${a.minutes ? `<span>${ico("clock")}${a.minutes}′</span>` : ""}</p>
     ${a.custom ? `<p>${tag("Coach upload", "k")}</p>` : ""}</button>`;
 }
 function actDetail(a) {
@@ -1503,7 +1508,7 @@ function libForm() {
 function chatListScreen() {
   const progs = myPrograms();
   if (progs.length === 1) return go(`#/chat/${progs[0].id}`);
-  view.innerHTML = `${hd("chat", "Chat", "var(--berry)", "h1")}<p class="mute">One chat per programme, for everyone in it.</p>${progs.map(p => `<a class="srow" href="#/chat/${p.id}"><span class="what"><b>${esc(p.name)}</b><small>${DB.program_members.filter(m => m.program_id === p.id).length} people</small></span><span class="ubadge" data-unread="${p.id}" ${UNREAD[p.id] ? "" : "hidden"}>${UNREAD[p.id] || ""}</span><span class="chev">›</span></a>`).join("") || empty("You are not in a programme yet.")}`;
+  view.innerHTML = `${hd("chat", "Chat", "var(--berry)", "h1")}${progs.map(p => `<a class="srow" href="#/chat/${p.id}"><span class="what"><b>${esc(p.name)}</b><small>${DB.program_members.filter(m => m.program_id === p.id).length} people</small></span><span class="ubadge" data-unread="${p.id}" ${UNREAD[p.id] ? "" : "hidden"}>${UNREAD[p.id] || ""}</span><span class="chev">›</span></a>`).join("") || empty("You are not in a programme yet.")}`;
 }
 async function chatScreen(pid) {
   const pr = program(pid); if (!pr) return notFound();
@@ -1768,7 +1773,7 @@ function meScreen() {
       <label class="l" for="mp">Phone</label><input id="mp" type="tel" value="${esc(p.phone)}">
       <p class="mute small">Signed in as ${esc(p.email || ME.email)}</p>
       <div class="acts"><button class="btn go">${ico("check")}Save</button><button type="button" class="btn" data-act="signOut">${ico("out")}${API.mode === "demo" ? "Switch person" : "Sign out"}</button></div></form></section>
-    <section class="panel">${hd("moon", "Look", "var(--sky)")}<p class="mute small">Dark is easier on the eyes at evening sessions under floodlights.</p>
+    <section class="panel">${hd("moon", "Look", "var(--sky)")}
       <div class="look">${chips("theme", { evening: "Dark after 6 pm", auto: "Like my phone", light: "Light", dark: "Dark" }, localStorage.getItem("hub.theme") || "evening")}</div></section>
     ${alertsPanel()}
     ${API.mode === "live" ? `<section class="panel">${hd("lock", "Password", "var(--amber)")}<form id="pwf"><p class="mute small">Set a password so you can sign in without waiting for an email.</p>
@@ -1796,6 +1801,7 @@ const A = {
   ...PA3,
   ...PA4,
   close: closeModal,
+  jump(el) { const t = $(el.dataset.to); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); },
   async demoAs(el) { await API.signInAs(el.dataset.id); await start(); },
   async reload() { await refresh(true); render(); toast("Up to date"); },
   async signOut() { if (API.mode !== "demo" && API.pending() && !confirmAsk(`${API.pending()} changes have not reached the server yet. Sign out anyway?`)) return; await pushOff(); if (inboxOff) { inboxOff(); inboxOff = null; } UNREAD = {}; try { navigator.clearAppBadge && navigator.clearAppBadge().catch(() => {}); } catch {} await API.signOut(); ME = null; location.hash = ""; await start(); },

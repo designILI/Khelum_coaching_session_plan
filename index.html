@@ -25,6 +25,7 @@
 <link rel="alternate icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
 <style>
@@ -479,6 +480,43 @@ details.more>summary::before{content:"+";display:grid;place-items:center;width:2
 .nextcard .btn:not(.go):hover{border-color:#fff}
 @media (max-width:430px){.top a.home small{display:none}}
 
+
+/* ---------- refine: crisp sticky header, one type scale, even spacing ---------- */
+html{background:var(--navy)}
+:root[data-theme=dark]{background:#08243a}
+body{min-height:100vh;min-height:100dvh}
+.top{position:sticky;top:0;z-index:6;padding:calc(env(safe-area-inset-top) + 6px) 0 6px;border-bottom-width:2px}
+.top img{width:34px;height:34px;border-radius:10px}
+.wm i{font-size:9.5px;letter-spacing:.38em}.wm b{font-size:21px}
+.top small{display:none}
+#who{min-height:36px;padding:3px 11px 3px 7px;gap:6px}#who .i{width:18px;height:18px}#who b{font-size:13.5px}#who small{font-size:11px}
+#net{font-size:12px;padding:3px 9px}
+main{padding:16px 16px 20px}
+h1{font-size:clamp(28px,7.5vw,34px)}
+.hi{margin-bottom:12px}.hi p{font-size:15px}
+.back{margin:-6px 0 4px;font-size:15px}
+.sh{font-size:21px;margin:22px 0 8px}
+.panel{padding:14px 16px;margin:12px 0}
+.srow{min-height:60px;padding:9px 12px}
+.srow .what>b{font-size:17px;line-height:1.2}.srow .what>small{margin-top:2px}
+.srow .what small b.when{color:var(--ink);font-weight:600}
+.tile.main{flex-direction:row;align-items:center;gap:14px;width:100%;min-height:0;padding:14px 16px;border-color:color-mix(in srgb,var(--c) 45%,var(--line));background:color-mix(in srgb,var(--c) 6%,var(--panel));margin-top:10px;box-sizing:border-box}
+.tile.main>span:nth-child(2){flex:1;display:flex;flex-direction:column;gap:2px}.tile.main .chev{font-size:26px;color:var(--c)}
+.or{text-align:center;color:var(--mute);font-size:13px;margin:8px 0 0;text-transform:uppercase;letter-spacing:.12em;font-weight:700}
+.tiles.mini{margin-top:6px}.tiles.mini .tile{align-items:center;text-align:center;min-height:0;padding:12px 6px;gap:6px}.tiles.mini .tile b{font-size:16.5px}
+.tiles.mini .badge{width:38px;height:38px}.tiles.mini .badge .i{width:20px;height:20px}
+.att .nb{width:40px;height:40px;min-height:0;padding:0;display:grid;place-items:center;border-radius:12px;flex:none}
+.att .nb .i{margin:0}
+.att label{min-width:0}.att label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.att .nb{border:2px solid var(--line);background:var(--panel)}.att .nb.has{background:color-mix(in srgb,var(--cone) 12%,var(--panel));border-color:color-mix(in srgb,var(--cone) 45%,var(--line))}
+.flow{list-style:none;display:flex;gap:6px;padding:0;margin:12px 0 0}
+.flow li{flex:1;position:relative}.flow li+li::before{content:"";position:absolute;left:-6px;top:50%;width:6px;height:2px;background:var(--line)}
+.flow button{width:100%;display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;border:2px solid var(--line);border-radius:999px;background:var(--panel);color:var(--mute);font-weight:700;font-size:14.5px;cursor:pointer;padding:0 8px}
+.flow .fn{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--soft);font-size:13px;font-weight:800;flex:none}.flow .fn .i{width:14px;height:14px}
+.flow li.ok button{color:var(--pitch);border-color:color-mix(in srgb,var(--pitch) 35%,var(--line))}.flow li.ok .fn{background:var(--pitch);color:#fff}
+.flow li.now button{background:var(--amber);border-color:var(--amber);color:var(--navy)}.flow li.now .fn{background:var(--navy);color:#fff}
+#plan,#att,#fin,#marks,#alerts{scroll-margin-top:76px}
+.lmeta{display:flex;gap:10px;font-size:13.5px;color:var(--mute);font-weight:600}.lmeta span{display:inline-flex;align-items:center;gap:3px}.lmeta .i{width:15px;height:15px}
 /* unread and alerts */
 .tabs a{position:relative}
 .tbadge{position:absolute;top:5px;left:calc(50% + 8px);min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:var(--berry);color:#fff;font-size:11.5px;font-weight:800;line-height:19px;text-align:center;box-shadow:0 0 0 2px var(--panel)}
