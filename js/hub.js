@@ -777,8 +777,9 @@ const firstFew = (list, k = 3) => list.slice(0, k).map(s => sessionRow(s, false)
 function groupScreen(gid, tab = "sessions") {
   const g = group(gid); if (!g) return notFound();
   const pr = program(g.program_id) || {}, ed = canEdit(gid);
-  const n = playersOf(gid).length;
-  let h = `${back("#/groups", pr.name || "Grids")}<div class="ghead"><h1>${esc(g.name)}</h1>
+  const n = playersOf(gid).length, drvG = isDriver(g.program_id);
+  const gmore = moreMenu([ed && ["editGroup", "Edit grid details"], ["#/p/" + g.program_id, "Open the programme"], ["#/chat/" + g.program_id, "Programme chat"], drvG && ["delGroup", "Delete grid…"]], { gid }, `More for ${g.name}`);
+  let h = `${back("#/groups", pr.name || "Grids")}<div class="ghead"><div class="row0"><h1 class="grow">${esc(g.name)}</h1>${gmore}</div>
     <p>${gridTags(g)} · ${n}/${g.max_players} players</p></div>
     <nav class="seg3">${[["sessions", "Sessions", "cal"], ["players", "Players", "users"], ["info", "Info", "info"]].map(([k, l, i]) => `<a href="#/g/${gid}/${k}" aria-current="${tab === k}">${ico(i)}${l}</a>`).join("")}</nav>`;
   if (tab === "players") {
@@ -793,12 +794,11 @@ function groupScreen(gid, tab = "sessions") {
   } else if (tab === "info") {
     const cs = coachesOf(gid), drv = isDriver(g.program_id);
     const pool = DB.program_members.filter(m => m.program_id === g.program_id && !cs.includes(m.user_id));
-    h += `<section class="panel"><dl class="dl"><dt>Programme</dt><dd>${esc(pr.name)}</dd><dt>Ages</dt><dd>${esc(ageText(g))}</dd>${g.grade ? `<dt>Grade</dt><dd>${esc(g.grade)}</dd>` : ""}<dt>Players</dt><dd>${GENDERS[g.gender]}, up to ${g.max_players}</dd><dt>Level</dt><dd>${cap(g.level)}</dd><dt>Venue</dt><dd>${g.venue ? `<a href="${esc(mapDir([g.venue, detailsOf(pr).venue].filter(Boolean).join(", ")))}" target="_blank" rel="noopener">${ico("pin")}${esc(g.venue)}</a>` : "–"}</dd></dl>
-      ${ed ? `<div class="acts"><button class="btn" data-act="editGroup" data-gid="${gid}">${ico("edit")}Edit</button></div>` : ""}</section>
-      <section class="panel">${hd("user", "Coaches", "var(--grape)")}<ul class="plist">${cs.map(u => `<li><span class="av">${esc(initials(u))}</span><span class="grow"><b>${esc(nameOf(u))}</b><small>${esc(prof(u).email)}</small></span>${drv ? `<button class="btn sm" data-act="unassign" data-gid="${gid}" data-uid="${u}">Remove</button>` : ""}</li>`).join("") || `<li class="mute">No coach yet.</li>`}</ul>
+    h += `<section class="panel"><div class="row">${hd("info", "Details", "var(--sky)")}${ed ? `<button class="lnk" data-act="editGroup" data-gid="${gid}">${ico("edit")}Edit</button>` : ""}</div><dl class="dl"><dt>Programme</dt><dd>${esc(pr.name)}</dd><dt>Ages</dt><dd>${esc(ageText(g))}</dd>${g.grade ? `<dt>Grade</dt><dd>${esc(g.grade)}</dd>` : ""}<dt>Players</dt><dd>${GENDERS[g.gender]}, up to ${g.max_players}</dd><dt>Level</dt><dd>${cap(g.level)}</dd><dt>Venue</dt><dd>${g.venue ? `<a href="${esc(mapDir([g.venue, detailsOf(pr).venue].filter(Boolean).join(", ")))}" target="_blank" rel="noopener">${ico("pin")}${esc(g.venue)}</a>` : "–"}</dd></dl></section>
+      <section class="panel">${hd("user", "Coaches", "var(--grape)")}<ul class="plist">${cs.map(u => { const P = prof(u), first = nameOf(u).split(" ")[0];
+        return `<li class="prow"><span class="av">${esc(initials(u))}</span><span class="grow"><b>${esc(nameOf(u))}${u === ME.id ? ` <span class="mute small">(you)</span>` : ""}</b><small>${esc(P.phone || P.email || "")}</small></span>${moreMenu([...(u === ME.id ? [] : callOpts(first, P.email, P.phone)), drv && ["unassign", "Remove from this grid"]], { gid, uid: u }, `More for ${nameOf(u)}`)}</li>`; }).join("") || `<li class="mute">No coach yet.</li>`}</ul>
       ${drv && pool.length ? `<div class="fxsel mt"><label class="fxrow"><span>${ico("plus")}Coach</span><select data-coach="${gid}"><option value="" selected>Choose…</option>${pool.map(m => `<option value="${m.user_id}">${esc(nameOf(m.user_id))} (${ROLE[m.role]})</option>`).join("")}</select></label></div>` : ""}
-      ${drv ? `<p class="mute small">To add someone new, invite them from the <a href="#/p/${g.program_id}">programme page</a>.</p>` : ""}</section>
-      ${drv ? `<div class="acts"><button class="btn danger" data-act="delGroup" data-gid="${gid}">Delete grid</button></div>` : ""}`;
+      ${drv ? `<p class="mute small">To add someone new, invite them from the <a href="#/p/${g.program_id}/people">programme page</a>.</p>` : ""}</section>`;
   } else {
     const ss = sessionsOf(gid), t = today();
     const up = ss.filter(s => s.date >= t), past = ss.filter(s => s.date < t).reverse();
