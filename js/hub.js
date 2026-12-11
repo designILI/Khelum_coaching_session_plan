@@ -1876,7 +1876,17 @@ async function localAlert(title, body, url, tag) {
 }
 if (navigator.serviceWorker) navigator.serviceWorker.addEventListener("message", e => { if (e.data && e.data.go) location.hash = e.data.go; });
 
-const VAPID = () => (window.HUB_CONFIG || {}).VAPID_PUBLIC_KEY || "";
+// the public alert key: from js/config.js if set there, otherwise the notify function hands it out (and it is remembered here)
+const VAPID = () => (window.HUB_CONFIG || {}).VAPID_PUBLIC_KEY || localStorage.getItem("hub.vapid") || "";
+async function loadVapid() {
+  const cfg = window.HUB_CONFIG || {}; if (API.mode !== "live" || cfg.VAPID_PUBLIC_KEY || !cfg.SUPABASE_URL) return;
+  try {
+    const r = await fetch(`${cfg.SUPABASE_URL.replace(/\/$/, "")}/functions/v1/notify`, { headers: { apikey: cfg.SUPABASE_ANON_KEY || "" } });
+    const k = r.ok ? ((await r.json()).publicKey || "") : "";
+    if (!/^[A-Za-z0-9_-]{80,100}$/.test(k)) return; // not set up yet, or not a key: alerts stay "open app only"
+    if (k !== localStorage.getItem("hub.vapid")) { localStorage.setItem("hub.vapid", k); pushSync(); if (ROUTE[0] === "me") render(); }
+  } catch { /* offline: try again next time */ }
+}
 // "Look online too" in the helper: off until web search is turned on for the Anthropic organisation (version 2)
 const WEB_ON = () => (window.HUB_CONFIG || {}).WEB_SEARCH === true;
 const b64key = s => { const p = (s + "=".repeat((4 - s.length % 4) % 4)).replace(/-/g, "+").replace(/_/g, "/"); return Uint8Array.from(atob(p), c => c.charCodeAt(0)); };
@@ -1891,7 +1901,11 @@ async function pushReg() {
 // keep this phone's push subscription saved; quiet, so it can run at every start
 async function pushSync() {
   if (alertState() !== "on") return;
-  try { const reg = await pushReg(); if (!reg) return; let sub = await reg.pushManager.getSubscription(); if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64key(VAPID()) }); await API.pushSave(sub.toJSON()); } catch (e) { console.warn("push", e); }
+  try { const reg = await pushReg(); if (!reg) return; let sub = await reg.pushManager.getSubscription();
+    // a subscription made with an old key stops working when the keys change: renew it
+    const want = b64key(VAPID()), have = sub && sub.options && sub.options.applicationServerKey;
+    if (sub && have && (have.byteLength !== want.length || !new Uint8Array(have).every((x, i) => x === want[i]))) { await API.pushDrop(sub.endpoint).catch(() => {}); await sub.unsubscribe(); sub = null; }
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64key(VAPID()) }); await API.pushSave(sub.toJSON()); } catch (e) { console.warn("push", e); }
 }
 async function pushOff() {
   try { const reg = await pushReg(); const sub = reg && await reg.pushManager.getSubscription(); if (sub) { await API.pushDrop(sub.endpoint); await sub.unsubscribe(); } } catch {}
@@ -2381,7 +2395,7 @@ async function start() {
   if (fromLink || /access_token|error_description/.test(location.hash)) history.replaceState(null, "", location.pathname + location.search + (ME ? "#/home" : ""));
   if (ME) { DB = API.cached(); if (API.mode === "live") { try { await API.acceptInvites(); } catch {} } await refresh(true); }
   render();
-  if (ME) { startInbox(); checkUnread(); pushSync(); }
+  if (ME) { startInbox(); checkUnread(); pushSync(); loadVapid(); }
 }
 window.addEventListener("hashchange", render);
 window.addEventListener("online", syncPill); window.addEventListener("offline", syncPill);
