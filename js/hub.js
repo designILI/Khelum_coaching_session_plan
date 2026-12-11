@@ -946,12 +946,14 @@ function planScreen(sid, step = "focus") {
   if (step === "focus") {
     h += `<p class="wq">What will players work on?</p><p class="wsub">Moment of the game, then topic.</p>
       <div class="tiles three">${Object.entries(FOC).map(([k, f]) => `<button class="tile" style="--c:${FOCI[k].c}" data-act="pFocus" data-v="${k}" aria-pressed="${p.focus === k}"><span class="badge">${ico(FOCI[k].icon)}</span><b>${esc(f.label)}</b><small>${esc(f.hint)}</small></button>`).join("")}</div>`;
-    if (p.focus) {
-      const ts = topicsFor(p.focus); if (p.today && !ts.some(t => t.name === p.today)) ts.push({ name: p.today });
-      h += `<h3 class="sh3">${ico("ball")} Topic of the day</h3>${chips("pToday", Object.fromEntries(ts.map(t => [t.name, t.name])), p.today)}${addRow("topic", "Add your own topic")}`;
-    }
-    h += `<h3 class="sh3">${ico("heart")} Life skill</h3>${chips("pLife", Object.fromEntries(TOPICS.map(t => [t, t])), p.topic, false, LIFE_ICO)}
-      <h3 class="sh3">${ico("clock")} Length</h3>${chips("pLen", { 45: "45′", 60: "60′", 75: "75′", 90: "90′" }, String(p.length))}
+    const ts = p.focus ? topicsFor(p.focus) : []; if (p.today && !ts.some(t => t.name === p.today)) ts.push({ name: p.today });
+    const opt = (v, t, on) => `<option value="${esc(v)}" ${on ? "selected" : ""}>${esc(t)}</option>`;
+    const row = (ic, label, sel) => `<label class="fxrow"><span class="badge">${ico(ic)}</span><span class="fxl">${label}</span>${sel}</label>`;
+    h += `<div class="fxsel">
+      ${p.focus ? row("ball", "Topic", `<select data-pl="today" aria-label="Topic of the day">${p.today ? "" : opt("", "Pick one", true)}${ts.map(t => opt(t.name, t.name, t.name === p.today)).join("")}${opt("__own", "+ Your own topic", false)}</select>`) : ""}
+      ${row("heart", "Life skill", `<select data-pl="life" aria-label="Life skill">${p.topic && TOPICS.includes(p.topic) ? "" : opt("", "Pick one", true)}${TOPICS.map(t => opt(t, t, t === p.topic)).join("")}</select>`)}
+      ${row("clock", "Length", `<select data-pl="len" aria-label="Length">${[45, 60, 75, 90].map(n => opt(n, `${n} min`, n === +p.length)).join("")}</select>`)}
+    </div>${p.focus ? addRow("topic", "Your own topic", 'id="owntopic" hidden') : ""}
       <label class="l" for="pgoal">${ico("target")} Players will get better at <span class="mute small">(optional)</span></label><input id="pgoal" data-draft="goal" maxlength="200" value="${esc(p.goal)}" placeholder="e.g. finding a free teammate">`;
   } else if (step === "points") {
     const sugs = uniq([...(d.ai && d.ai.points || []), ...pointSugs(p)]).filter(x => !p.points.includes(x));
@@ -967,13 +969,13 @@ function planScreen(sid, step = "focus") {
       ${!hasActs(p) ? `<div class="acts"><button class="btn go" data-act="pQuick" data-sid="${sid}">${ico("spark")}Suggest activities for me</button></div>` : ""}`;
     for (const k of ["warm", "core"]) {
       const [label, cls, icon] = SLOTS[k], list = p[k];
-      const cands = candidates(k, { theme: topicObj(p.focus, p.today).theme || p.theme, age: g.age_group }, sid).filter(a => !used.includes(a.id)).slice(0, 3);
+      const cands = candidates(k, { theme: topicObj(p.focus, p.today).theme || p.theme, age: g.age_group }, sid).filter(a => !used.includes(a.id)).slice(0, 8);
       h += `<div class="blk ${cls}"><div class="bh"><h3>${ico(icon)}${label}</h3><span class="mute small">${mins(list)}′</span></div>
         ${list.map((it, i) => `<div class="it"><button class="lnk grow" data-act="${it.id && act(it.id) ? "showAct" : "pOwnAct"}" data-id="${esc(it.id || "")}" data-slot="${k}" data-i="${i}">${esc(it.title)}${aiTag(it.title)}</button>
           <span class="mins"><button class="btn ib sm" data-act="pMin" data-slot="${k}" data-i="${i}" data-d="-5" aria-label="5 minutes less">${ico("minus")}</button><output>${it.min}′</output><button class="btn ib sm" data-act="pMin" data-slot="${k}" data-i="${i}" data-d="5" aria-label="5 minutes more">${ico("plus")}</button></span>
           ${moveBtns(k, i, list.length)}<button class="btn ib sm" data-act="pDel" data-k="${k}" data-i="${i}" aria-label="Remove ${esc(it.title)}">${ico("trash")}</button>
           ${it.how ? `<p class="how">${esc(it.how)}</p>` : ""}</div>`).join("") || `<p class="mute small">Nothing yet.</p>`}
-        <div class="sugs">${cands.map(a => `<button class="sug" data-act="pAddAct" data-slot="${k}" data-id="${esc(a.id)}">${ico("plus")}${esc(a.title)} <span class="mute">${a.minutes || 10}′</span></button>`).join("")}</div>
+        ${cands.length ? `<select class="addsel" data-pl="act" data-slot="${k}" aria-label="Add a suggested activity"><option value="" selected>+ Add a suggested activity</option>${cands.map(a => `<option value="${esc(a.id)}">${esc(a.title)} · ${a.minutes || 10} min</option>`).join("")}</select>` : ""}
         <div class="acts0"><button class="btn sm" data-act="pBrowse" data-slot="${k}" data-sid="${sid}">${ico("book")}Library</button><button class="btn sm" data-act="pOwnAct" data-slot="${k}">${ico("edit")}Your own</button></div></div>`;
     }
   } else if (step === "ask") {
@@ -2112,6 +2114,12 @@ document.addEventListener("click", e => {
 });
 document.addEventListener("change", async e => {
   const el = e.target;
+  if (el.dataset.pl && DRAFT) { const k = el.dataset.pl, v = el.value, c = { dataset: { v, slot: el.dataset.slot, id: v } };
+    if (k === "today") { if (v === "__own") { const f = $("#owntopic"); if (f) { f.hidden = false; $("input", f).focus(); } return; } A.pToday(c); }
+    if (k === "life") A.pLife(c);
+    if (k === "len") A.pLen(c);
+    if (k === "act" && v) A.pAddAct(c);
+    return; }
   if (el.dataset.fx) { const k = el.dataset.fx; FX[k] = ["kids", "coaches", "length"].includes(k) ? +el.value : el.value; return; }
   if (el.dataset.act === "mark") A.mark(el);
   if (el.dataset.act === "roleDone") { await save("program_roles", el.dataset.id, { done: el.checked }); render(); }
