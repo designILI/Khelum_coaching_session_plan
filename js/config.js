@@ -7,4 +7,7 @@ window.HUB_CONFIG = {
   SUPABASE_ANON_KEY: "sb_publishable_dO69Xk9MDQJ2Z2zWnfadSA_bzzLmXyN",
   // phone alerts: the public half of the VAPID key pair (supabase/SETUP.md, step 8). The private half goes only in Supabase secrets.
   VAPID_PUBLIC_KEY: "",
+  // the helper looking online at free coaching sites: on hold until version 2 (docs/version-2.md).
+  // Set to true only after web search is turned on for the Anthropic organisation.
+  WEB_SEARCH: false,
 };

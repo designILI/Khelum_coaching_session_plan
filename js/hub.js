@@ -1091,7 +1091,7 @@ function aiScreen(sid) {
     <label class="l" for="aigoal">${ico("target")} Players will get better at</label><input id="aigoal" maxlength="200" value="${esc(H.goal)}">
     <h3 class="sh3">${ico("heart")} Life skill</h3>${chips("aiLife", Object.fromEntries(TOPICS.map(t => [t, t])), H.life_skill, false, LIFE_ICO)}
     ${H.questions.map((q, i) => `<h3 class="sh3">${ico("ask")} ${esc(q.question)}</h3>${chips("aiAns", Object.fromEntries(q.options.map(o => [o, o])), H.answers[i], false, null, `data-q="${i}"`)}`).join("")}
-    ${AIS.source === "ai" ? `<button class="webopt" data-act="aiWeb" aria-pressed="${AIS.web !== false}"><span class="badge">${ico("globe")}</span><span><b>Look online too</b><small>Free coaching sites: iCoachKids, England Football, US Soccer, JFA</small></span><span class="tick">${ico("check")}</span></button>` : ""}
+    ${AIS.source === "ai" && WEB_ON() ? `<button class="webopt" data-act="aiWeb" aria-pressed="${AIS.web !== false}"><span class="badge">${ico("globe")}</span><span><b>Look online too</b><small>Free coaching sites: iCoachKids, England Football, US Soccer, JFA</small></span><span class="tick">${ico("check")}</span></button>` : ""}
     <div class="wfoot"><button class="btn" data-act="aiBack">${ico("prev")}Back</button><button class="btn ai" data-act="aiDesign" data-sid="${sid}">${ico("spark")}Design it</button></div>`;
   view.innerHTML = h;
   $("#aigoal").oninput = e => { H.goal = e.target.value; };
@@ -1518,7 +1518,7 @@ const PA = {
     const H = AIS.heard; H.goal = $("#aigoal").value.trim();
     if (!H.topic) return toast("Pick a topic of the day");
     const s = DB.sessions.find(x => x.id === el.dataset.sid), g = group(s.group_id) || {}, age = planAge(g.age_group);
-    const web = AIS.source === "ai" && AIS.web !== false;
+    const web = AIS.source === "ai" && WEB_ON() && AIS.web !== false;
     Object.assign(AIS, { step: "think", msg: web ? "Looking at free coaching sites and designing a first draft for you. This can take a minute…" : "Designing a first draft for you to shape…" }); render();
     let r = null, source = AIS.source;
     if (source === "ai") {
@@ -1877,6 +1877,8 @@ async function localAlert(title, body, url, tag) {
 if (navigator.serviceWorker) navigator.serviceWorker.addEventListener("message", e => { if (e.data && e.data.go) location.hash = e.data.go; });
 
 const VAPID = () => (window.HUB_CONFIG || {}).VAPID_PUBLIC_KEY || "";
+// "Look online too" in the helper: off until web search is turned on for the Anthropic organisation (version 2)
+const WEB_ON = () => (window.HUB_CONFIG || {}).WEB_SEARCH === true;
 const b64key = s => { const p = (s + "=".repeat((4 - s.length % 4) % 4)).replace(/-/g, "+").replace(/_/g, "/"); return Uint8Array.from(atob(p), c => c.charCodeAt(0)); };
 const isIOS = () => /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
