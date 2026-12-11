@@ -561,6 +561,24 @@ a.src b{color:var(--ink,inherit)}a.src .i{width:16px;height:16px}
 .fxrow select:focus-visible{outline:3px solid var(--sky);outline-offset:1px}
 select.addsel{margin:8px 0 8px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;padding-right:34px;border:2px dashed color-mix(in srgb,var(--grape) 45%,var(--line));color:color-mix(in srgb,var(--grape) 75%,var(--shade));font-weight:700;background:var(--panel)}
 #owntopic{margin:-6px 0 14px}#owntopic[hidden]{display:none}
+/* session header + attendance menus */
+.smeta{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:8px;font-size:14px}
+.smeta .lnk{color:#fff}
+.kindsel{position:relative;display:inline-flex;align-items:center;gap:6px;background:var(--amber);color:var(--navy);border-radius:999px;padding:0 4px 0 12px;font-weight:700}
+.kindsel.ro{padding:6px 12px}
+.kindsel .i{width:18px;height:18px}
+.kindsel select{appearance:none;-webkit-appearance:none;border:0;background:transparent no-repeat right 8px center/11px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%2310243a' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");color:inherit;font:700 15px Barlow,system-ui,sans-serif;padding:8px 28px 8px 0;min-height:40px;width:auto;box-shadow:none;cursor:pointer}
+.kindsel select:focus{box-shadow:none}.kindsel:focus-within{outline:3px solid #fff;outline-offset:2px}
+.mkon{display:flex;gap:2px;flex:none}
+.mk1{width:24px;height:24px;display:grid;place-items:center;border-radius:8px}.mk1 .i{width:16px;height:16px;margin:0}
+.mk1.star{background:#fff4d6;color:#b07800}.mk1.star svg{fill:var(--bib)}
+.mk1.moon{background:#e6e9f5;color:#2f3a63}.mk1.moon svg{fill:#56618a}
+.mk1.nt{background:color-mix(in srgb,var(--cone) 14%,var(--panel));color:color-mix(in srgb,var(--cone) 80%,var(--shade))}
+[data-theme=dark] .mk1.star{background:#3d3214}[data-theme=dark] .mk1.moon{background:#262c45;color:#c9d0ee}
+.mkmenu{position:relative;flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:12px;color:var(--mute);cursor:pointer}
+.mkmenu:hover,.mkmenu:focus-within{background:var(--soft)}
+.att .mkmenu{flex:none;min-width:44px;min-height:44px;gap:0}.att .mkon{margin-left:auto}.mk1 .i{display:block;margin:0!important}
+.mkmenu select{position:absolute;inset:0;opacity:0;width:100%;height:100%;min-height:0;cursor:pointer;font-size:16px}
 /* unread and alerts */
 .tabs a{position:relative}
 .tbadge{position:absolute;top:5px;left:calc(50% + 8px);min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:var(--berry);color:#fff;font-size:11.5px;font-weight:800;line-height:19px;text-align:center;box-shadow:0 0 0 2px var(--panel)}
