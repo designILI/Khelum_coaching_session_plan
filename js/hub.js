@@ -402,10 +402,16 @@ function groupsScreen() {
     const role = roleIn(pr.id), gs = DB.groups.filter(g => g.program_id === pr.id && (isDriver(pr.id) || iCoach(g.id)));
     const lg = detailsOf(pr).logo;
     h += `<section class="prog"><div class="row"><div class="hd">${lg ? `<img class="plogo xs" data-file="${esc(lg.path)}" alt="">` : ""}<div><h2>${esc(pr.name)}</h2><p class="mute small">${ROLE[role]}${pr.start_date ? ` · ${esc(niceY(pr.start_date))} – ${esc(niceY(pr.end_date))}` : ""}</p></div></div>
-      <div class="acts0"><a class="btn sm" href="#/p/${pr.id}">${ico(isDriver(pr.id) ? "edit" : "info")}${isDriver(pr.id) ? "Manage" : "Programme"}</a><button class="btn sm go" data-act="newGroup" data-pid="${pr.id}">${ico("plus")}New grid</button></div></div>
+      ${addMenu([["newGroup", "+ New grid"], [`#/p/${pr.id}`, isDriver(pr.id) ? "✎ Manage programme" : "Programme details"]], { pid: pr.id }, `Add to ${pr.name}`)}</div>
       <div class="gcards">${gs.map(gcard).join("") || `<p class="mute">No grids yet.</p>`}</div></section>`;
   }
   view.innerHTML = h;
+}
+// one small "Add" pill that opens a short list, instead of a row of buttons.
+// Each option is [value, label]; a value starting with # opens that page, otherwise it runs that action with the menu's data-*.
+function addMenu(opts, data, label) {
+  const d = Object.entries(data).map(([k, v]) => ` data-${k}="${esc(v)}"`).join("");
+  return `<label class="kindsel addmenu">${ico("plus")}<select data-menu${d} aria-label="${esc(label)}"><option value="" selected>Add</option>${opts.map(([v, l]) => `<option value="${esc(v)}">${l}</option>`).join("")}</select></label>`;
 }
 function gcard(g) {
   const n = playersOf(g.id).length, nx = sessionsOf(g.id).find(s => s.date >= today() && s.status !== "cancelled");
@@ -763,28 +769,29 @@ function groupScreen(gid, tab = "sessions") {
     <nav class="seg3">${[["sessions", "Sessions", "cal"], ["players", "Players", "users"], ["info", "Info", "info"]].map(([k, l, i]) => `<a href="#/g/${gid}/${k}" aria-current="${tab === k}">${ico(i)}${l}</a>`).join("")}</nav>`;
   if (tab === "players") {
     const ps = playersOf(gid);
-    h += `<div class="acts">${ed ? `<button class="btn go" data-act="addPlayer" data-gid="${gid}">${ico("plus")}Add player</button><button class="btn" data-act="csv" data-gid="${gid}">${ico("upload")}CSV</button>` : ""}</div>
+    h += `${ps.length ? `<div class="rbar"><p class="mute small">${n} of ${g.max_players} places filled</p>${ed ? addMenu([["addPlayer", "+ One player"], ["csv", "⇪ A list from a CSV file"]], { gid }, "Add players") : ""}</div>` : ""}
       ${n > g.max_players ? `<p class="warn">${n} players, over the maximum of ${g.max_players}.</p>` : ""}
       ${ps.length ? `<ul class="plist">${ps.map(p => {
         const done = sessionsOf(gid).filter(s => s.status === "done"), came = done.filter(s => (s.attendance || {})[p.id]).length;
         const notes = DB.player_notes.filter(x => x.player_id === p.id).length, c = ed ? careOf(p.id) : null;
         return `<li><a class="grow pl" href="#/pl/${p.id}"><span class="av ${p.gender}">${esc(p.full_name.split(" ").map(w => w[0]).join("").slice(0, 2))}</span><span class="grow"><b>${esc(p.full_name)}</b><small>${PGENDER[p.gender]} · came ${came}/${done.length}${notes ? ` · ${notes} note${notes > 1 ? "s" : ""}` : ""}</small></span>${c ? `<span class="mkmini">${c.stars.length ? `<span class="star">${ico("star")}${c.stars.length}</span>` : ""}${c.moons ? `<span class="moon ${c.need || ""}">${ico("moon")}${c.moons}</span>` : ""}</span>` : ""}<span class="chev">›</span></a></li>`;
-      }).join("")}</ul>` : empty("No players yet. Upload a CSV file with each player's full name and gender, or add them one by one.", ed ? `<div class="acts"><button class="btn go" data-act="addPlayer" data-gid="${gid}">${ico("plus")}Add a player</button><button class="btn" data-act="csvTemplate">${ico("file")}Sample CSV</button></div>` : "")}`;
+      }).join("")}</ul>` : empty("No players yet. Upload a CSV file with each player's full name and gender, or add them one by one.", ed ? `<div class="acts"><button class="btn go" data-act="addPlayer" data-gid="${gid}">${ico("plus")}Add a player</button><button class="btn" data-act="csv" data-gid="${gid}">${ico("upload")}Upload a CSV list</button></div>` : "")}`;
   } else if (tab === "info") {
     const cs = coachesOf(gid), drv = isDriver(g.program_id);
     const pool = DB.program_members.filter(m => m.program_id === g.program_id && !cs.includes(m.user_id));
     h += `<section class="panel"><dl class="dl"><dt>Programme</dt><dd>${esc(pr.name)}</dd><dt>Ages</dt><dd>${esc(ageText(g))}</dd>${g.grade ? `<dt>Grade</dt><dd>${esc(g.grade)}</dd>` : ""}<dt>Players</dt><dd>${GENDERS[g.gender]}, up to ${g.max_players}</dd><dt>Level</dt><dd>${cap(g.level)}</dd><dt>Venue</dt><dd>${g.venue ? `<a href="${esc(mapDir([g.venue, detailsOf(pr).venue].filter(Boolean).join(", ")))}" target="_blank" rel="noopener">${ico("pin")}${esc(g.venue)}</a>` : "–"}</dd></dl>
       ${ed ? `<div class="acts"><button class="btn" data-act="editGroup" data-gid="${gid}">${ico("edit")}Edit</button></div>` : ""}</section>
       <section class="panel">${hd("user", "Coaches", "var(--grape)")}<ul class="plist">${cs.map(u => `<li><span class="av">${esc(initials(u))}</span><span class="grow"><b>${esc(nameOf(u))}</b><small>${esc(prof(u).email)}</small></span>${drv ? `<button class="btn sm" data-act="unassign" data-gid="${gid}" data-uid="${u}">Remove</button>` : ""}</li>`).join("") || `<li class="mute">No coach yet.</li>`}</ul>
-      ${drv && pool.length ? `<div class="row2 mt"><select id="addC">${pool.map(m => `<option value="${m.user_id}">${esc(nameOf(m.user_id))} (${ROLE[m.role]})</option>`).join("")}</select><button class="btn" data-act="assign" data-gid="${gid}">Add coach</button></div>` : ""}
+      ${drv && pool.length ? `<div class="fxsel mt"><label class="fxrow"><span>${ico("plus")}Coach</span><select data-coach="${gid}"><option value="" selected>Choose…</option>${pool.map(m => `<option value="${m.user_id}">${esc(nameOf(m.user_id))} (${ROLE[m.role]})</option>`).join("")}</select></label></div>` : ""}
       ${drv ? `<p class="mute small">To add someone new, invite them from the <a href="#/p/${g.program_id}">programme page</a>.</p>` : ""}</section>
       ${drv ? `<div class="acts"><button class="btn danger" data-act="delGroup" data-gid="${gid}">Delete grid</button></div>` : ""}`;
   } else {
     const ss = sessionsOf(gid), t = today();
     const up = ss.filter(s => s.date >= t), past = ss.filter(s => s.date < t).reverse();
     const done = ss.filter(s => s.status === "done").length, all = ss.filter(s => s.status !== "cancelled").length;
-    h += `<div class="acts">${isDriver(g.program_id) ? `<button class="btn go" data-act="calendar" data-gid="${gid}">${ico("cal")}Build calendar</button>` : ""}${ed ? `<button class="btn" data-act="addSession" data-gid="${gid}">${ico("plus")}One session</button>` : ""}</div>
-      ${all ? `<div class="prog-bar" role="img" aria-label="${done} of ${all} sessions done"><i style="width:${Math.round(100 * done / all)}%"></i></div><p class="mute small">${done} of ${all} sessions done</p>` : ""}
+    const add = isDriver(g.program_id) ? addMenu([["calendar", "▦ Build a calendar"], ["addSession", "+ One session"]], { gid }, "Add sessions") : ed ? `<button class="btn" data-act="addSession" data-gid="${gid}">${ico("plus")}One session</button>` : "";
+    h += `<div class="rbar"><p class="mute small">${all ? `${done} of ${all} sessions done` : ""}</p>${add}</div>
+      ${all ? `<div class="prog-bar" role="img" aria-label="${done} of ${all} sessions done"><i style="width:${Math.round(100 * done / all)}%"></i></div>` : ""}
       ${!ss.length ? empty(isDriver(g.program_id) ? "No sessions yet. Build the calendar: dates, days, time and number of sessions." : "No sessions yet. Your driver builds the calendar, or add a session yourself.") : ""}
       ${up.length ? `${hd("cal", "Upcoming", "var(--sky)", "h2", "sh")}${firstFew(up)}` : ""}
       ${past.length ? `${hd("clock", "Past", "var(--mute)", "h2", "sh")}${firstFew(past)}` : ""}`;
@@ -1943,7 +1950,7 @@ const A = {
     if (!confirmAsk(`Release ${nameOf(m.user_id)} from this programme? They lose access to its grids and chat.`)) return;
     await del("program_members", m.id); await refresh(true); render(); toast("Released");
   },
-  async assign(el) { await add("group_coaches", { group_id: el.dataset.gid, user_id: $("#addC").value }); render(); },
+  async assign(el) { await add("group_coaches", { group_id: el.dataset.gid, user_id: el.dataset.uid }); render(); },
   async unassign(el) {
     const c = DB.group_coaches.find(x => x.group_id === el.dataset.gid && x.user_id === el.dataset.uid);
     if (!c) return; await del("group_coaches", c.id); render();
@@ -2131,6 +2138,9 @@ document.addEventListener("change", async e => {
   const el = e.target;
   if (el.dataset.plmenu && el.value) { const v = el.value, pl = DB.players.find(x => x.id === el.dataset.plmenu); el.value = "";
     if (v === "note") noteDialog(pl); else if (v === "edit") A.editPlayer({ dataset: { id: pl.id } }); else A.markKid({ dataset: { k: v, sid: el.dataset.sid, pid: pl.id } }); return; }
+  if (el.hasAttribute("data-menu") && el.value) { const v = el.value; el.value = "";
+    if (v[0] === "#") location.hash = v; else A[v]({ dataset: { ...el.dataset } }); return; }
+  if (el.dataset.coach && el.value) { await A.assign({ dataset: { gid: el.dataset.coach, uid: el.value } }); return; }
   if (el.dataset.home === "range") { RANGE = el.value; render(); return; }
   if (el.dataset.sess === "kind") { await save("sessions", el.dataset.sid, { kind: el.value }); render(); return; }
   if (el.dataset.kid && el.value) { const v = el.value, d = { dataset: { sid: el.dataset.sid, pid: el.dataset.kid, k: v } }; el.value = ""; if (v === "note") A.pnote(d); else A.markKid(d); return; }
