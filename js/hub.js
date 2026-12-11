@@ -1574,18 +1574,19 @@ let LQ = { q: "", age: "", theme: "", mine: false };
 function libraryScreen() {
   const list = filterActs(LQ);
   view.innerHTML = `<div class="row">${hd("book", "Library", "var(--sky)", "h1")}<button class="btn go" data-act="newLib">${ico("plus")}Add</button></div>
-    <section class="panel fxlib"><h2 class="sh3">${ico("target")} What do you want to improve?</h2>
-      <div class="fxareas sm">${PB.areas.map(a => `<button class="tile" style="--c:${a.c}" data-act="fxLib" data-v="${a.id}"><span class="badge">${ico(a.icon)}</span><b>${esc(a.label)}</b></button>`).join("")}</div>
-      <a class="btn sm" href="#/guide">${ico("users")}Age guide: what each age needs</a></section>
-    <h2 class="sh3">${ico("book")} All drills and games</h2>${libBar(LQ)}<div class="libgrid" id="lg">${list.map(a => libCard(a)).join("") || empty("Nothing matches.")}</div>`;
+    ${libBar(LQ, `<label class="fxrow"><span>${ico("target")}Fix a problem</span><select data-libfix aria-label="What do you want to improve?"><option value="" selected>What to improve…</option>${PB.areas.map(a => `<option value="${a.id}">${esc(a.label)}</option>`).join("")}</select></label>`)}
+    <p class="libguide"><a class="lnk" href="#/guide">${ico("users")}Age guide: what each age needs</a></p>
+    <div class="libgrid" id="lg">${list.map(a => libCard(a)).join("") || empty("Nothing matches.")}</div>`;
   bindLibBar(LQ, () => { $("#lg").innerHTML = filterActs(LQ).map(a => libCard(a)).join("") || empty("Nothing matches."); });
 }
-const libBar = f => `<div class="libbar"><input type="search" id="lq" placeholder="Search drills" value="${esc(f.q)}" aria-label="Search">
-  <select id="la" aria-label="Age">${opts({ "": "All ages", U8: "U6–U8", U10: "U9–U10", U12: "U11–U12", U13: "U13+" }, f.age)}</select>
-  <select id="lt" aria-label="Theme">${opts({ "": "All themes", ...Object.fromEntries(K.themes.map(t => [t, t])) }, f.theme)}</select>
-  <label class="check"><input type="checkbox" id="lm" ${f.mine ? "checked" : ""}> Added by coaches</label></div>`;
+// search, then one card of dropdowns; `first` is an optional extra row on top (the library's "Fix a problem")
+const libBar = (f, first = "") => `<div class="libbar"><input type="search" id="lq" placeholder="Search drills" value="${esc(f.q)}" aria-label="Search">
+  <div class="fxsel">${first}
+  <label class="fxrow"><span>${ico("users")}Age</span><select id="la">${opts({ "": "All ages", U8: "U6–U8", U10: "U9–U10", U12: "U11–U12", U13: "U13+" }, f.age)}</select></label>
+  <label class="fxrow"><span>${ico("book")}Theme</span><select id="lt">${opts({ "": "All themes", ...Object.fromEntries(K.themes.map(t => [t, t])) }, f.theme)}</select></label>
+  <label class="fxrow"><span>${ico("user")}Show</span><select id="lm">${opts({ "": "Everything", mine: "Added by coaches" }, f.mine ? "mine" : "")}</select></label></div></div>`;
 function bindLibBar(f, cb, root = document) {
-  const upd = () => { Object.assign(f, { q: $("#lq", root).value, age: $("#la", root).value, theme: $("#lt", root).value, mine: $("#lm", root).checked }); cb(); };
+  const upd = () => { Object.assign(f, { q: $("#lq", root).value, age: $("#la", root).value, theme: $("#lt", root).value, mine: $("#lm", root).value === "mine" }); cb(); };
   ["#lq", "#la", "#lt", "#lm"].forEach(s => $(s, root).addEventListener("input", upd));
 }
 function filterActs(f) {
@@ -2141,6 +2142,7 @@ document.addEventListener("change", async e => {
   if (el.hasAttribute("data-menu") && el.value) { const v = el.value; el.value = "";
     if (v[0] === "#") location.hash = v; else A[v]({ dataset: { ...el.dataset } }); return; }
   if (el.dataset.coach && el.value) { await A.assign({ dataset: { gid: el.dataset.coach, uid: el.value } }); return; }
+  if (el.hasAttribute("data-libfix") && el.value) { const v = el.value; el.value = ""; A.fxLib({ dataset: { v } }); return; }
   if (el.dataset.home === "range") { RANGE = el.value; render(); return; }
   if (el.dataset.sess === "kind") { await save("sessions", el.dataset.sid, { kind: el.value }); render(); return; }
   if (el.dataset.kid && el.value) { const v = el.value, d = { dataset: { sid: el.dataset.sid, pid: el.dataset.kid, k: v } }; el.value = ""; if (v === "note") A.pnote(d); else A.markKid(d); return; }
