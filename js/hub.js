@@ -1510,13 +1510,22 @@ function playerScreen(id) {
   const g = group(p.group_id) || {}, ed = canEdit(p.group_id);
   const done = sessionsOf(p.group_id).filter(s => s.status === "done"), came = done.filter(s => (s.attendance || {})[p.id]);
   const notes = DB.player_notes.filter(x => x.player_id === id).sort((a, b) => b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at));
-  view.innerHTML = `${back(`#/g/${g.id}/players`, g.name || "Players")}<div class="row"><div><h1>${esc(p.full_name)}</h1><p class="mute">${PGENDER[p.gender]} · ${esc(g.name)}</p></div>${ed ? `<button class="btn sm" data-act="editPlayer" data-id="${id}">${ico("edit")}Edit</button>` : ""}</div>
+  // the latest session on or before today: stars and moons belong to a session
+  const last = sessionsOf(p.group_id).filter(s => s.date <= today() && s.status !== "cancelled").pop();
+  const menu = ed ? `<label class="kindsel addmenu">${ico("plus")}<select data-plmenu="${id}" data-sid="${last ? last.id : ""}" aria-label="Add for ${esc(p.full_name)}"><option value="" selected>Add</option><option value="note">✎ Add a note</option>${last ? `<option value="star">★ Give a star (${esc(nice(last.date))})</option><option value="moon">☾ Not their best day (${esc(nice(last.date))})</option>` : ""}<option value="edit">Edit name or gender</option></select></label>` : "";
+  view.innerHTML = `${back(`#/g/${g.id}/players`, g.name || "Players")}<div class="row"><div><h1>${esc(p.full_name)}</h1><p class="mute">${PGENDER[p.gender]} · ${esc(g.name)}</p></div>${menu}</div>
     <div class="kpis"><div class="kpi"><b>${came.length}<small>/${done.length}</small></b><span>sessions attended</span></div><div class="kpi"><b>${done.length ? Math.round(100 * came.length / done.length) + "%" : "–"}</b><span>attendance</span></div><div class="kpi"><b>${notes.length}</b><span>notes</span></div></div>
     ${ed ? marksPanel(p, ed) : ""}
-    <section class="panel">${hd("edit", "Notes", "var(--amber)")}${ed ? `<form id="nf" class="nf"><div class="row2"><input type="date" id="nd" value="${today()}" required><span></span></div><textarea id="nt" required placeholder="How did ${esc(p.full_name.split(" ")[0])} do today?"></textarea><div class="acts"><button class="btn go">${ico("plus")}Add note</button></div></form>` : ""}
+    <section class="panel">${hd("edit", "Notes", "var(--amber)")}
     <ul class="notes">${notes.map(n => `<li><small>${esc(nice(n.date))} · ${esc(nameOf(n.author_id))}</small><p>${esc(n.note)}</p>${ed ? `<button class="lnk" data-act="delNote" data-id="${n.id}">Delete</button>` : ""}</li>`).join("") || `<li class="mute">No notes yet.</li>`}</ul></section>
     <section class="panel">${hd("present", "Attendance", "var(--pitch)")}<div class="dots">${done.map(s => `<a href="#/s/${s.id}" class="dot ${(s.attendance || {})[p.id] ? "on" : ""}" title="${esc(nice(s.date))}: ${(s.attendance || {})[p.id] ? "here" : "absent"}"></a>`).join("") || `<span class="mute">No sessions done yet.</span>`}</div></section>`;
-  const f = $("#nf"); if (f) f.onsubmit = async e => { e.preventDefault(); await add("player_notes", { player_id: id, group_id: p.group_id, date: $("#nd").value, note: $("#nt").value.trim(), author_id: ME.id }); toast("Note saved"); render(); };
+}
+function noteDialog(p) {
+  modal(`<form id="nf">${dhead(p.full_name, "New note")}<label class="l" for="nd">Date</label><input type="date" id="nd" value="${today()}" required>
+    <label class="l" for="nt">Note</label><textarea id="nt" required placeholder="How did ${esc(p.full_name.split(" ")[0])} do today?"></textarea>
+    <div class="acts"><button class="btn go">${ico("check")}Save note</button></div></form>`, d => $("#nf", d).onsubmit = async e => {
+    e.preventDefault(); await add("player_notes", { player_id: p.id, group_id: p.group_id, date: $("#nd", d).value, note: $("#nt", d).value.trim(), author_id: ME.id });
+    closeModal(); toast("Note saved"); render(); });
 }
 
 // ---------- CSV ----------
@@ -1815,7 +1824,7 @@ function marksPanel(p, ed) {
     ${c.need ? careBanner(p, c) : ""}
     <div class="mkline"><span class="mkstat star">${ico("star")}<b>${c.stars.length}</b> star${c.stars.length === 1 ? "" : "s"}</span><span class="mkstat moon">${ico("moon")}${moonDots(c.moons)}<small>${c.moons} moon${c.moons === 1 ? "" : "s"}${c.last ? " since the last talk with parents" : ""}</small></span></div>
     ${Object.keys(tally).length ? `<p class="tally">${Object.entries(tally).sort((a, b) => b[1] - a[1]).map(([t, n]) => `<span class="tag">${esc(STAR_TAGS[t] || "Star")} ×${n}</span>`).join("")}</p>` : ""}
-    <p class="small mute">Give stars and moons from each session's attendance list. 3 moons: check in with ${first} one-on-one. 5 moons: talk to the parents. Moons are only for coaches and drivers.</p>
+    <p class="mkrule">${ico("moon")}3 → check in with ${first} · ${ico("moon")}5 → talk to parents</p>
     ${c.all.length ? `<ul class="mklist">${c.all.slice().reverse().slice(0, 30).map(row).join("")}</ul>` : ""}</section>`;
 }
 function careSection() {
@@ -2118,6 +2127,8 @@ document.addEventListener("click", e => {
 });
 document.addEventListener("change", async e => {
   const el = e.target;
+  if (el.dataset.plmenu && el.value) { const v = el.value, pl = DB.players.find(x => x.id === el.dataset.plmenu); el.value = "";
+    if (v === "note") noteDialog(pl); else if (v === "edit") A.editPlayer({ dataset: { id: pl.id } }); else A.markKid({ dataset: { k: v, sid: el.dataset.sid, pid: pl.id } }); return; }
   if (el.dataset.sess === "kind") { await save("sessions", el.dataset.sid, { kind: el.value }); render(); return; }
   if (el.dataset.kid && el.value) { const v = el.value, d = { dataset: { sid: el.dataset.sid, pid: el.dataset.kid, k: v } }; el.value = ""; if (v === "note") A.pnote(d); else A.markKid(d); return; }
   if (el.dataset.sug && el.value && DRAFT) { A[el.dataset.sug]({ dataset: { ...el.dataset, v: el.value } }); return; }
