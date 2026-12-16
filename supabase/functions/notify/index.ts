@@ -25,7 +25,12 @@ export function careNeed(marks: Mark[]) {
   return sinceParents >= 5 ? "parents" : sinceAny >= 3 ? "checkin" : null;
 }
 
+// the app asks for the public key (GET), so nobody has to paste it into js/config.js. Only the public half: it is meant to be public.
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, OPTIONS", "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type" };
+
 Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
+  if (req.method === "GET") return new Response(JSON.stringify({ publicKey: env("VAPID_PUBLIC_KEY") }), { headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "max-age=300" } });
   if (req.method !== "POST") return json({ error: "method" }, 405);
   const hook = env("HOOK_SECRET");
   if (!hook || req.headers.get("x-hook-secret") !== hook) return json({ error: "not_allowed" }, 401);
