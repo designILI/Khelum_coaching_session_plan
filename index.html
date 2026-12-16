@@ -762,6 +762,16 @@ select.addsel{margin:8px 0 8px;text-overflow:ellipsis;white-space:nowrap;overflo
 .yd i,.ckey i.h1,.ckey i.h2,.ckey i.h3{aspect-ratio:1;border-radius:2px;background:color-mix(in srgb,var(--mute) 14%,transparent)}
 .yd i.o{background:transparent}.yd i.h1,.ckey i.h1{background:color-mix(in srgb,var(--sky) 40%,transparent)}.yd i.h2,.ckey i.h2{background:color-mix(in srgb,var(--sky) 70%,transparent)}.yd i.h3,.ckey i.h3{background:var(--sky)}
 .yd i.t{box-shadow:0 0 0 1.5px var(--amber)}
+/* library: search, one row of types, age chips, two small menus, a count */
+.lsearch{margin:10px 0 0}.lkind{margin:10px 0 8px}.lkind a{font-size:15px;padding:9px 2px}
+.lages{margin-bottom:2px}button.ck{border:0;cursor:pointer;font-family:inherit}.ck.on{--gc:var(--sel)}
+.lmenus{justify-content:flex-start;margin:4px 0 10px}.lmenus .addmenu{margin:0;min-width:0;flex:1}.lmenus .addmenu select{width:100%!important;text-overflow:ellipsis}
+.lfix{position:relative;display:flex;align-items:center;gap:10px;background:color-mix(in srgb,var(--cone) 12%,var(--panel));border-radius:14px;padding:10px 12px;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--cone) 35%,transparent);cursor:pointer}
+.lfix>.i{color:var(--coneInk);width:22px;height:22px;flex:none}.lfix span{display:flex;flex-direction:column;flex:1}.lfix b{font-weight:800}.lfix small{color:var(--mute);font-size:13px}
+.lfix select{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}.lfix::after{content:"›";font-size:24px;color:var(--mute)}
+.lsum [hidden]{display:none!important}.lsum{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 8px}.lsum p{margin:0;color:var(--mute)}.lsum b{color:var(--ink)}.lsumbtns{display:inline-flex;gap:12px;align-items:center}
+.lib{position:relative}.lstar{position:absolute;top:12px;right:12px;width:28px;height:28px;border-radius:50%;background:var(--amber);color:var(--navy);display:grid;place-items:center;font-size:16px;box-shadow:var(--sh)}
+.dacts{display:flex;gap:8px;margin:4px 0 10px}.lsave.on{background:var(--amber);border-color:var(--amber);color:var(--navy)}
 </style>
 </head>
 <body data-auth="out">

@@ -1593,14 +1593,41 @@ function playersFromCSV(text) {
 const CSV_TEMPLATE = "full_name,gender\n" + ["Asha Rai,female", "Bibek Gurung,male", "Dawa Lepcha,male", "Pema Bhutia,female", "Sonam Tamang,male", "Karma Sherpa,female", "Nima Limbu,male", "Tshering Lepcha,female", "Anish Pradhan,male", "Diki Bhutia,female", "Rohit Chettri,male", "Sangeeta Subba,female", "Ugyen Namgyal,male", "Mingma Sherpa,female", "Prakash Sharma,male", "Yangchen Dolma,female"].join("\n") + "\n";
 
 // ---------- library ----------
-let LQ = { q: "", age: "", theme: "", mine: false };
+let LQ = { q: "", age: "", theme: "", mine: false, kind: "", saved: false };
+// the library: search, one row of types, age chips, two small menus; a count and "Clear" so nothing stays hidden by accident
+const LKIND = { "": "All", "Warm-up": "Warm-ups", "Fun Game": "Games", Technical: "Skills" };
+const LAGES = { "": "All ages", U8: "U6–U8", U10: "U9–U10", U12: "U11–U12", U13: "U13+" };
+const savedKey = () => "hub.saved." + (ME ? ME.id : "");
+const savedIds = () => { try { return JSON.parse(localStorage.getItem(savedKey()) || "[]"); } catch { return []; } };
+const isSaved = id => savedIds().includes(id);
+const libKey = () => "hub.lib." + (ME ? ME.id : "");
+function libFilters() { if (libFilters.who === (ME && ME.id)) return; libFilters.who = ME && ME.id; try { Object.assign(LQ, JSON.parse(localStorage.getItem(libKey()) || "{}"), { q: "" }); } catch {} }
+const libKeep = () => { try { const { q, ...rest } = LQ; localStorage.setItem(libKey(), JSON.stringify(rest)); } catch {} };
+const libList = () => { const sv = savedIds(); return filterActs(LQ).filter(a => (!LQ.kind || a.kind === LQ.kind) && (!LQ.saved || sv.includes(a.id))); };
+const libBusy = () => !!(LQ.q.trim() || LQ.age || LQ.theme || LQ.mine || LQ.kind || LQ.saved);
 function libraryScreen() {
-  const list = filterActs(LQ);
-  view.innerHTML = `<div class="row">${hd("book", "Library", "var(--sky)", "h1")}<button class="btn go" data-act="newLib">${ico("plus")}Add</button></div>
-    ${libBar(LQ, `<label class="fxrow"><span>${ico("target")}Fix a problem</span><select data-libfix aria-label="What do you want to improve?"><option value="" selected>What to improve…</option>${PB.areas.map(a => `<option value="${a.id}">${esc(a.label)}</option>`).join("")}</select></label>`)}
-    <p class="libguide"><a class="lnk" href="#/guide">${ico("users")}Age guide: what each age needs</a></p>
-    <div class="libgrid" id="lg">${list.map(a => libCard(a)).join("") || empty("Nothing matches.")}</div>`;
-  bindLibBar(LQ, () => { $("#lg").innerHTML = filterActs(LQ).map(a => libCard(a)).join("") || empty("Nothing matches."); });
+  libFilters();
+  const nSaved = savedIds().filter(id => act(id)).length, show = LQ.saved ? "saved" : LQ.mine ? "mine" : "";
+  const fb = (k, v, l, on, extra = "") => `<button type="button" class="ck${on ? " on" : ""}" data-act="libF" data-k="${k}" data-v="${esc(v)}" aria-pressed="${on}"${extra}>${l}</button>`;
+  view.innerHTML = `<div class="row">${hd("book", "Library", "var(--sky)", "h1")}${addMenu([["newLib", "+ Add a drill"], ["#/guide", "Age guide"]], {}, "Add or open")}</div>
+    <input type="search" id="lq" class="lsearch" placeholder="Search drills, e.g. passing" value="${esc(LQ.q)}" aria-label="Search drills">
+    <nav class="seg3 seg4 lkind" aria-label="Type of drill">${Object.entries(LKIND).map(([k, l]) => `<a href="#/lib" data-act="libF" data-k="kind" data-v="${esc(k)}" aria-current="${LQ.kind === k}">${l}</a>`).join("")}</nav>
+    <div class="calkey lages" aria-label="Age">${Object.entries(LAGES).map(([k, l]) => fb("age", k, l, LQ.age === k)).join("")}</div>
+    <div class="rbar lmenus"><label class="kindsel addmenu alt lsel">${ico("book")}<select id="lt" aria-label="Theme">${opts({ "": "Any theme", ...Object.fromEntries(K.themes.map(t => [t, t])) }, LQ.theme)}</select></label>
+      <label class="kindsel addmenu alt lsel">${ico("star")}<select id="lm" aria-label="Show">${opts({ "": "All drills", saved: `Saved (${nSaved})`, mine: "Added by coaches" }, show)}</select></label></div>
+    <label class="lfix">${ico("target")}<span><b>Fix a problem</b><small>Pick what to improve, get drills for it</small></span><select data-libfix aria-label="Fix a problem: what do you want to improve?"><option value="" selected>Choose</option>${PB.areas.map(a => `<option value="${a.id}">${esc(a.label)}</option>`).join("")}</select></label>
+    <div class="lsum"><p id="lcount"></p><span class="lsumbtns"><button class="lnk" data-act="libClear" id="lclear">Clear</button><button class="btn sm" data-act="libLucky">${ico("spark")}Surprise me</button></span></div>
+    <div class="libgrid" id="lg"></div>`;
+  const draw = () => {
+    const list = libList();
+    $("#lg").innerHTML = list.map(a => libCard(a)).join("") || empty(LQ.saved && !nSaved ? "No saved drills yet. Open a drill and tap ☆ Save to keep it here." : "Nothing matches.", libBusy() ? `<button class="btn" data-act="libClear">Clear filters</button>` : "");
+    $("#lcount").innerHTML = `<b>${list.length}</b> drill${list.length === 1 ? "" : "s"}${libBusy() ? " match" + (list.length === 1 ? "es" : "") : ""}`;
+    $("#lclear").hidden = !libBusy();
+  };
+  $("#lq").addEventListener("input", e => { LQ.q = e.target.value; draw(); });
+  $("#lt").addEventListener("change", e => { LQ.theme = e.target.value; libKeep(); draw(); });
+  $("#lm").addEventListener("change", e => { LQ.saved = e.target.value === "saved"; LQ.mine = e.target.value === "mine"; libKeep(); draw(); });
+  draw();
 }
 // search, then one card of dropdowns; `first` is an optional extra row on top (the library's "Fix a problem")
 const libBar = (f, first = "") => `<div class="libbar"><input type="search" id="lq" placeholder="Search drills" value="${esc(f.q)}" aria-label="Search">
@@ -1630,11 +1657,12 @@ function libCard(a, pick) {
   const img = diagram(a);
   return `<button class="lib" data-act="${pick ? "pickAct" : "showAct"}" data-id="${esc(a.id)}">${img}<h3>${esc(a.title)}</h3>
     <p class="lmeta"><span>${ico("users")}${esc(ageSpan(a))}</span>${a.minutes ? `<span>${ico("clock")}${a.minutes}′</span>` : ""}</p>
-    ${a.custom ? `<p>${tag("Coach upload", "k")}</p>` : ""}</button>`;
+    ${a.custom ? `<p>${tag("Coach upload", "k")}</p>` : ""}${!pick && isSaved(a.id) ? `<span class="lstar" aria-label="Saved">★</span>` : ""}</button>`;
 }
 function actDetail(a) {
   const own = a.custom && (a.row.created_by === ME.id || isAdmin());
   return `${dhead(a.title, `${esc(a.kind)} · ${a.minutes || ""} min${a.custom ? ` · added by ${esc(nameOf(a.row.created_by))}` : ""}`)}
+    <div class="dacts"><button class="btn sm lsave${isSaved(a.id) ? " on" : ""}" data-act="libSave" data-id="${esc(a.id)}" aria-pressed="${isSaved(a.id)}">${isSaved(a.id) ? "★ Saved" : "☆ Save"}</button><button class="btn sm" data-act="libShare" data-id="${esc(a.id)}">${ico("share")}Share</button></div>
     ${diagram(a, "big")}${window.KHELUM_DIAGRAM ? window.KHELUM_DIAGRAM.legend() : ""}
     ${a.images.length ? fold("edit", "Original drawing", a.images.map(src => `<img class="dimg" src="${esc(src)}" alt="Hand-drawn set-up for ${esc(a.title)}" loading="lazy">`).join("")) : ""}
     ${(a.files || []).length ? `<div class="files">${a.files.map(f => `<div class="fbox">${fileView(f, true)}</div>`).join("")}</div>` : ""}
@@ -2169,6 +2197,16 @@ const A = {
     if (v === "cancelled" || v === "done") undoToast(msg, async () => { await save("sessions", s.id, { status: was }); render(); }); else toast(msg);
   },
   async delSession(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid); await del("sessions", s.id); go(`#/g/${s.group_id}`); undoToast(`Session on ${nice(s.date)} deleted`, async () => { await add("sessions", s); go(`#/s/${s.id}`); }); },
+  libF(el) { const k = el.dataset.k, v = el.dataset.v; LQ[k] = LQ[k] === v && k === "age" ? "" : v; libKeep(); libraryScreen(); },
+  libClear() { Object.assign(LQ, { q: "", age: "", theme: "", mine: false, kind: "", saved: false }); libKeep(); libraryScreen(); },
+  libLucky() { const l = libList(); if (!l.length) return toast("Nothing matches. Clear the filters first."); const a = l[Math.floor(Math.random() * l.length)]; modal(actDetail(a), fillFiles); },
+  libSave(el) { const id = el.dataset.id, l = savedIds(), on = !l.includes(id), nl = on ? [...l, id] : l.filter(x => x !== id);
+    try { localStorage.setItem(savedKey(), JSON.stringify(nl)); } catch {}
+    el.classList.toggle("on", on); el.setAttribute("aria-pressed", on); el.textContent = on ? "★ Saved" : "☆ Save"; toast(on ? "Saved. Find it under Saved in the Library." : "Removed from saved");
+    if (ROUTE[0] === "lib") { const y = scrollY; libraryScreen(); scrollTo(0, y); } },
+  async libShare(el) { const a = act(el.dataset.id); if (!a) return;
+    const txt = [`⚽ ${a.title} (${a.kind}${a.minutes ? `, ${a.minutes} min` : ""}, ${ageSpan(a)})`, a.equipment.length ? `Kit: ${a.equipment.join(", ")}` : "", ...a.instructions.map((x, i) => `${i + 1}. ${x}`), a.coaching.length ? `Coaching points: ${a.coaching.join("; ")}` : ""].filter(Boolean).join("\n");
+    try { if (navigator.share) { await navigator.share({ title: a.title, text: txt }); return; } await navigator.clipboard.writeText(txt); toast("Drill copied. Paste it into WhatsApp or the chat."); } catch (e) { if (e && e.name !== "AbortError") toast("Could not share. Try again."); } },
   showAct(el) { const a = act(el.dataset.id); if (!a) return toast("This drill is no longer in the library"); modal(actDetail(a), fillFiles); },
   async rmFile(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid), a = (s.attachments || []).slice(); a.splice(+el.dataset.i, 1); await save("sessions", s.id, { attachments: a }); render(); },
   async mark(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid), a = { ...(s.attendance || {}) }; if (el.checked) a[el.dataset.pid] = true; else delete a[el.dataset.pid]; await save("sessions", s.id, { attendance: a }); const n = present(DB.sessions.find(x => x.id === s.id)), all = playersOf(s.group_id).length, big = $(".big"), bar = $("#att .attbar");
