@@ -47,6 +47,7 @@ const ICONS = {
   camera: '<path d="M4 8h3l2-3h6l2 3h3v12H4z"/><circle cx="12" cy="13.5" r="3.5"/>',
   swap: '<path d="M4 9h15l-4-4M20 15H5l4 4"/>',
   up: '<path d="M12 19V5M6 11l6-6 6 6"/>', down: '<path d="M12 5v14M6 13l6 6 6-6"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/>',
   prev: '<path d="M19 12H5M11 6l-6 6 6 6"/>', next: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
   shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
@@ -1702,7 +1703,7 @@ const emojiOnly = s => !!s && s.length <= 16 && /\p{Extended_Pictographic}/u.tes
 // one ⋯ menu per message: react, copy, or delete (your own, or any as driver)
 function msgMenu(m, canDel, rx) {
   const had = e => rx.some(r => r.message_id === m.id && r.user_id === ME.id && r.emoji === e);
-  return `<label class="mkmenu msgmenu">${ico("more")}<select data-msg="${m.id}" aria-label="React or more"><option value="" selected>Message</option><optgroup label="React">${Object.entries(RX).map(([e, l]) => `<option value="${e}">${e} ${l}${had(e) ? " ✓" : ""}</option>`).join("")}</optgroup><optgroup label="More">${m.body ? `<option value="copy">Copy text</option>` : ""}${canDel ? `<option value="del">Delete message…</option>` : ""}</optgroup></select></label>`;
+  return `<label class="mkmenu msgmenu">${ico("more")}<select data-msg="${m.id}" aria-label="React or more"><option value="" selected>Message</option><optgroup label="React">${Object.entries(RX).map(([e, l]) => `<option value="${e}">${e} ${l}${had(e) ? " ✓" : ""}</option>`).join("")}</optgroup><optgroup label="More"><option value="reply">Reply</option>${m.body ? `<option value="copy">Copy text</option>` : ""}${canDel ? `<option value="del">Delete message…</option>` : ""}</optgroup></select></label>`;
 }
 // the reactions under one message: a chip per emoji with its count, yours highlighted; tap to add yours or take it back
 function reactRow(m, rx, pop) {
@@ -1719,44 +1720,69 @@ function fitChat() {
   const tabs = $(".tabs"), tb = kb || !tabs ? 0 : tabs.offsetHeight;
   c.style.height = Math.max(280, h - c.getBoundingClientRect().top - tb - 10) + "px";
 }
+const QUICK = [["👍 Got it"], ["🙏 Thanks"], ["🏃 On my way"], ["⏰ Running 10 min late"], ["✅ Done for today"]];
+// the next session to tell the team about: one of mine in this programme, else (for a driver) any in it
+function nextFor(pid) {
+  const t = today(), ok = s => { const g = group(s.group_id); return g && g.program_id === pid && liveGroup(g.id) && s.date >= t && s.status !== "cancelled"; };
+  const by = (a, b) => (a.date + (a.start_time || "")).localeCompare(b.date + (b.start_time || ""));
+  const all = DB.sessions.filter(ok).sort(by);
+  return all.find(s => iCoach(s.group_id)) || (isDriver(pid) ? all[0] : null);
+}
+function chatPeople(pid) {
+  const pr = program(pid), ms = DB.program_members.filter(m => m.program_id === pid), rank = { driver: 0, coach: 1 };
+  ms.sort((a, b) => (rank[a.role] ?? 2) - (rank[b.role] ?? 2) || nameOf(a.user_id).localeCompare(nameOf(b.user_id)));
+  modal(`${dhead("Who is in this chat", `${ms.length} ${ms.length === 1 ? "person" : "people"} in ${esc(pr.name)}`)}<ul class="plist">${ms.map(m => { const P = prof(m.user_id), gs = DB.groups.filter(g => g.program_id === pid && coachesOf(g.id).includes(m.user_id)).map(g => g.name), o = m.user_id === ME.id ? [] : callOpts(nameOf(m.user_id).split(" ")[0], P.email, P.phone).filter(Boolean);
+    return `<li class="prow"><span class="av">${esc(initials(m.user_id))}</span><span class="grow"><b>${esc(nameOf(m.user_id))}${m.user_id === ME.id ? " (you)" : ""}</b><small>${ROLE[m.role] || ""}${gs.length ? " · " + esc(gs.join(", ")) : ""}</small></span>${o.length ? moreMenu(o, {}, `Contact ${nameOf(m.user_id)}`) : ""}</li>`; }).join("")}</ul>`);
+}
 async function chatScreen(pid) {
   const pr = program(pid); if (!pr) return notFound();
   const multi = myPrograms().length > 1, people = DB.program_members.filter(m => m.program_id === pid);
   document.body.classList.add("chatmode"); scrollTo(0, 0);
   view.innerHTML = `<div class="chat">
     <div class="chead">${multi ? `<a class="ib sm cback" href="#/chat" aria-label="All chats">${ico("prev")}</a>` : ""}<div class="ctitle"><h1>${esc(pr.name)}</h1>
-      <p><span class="avs">${people.slice(0, 4).map(m => `<span class="av">${esc(initials(m.user_id))}</span>`).join("")}</span>${people.length} ${people.length === 1 ? "person" : "people"}</p></div></div>
+      <button type="button" class="cppl" data-act="chatPeople" data-pid="${pid}" aria-label="See who is in this chat"><span class="avs">${people.slice(0, 4).map(m => `<span class="av">${esc(initials(m.user_id))}</span>`).join("")}</span>${people.length} ${people.length === 1 ? "person" : "people"} ›</button></div>
+      <button type="button" class="ib sm csearchb" data-act="chatFind" aria-label="Search messages" aria-expanded="false">${ico("search")}</button></div>
+    <div class="cfind" id="cfind" hidden><input type="search" id="cq" placeholder="Search messages" aria-label="Search messages"><span id="cqn"></span><button type="button" class="ib sm" data-act="chatFind" aria-label="Close search">×</button></div>
     ${alertState() === "off" && localStorage.getItem("hub.alerts.ask") !== "no" ? `<div class="alertbar slim">${ico("bell")}<span>Phone alerts for new messages</span><button class="btn sm go" data-act="alertsOn">Turn on</button><button class="ib sm ax" data-act="chatAlertsNo" aria-label="Not now">×</button></div>` : ""}
     <div class="mwrap"><div class="msgs" id="msgs" aria-live="polite"><p class="mute">Loading…</p></div><button class="newpill" id="newpill" hidden>New message ↓</button></div>
     <div class="emokb" id="emokb" hidden role="group" aria-label="Emojis">${EMOJI_KB.map(e => `<button type="button" data-act="emoIns" data-e="${e}" aria-label="${e}">${e}</button>`).join("")}</div>
+    <p class="cpend crep" id="crep" hidden></p>
     <p class="cpend" id="cpend" hidden></p>
+    <div class="qrow" id="qr" aria-label="Quick replies">${nextFor(pid) ? `<button type="button" class="chip" data-act="chatNext">📅 Next session</button>` : ""}${QUICK.map(([t]) => `<button type="button" class="chip" data-act="chatQuick" data-t="${esc(t)}">${esc(t)}</button>`).join("")}</div>
     <form class="composer" id="cmp"><div class="cbar"><label class="att1" title="Attach a photo, PDF or video"><input type="file" id="cfile" accept="image/*,video/*,application/pdf">${ico("clip")}<span class="sr">Attach</span></label>
       <textarea id="ctext" rows="1" placeholder="Message" aria-label="Message"></textarea>
       <button type="button" class="emo" data-act="emoKb" aria-expanded="false" aria-controls="emokb" aria-label="Emojis">😊</button></div>
       <button class="send idle" id="csend" aria-label="Send">${ico("send")}</button></form></div>`;
   fitChat();
-  let msgs = [], rx = [], tray = "", ask = "", pop = "", first = true;
+  let msgs = [], rx = [], tray = "", ask = "", pop = "", first = true, q = "", reply = null;
+  // where "New messages" goes: what was unread when you opened this chat (a refresh of the same chat keeps it)
+  const since = render.last === location.hash && chatScreen.sincePid === pid ? chatScreen.since : lastRead(pid); chatScreen.since = since; chatScreen.sincePid = pid;
   const seen = new Set(), box = $("#msgs"), pill = $("#newpill");
   const nearEnd = () => box.scrollHeight - box.scrollTop - box.clientHeight < 140;
   const toEnd = smooth => { box.scrollTo({ top: box.scrollHeight, behavior: smooth && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "auto" }); pill.hidden = true; };
   const one = m => {
     const mine = m.user_id === ME.id, canDel = mine || isDriver(pid), big = !m.file && emojiOnly(m.body), isNew = !first && !seen.has(m.id);
-    const body = m.body ? `<p>${esc(m.body).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>')}</p>` : "";
+    const qm = /^> (.+)\n/.exec(m.body || ""), text = qm ? m.body.slice(qm[0].length) : m.body || "";
+    const lit = t => { const home = location.href.split("#")[0]; let h = esc(t).replace(/(https?:\/\/[^\s<]+)/g, u => u.startsWith(home + "#/") ? `<a class="inlink" href="${u.slice(home.length)}">${ico("cal")}Open in Huddle</a>` : `<a href="${u}" target="_blank" rel="noopener">${u}</a>`); if (q) { const re = new RegExp("(" + esc(q).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")(?![^<]*>)", "gi"); h = h.replace(re, "<mark>$1</mark>"); } return h; };
+    const body = (qm ? `<span class="quote">${lit(qm[1])}</span>` : "") + (text ? `<p>${lit(text)}</p>` : "");
     const confirm = ask === m.id ? `<div class="delask" role="alertdialog" aria-label="Delete this message?"><span>Delete this message for everyone?</span><div><button class="btn sm" data-act="msgDelNo">Cancel</button><button class="btn sm danger" data-act="msgDelYes" data-id="${m.id}">${ico("trash")}Delete</button></div></div>` : "";
-    const acts = (m.body ? `<button data-act="msgCopy" data-id="${m.id}">${ico("copy")}Copy</button>` : "") + (canDel ? `<button class="del" data-act="msgDelAsk" data-id="${m.id}">${ico("trash")}Delete</button>` : "");
+    const acts = `<button data-act="msgReply" data-id="${m.id}">${ico("chat")}Reply</button>` + (m.body ? `<button data-act="msgCopy" data-id="${m.id}">${ico("copy")}Copy</button>` : "") + (canDel ? `<button class="del" data-act="msgDelAsk" data-id="${m.id}">${ico("trash")}Delete</button>` : "");
     const tr = tray === m.id ? `<div class="rxtray" role="group" aria-label="React to this message"><div class="rxe">${Object.entries(RX).map(([e, l]) => `<button data-act="react" data-mid="${m.id}" data-e="${e}" aria-label="${l}" title="${l}">${e}</button>`).join("")}</div>${acts ? `<div class="rxa">${acts}</div>` : ""}</div>` : "";
     return `<div class="msg${mine ? " me" : ""}${isNew ? " in" : ""}${tray === m.id ? " lift" : ""}" data-mid="${m.id}">${mine ? "" : `<span class="av">${esc(initials(m.user_id))}</span>`}<div class="mcol">
       <div class="bub${big ? " big" : ""}${ask === m.id ? " asking" : ""}" data-bub="${m.id}">${mine ? "" : `<b>${esc(nameOf(m.user_id))}</b>`}
         ${m.file ? fileView(m.file) : ""}${body}${reactRow(m, rx, pop)}<div class="mfoot"><small>${hm(m.created_at)}</small>${msgMenu(m, canDel, rx)}</div>${confirm}</div>${tr}</div></div>`;
   };
   const draw = (stay) => { const top = box.scrollTop, end = nearEnd();
-    let last = "";
-    box.innerHTML = msgs.length ? msgs.map(m => { const day = ds(new Date(m.created_at)); const sep = day !== last ? `<p class="day"><span>${esc(when(day))}</span></p>` : ""; last = day; return sep + one(m); }).join("")
+    let last = "", newAt = q ? "" : (msgs.find(m => m.created_at > since && m.user_id !== ME.id) || {}).id;
+    const ql = q.toLowerCase(), shown = q ? msgs.filter(m => (m.body || "").toLowerCase().includes(ql) || nameOf(m.user_id).toLowerCase().includes(ql) || (m.file && (m.file.name || "").toLowerCase().includes(ql))) : msgs;
+    if (q) $("#cqn").textContent = `${shown.length} found`;
+    box.innerHTML = q && !shown.length ? `<p class="mute cnone">No messages match “${esc(q)}”.</p>` : msgs.length ? shown.map(m => { const day = ds(new Date(m.created_at)); const sep = day !== last ? `<p class="day"><span>${esc(when(day))}</span></p>` : ""; last = day; return sep + (m.id === newAt && m !== msgs[0] ? `<p class="day newline" id="newline"><span>New messages</span></p>` : "") + one(m); }).join("")
       : `<div class="chatempty"><div class="wave" aria-hidden="true">👋</div><h2>Say hello to the team</h2><p>Messages here go to everyone in ${esc(pr.name)}.</p>
         <div class="starters">${STARTERS.map(t => `<button class="chip" data-act="chatStart" data-t="${esc(t)}">${esc(t)}</button>`).join("")}</div></div>`;
     msgs.forEach(m => seen.add(m.id)); pop = "";
     if (stay) { box.scrollTop = top; return; }
-    if (first) { first = false; toEnd(false); } else if (end || stay === false) toEnd(true); else pill.hidden = false;
+    if (q) { box.scrollTop = 0; return; }
+    if (first) { first = false; const nl = $("#newline"); if (nl && box.scrollHeight - nl.offsetTop > box.clientHeight) { box.scrollTop = nl.offsetTop - 12; pill.hidden = false; } else toEnd(false); } else if (end || stay === false) toEnd(true); else pill.hidden = false;
     fillFiles(box).then(() => $$("img,video", box).forEach(m => m.addEventListener(m.tagName === "IMG" ? "load" : "loadedmetadata", () => { if (nearEnd()) box.scrollTop = box.scrollHeight; }, { once: true })));
   };
   pill.onclick = () => toEnd(true);
@@ -1781,7 +1807,7 @@ async function chatScreen(pid) {
   // deleting takes two steps: ask inside the message, then delete (with Undo for a few seconds)
   chatScreen.ask = mid => { ask = mid; tray = ""; draw(true); const b = $(".delask [data-act=msgDelNo]"); if (b) { b.focus({ preventScroll: true }); b.closest(".msg").scrollIntoView({ block: "nearest", behavior: "smooth" }); } };
   chatScreen.unask = () => { ask = ""; draw(true); };
-  chatScreen.copy = mid => { const m = msgs.find(x => x.id === mid); tray = ""; draw(true); if (m && m.body) (navigator.clipboard ? navigator.clipboard.writeText(m.body) : Promise.reject()).then(() => toast("Copied"), () => toast("Could not copy")); };
+  chatScreen.copy = mid => { const m = msgs.find(x => x.id === mid); tray = ""; draw(true); if (m && m.body) (navigator.clipboard ? navigator.clipboard.writeText(m.body.replace(/^> .+\n/, "")) : Promise.reject()).then(() => toast("Copied"), () => toast("Could not copy")); };
   if (reactOff) reactOff();
   reactOff = API.reactSubscribe(pid, async gone => {
     if (gone && !rx.some(r => r.id === gone)) return; // a reaction removed in another programme
@@ -1806,6 +1832,21 @@ async function chatScreen(pid) {
   chatScreen.emo = open => { kb.hidden = !open; $("[data-act=emoKb]").setAttribute("aria-expanded", open); fitChat(); if (open && nearEnd()) toEnd(false); };
   chatScreen.ins = e => { const a = ta.selectionStart ?? ta.value.length, z = ta.selectionEnd ?? a; ta.value = ta.value.slice(0, a) + e + ta.value.slice(z); const c = a + e.length; ta.setSelectionRange(c, c); ready(); };
   chatScreen.start = t => { ta.value = t; ready(); ta.focus(); ta.setSelectionRange(t.length, t.length); };
+  // search: type to filter, matches highlighted; close to go back to the whole chat
+  const cq = $("#cq"), cf = $("#cfind");
+  cq.addEventListener("input", () => { q = cq.value.trim(); if (!q) $("#cqn").textContent = ""; draw(q ? true : false); });
+  chatScreen.find = () => { const open = cf.hidden; cf.hidden = !open; $(".csearchb").setAttribute("aria-expanded", open); fitChat(); if (open) cq.focus(); else { cq.value = ""; q = ""; $("#cqn").textContent = ""; draw(false); } };
+  // reply: quote the message above your answer
+  const rb = $("#crep");
+  chatScreen.reply = mid => { const m = msgs.find(x => x.id === mid); tray = ""; draw(true); if (!m) return;
+    const snip = (m.body ? m.body.replace(/^> .+\n/, "") : m.file ? "📎 " + (m.file.name || "file") : "").replace(/\s+/g, " ").slice(0, 70);
+    reply = `${nameOf(m.user_id).split(" ")[0]}: ${snip}${snip.length >= 70 ? "…" : ""}`;
+    rb.hidden = false; rb.innerHTML = `${ico("chat")}<span>Replying to <b>${esc(reply)}</b></span><button type="button" class="ib sm" id="cunrep" aria-label="Cancel reply">×</button>`;
+    $("#cunrep").onclick = () => { reply = null; rb.hidden = true; fitChat(); }; fitChat(); ta.focus(); };
+  // quick replies sit above the box while it is empty; tap one to put it in the box
+  const qr = $("#qr"), syncQr = () => { qr.hidden = !!ta.value.trim(); fitChat(); };
+  ta.addEventListener("input", syncQr);
+  chatScreen.quick = t => { chatScreen.start(t); syncQr(); };
   const showFile = () => { const f = fileIn.files[0]; pend.hidden = !f; pend.innerHTML = f ? `${ico("clip")}<span>${esc(f.name)} · ${esc(sizeOf(f.size))}</span><button type="button" class="ib sm" id="cunpick" aria-label="Remove attachment">×</button>` : ""; if (f) $("#cunpick").onclick = () => { fileIn.value = ""; showFile(); }; ready(); fitChat(); };
   fileIn.onchange = showFile;
   ta.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !matchMedia("(pointer:coarse)").matches) { e.preventDefault(); $("#cmp").requestSubmit(); } };
@@ -1816,9 +1857,10 @@ async function chatScreen(pid) {
     try {
       let file = null;
       if (fileIn.files.length) { const up = await uploadFiles(fileIn, `programs/${pid}/chat`, RX_MEDIA); if (!up.length) throw new Error(""); file = up[0]; }
-      const m = await API.chatSend({ program_id: pid, body, file });
+      const m = await API.chatSend({ program_id: pid, body: reply ? `> ${reply.replace(/\n/g, " ")}\n${body}` : body, file });
+      reply = null; rb.hidden = true;
       if (!msgs.some(x => x.id === m.id)) msgs.push(m);
-      ta.value = ""; fileIn.value = ""; showFile(); chatScreen.emo(false); draw(false);
+      ta.value = ""; fileIn.value = ""; showFile(); chatScreen.emo(false); syncQr(); draw(false);
     } catch (err) { if (err.message) toast(err.message); }
     send.disabled = false; send.classList.remove("going"); ready();
   };
@@ -2318,6 +2360,12 @@ const A = {
   msgDelNo() { chatScreen.unask(); },
   msgDelYes(el) { A.delMsg({ dataset: { id: el.dataset.id } }); },
   msgCopy(el) { chatScreen.copy(el.dataset.id); },
+  msgReply(el) { chatScreen.reply(el.dataset.id); },
+  chatFind() { chatScreen.find(); },
+  chatPeople(el) { chatPeople(el.dataset.pid); },
+  chatQuick(el) { chatScreen.quick(el.dataset.t); },
+  chatNext() { const s = nextFor(ROUTE[1]); if (!s) return toast("No session coming up"); const g = group(s.group_id) || {};
+    chatScreen.quick(`📅 ${g.name} · ${KINDS[s.kind]} · ${when(s.date)}${s.start_time ? " " + s.start_time : ""}${g.venue ? " · " + g.venue : ""}\n${location.href.split("#")[0]}#/s/${s.id}`); },
   emoKb() { const k = $("#emokb"); chatScreen.emo(k.hidden); },
   emoIns(el) { chatScreen.ins(el.dataset.e); },
   chatStart(el) { chatScreen.start(el.dataset.t); },
@@ -2347,7 +2395,7 @@ document.addEventListener("change", async e => {
   if (el.hasAttribute("data-look")) { A.theme({ dataset: { v: el.value } }); return; }
   if (el.hasAttribute("data-alerts") && el.value) { const v = el.value; el.value = ""; if (v === "test") A.alertsTest(); else if (v === "off") A.alertsOff(); return; }
   if (el.dataset.msg && el.value) { const v = el.value, id = el.dataset.msg; el.value = "";
-    if (v === "del") chatScreen.ask(id); else if (v === "copy") chatScreen.copy(id); else chatScreen.react(id, v); return; }
+    if (v === "del") chatScreen.ask(id); else if (v === "copy") chatScreen.copy(id); else if (v === "reply") chatScreen.reply(id); else chatScreen.react(id, v); return; }
   if (el.hasAttribute("data-ailang")) { A.aiLang({ dataset: { v: el.value } }); return; }
   if (el.hasAttribute("data-jump") && el.value) { const t = $("#" + el.value); el.value = ""; if (t) { const d = t.querySelector("details"); if (d) d.open = true; t.scrollIntoView({ behavior: "smooth", block: "start" }); } return; }
   if (el.hasAttribute("data-pi") && el.value && DRAFT) { const v = el.value, c = v.indexOf(":"), a = c < 0 ? v : v.slice(0, c), x = c < 0 ? null : v.slice(c + 1); el.value = "";

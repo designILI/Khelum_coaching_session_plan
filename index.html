@@ -772,6 +772,18 @@ select.addsel{margin:8px 0 8px;text-overflow:ellipsis;white-space:nowrap;overflo
 .lsum [hidden]{display:none!important}.lsum{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 8px}.lsum p{margin:0;color:var(--mute)}.lsum b{color:var(--ink)}.lsumbtns{display:inline-flex;gap:12px;align-items:center}
 .lib{position:relative}.lstar{position:absolute;top:12px;right:12px;width:28px;height:28px;border-radius:50%;background:var(--amber);color:var(--navy);display:grid;place-items:center;font-size:16px;box-shadow:var(--sh)}
 .dacts{display:flex;gap:8px;margin:4px 0 10px}.lsave.on{background:var(--amber);border-color:var(--amber);color:var(--navy)}
+/* chat: search, who is here, quick replies, reply quotes, new-messages line */
+.cppl{display:flex;align-items:center;gap:8px;margin:4px 0 0;padding:0;border:0;background:none;color:var(--mute);font:600 13.5px Barlow,system-ui,sans-serif;cursor:pointer}
+.csearchb{flex:none;width:40px;height:40px;border-radius:50%;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);display:grid;place-items:center;cursor:pointer}.csearchb .i{width:19px;height:19px}
+.cfind{display:flex;align-items:center;gap:8px;margin:0 0 6px}.cfind input{flex:1;min-height:40px;padding:6px 12px}.cfind span{font-size:13px;color:var(--mute);white-space:nowrap}.cfind .ib{border:0;background:none;font-size:22px;color:var(--mute);cursor:pointer}
+.cfind[hidden],.qrow[hidden],.cpend[hidden]{display:none!important}
+.qrow{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 4px;scrollbar-width:none;min-width:0;max-width:100%;flex:none}.qrow::-webkit-scrollbar{display:none}.qrow .chip{flex:none;min-height:34px;font-size:13.5px;padding:4px 12px;white-space:nowrap}
+.crep{border-radius:12px;box-shadow:inset 3px 0 0 var(--sky)}.crep .i{color:var(--sky)}
+.bub .quote{display:block;margin:2px 0 4px;padding:4px 8px;border-radius:8px;background:color-mix(in srgb,var(--ink) 7%,transparent);box-shadow:inset 3px 0 0 var(--sky);font-size:13.5px;color:var(--mute);white-space:normal;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.msg.me .bub .quote{background:rgba(255,255,255,.14);color:inherit;opacity:.9}
+.day.newline span{background:var(--berry);color:#fff;font-weight:800}
+.bub mark{background:var(--amber);color:var(--navy);border-radius:3px;padding:0 1px}.cnone{text-align:center;margin-top:30px}
+.bub .inlink{display:inline-flex;align-items:center;gap:5px;margin-top:4px;padding:4px 10px;border-radius:999px;background:var(--amber);color:var(--navy);font-weight:700;text-decoration:none;font-size:14px}.bub .inlink .i{width:15px;height:15px}
 </style>
 </head>
 <body data-auth="out">
