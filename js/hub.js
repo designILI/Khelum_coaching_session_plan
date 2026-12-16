@@ -298,12 +298,12 @@ function nameScreen() {
   $("#nameF").onsubmit = async e => { e.preventDefault(); await save("profiles", ME.id, { full_name: $("#fn").value.trim(), phone: $("#ph").value.trim() }); render(); };
 }
 
-function sessionRow(s, showGroup = true) {
+function sessionRow(s, showGroup = true, extra = "") {
   const g = group(s.group_id) || {}, { n, of } = numberOf(s), ps = playersOf(s.group_id).length;
   const [ki, kc] = KIND_ICO[s.kind] || KIND_ICO.training;
   const d = pd(s.date), rel = when(s.date), named = /^(Today|Tomorrow|Yesterday)$/.test(rel), time = [named && rel, s.start_time].filter(Boolean).map(esc).join(" · ");
   return `<a class="srow ${s.status}" href="#/s/${s.id}"><span class="dt${s.date === today() ? " today" : ""}" aria-hidden="true"><small>${DN[d.getDay()]}</small><b>${d.getDate()}</b><small>${MN[d.getMonth()]}</small></span><span class="sr">${esc(nice(s.date))}</span>
-    <span class="what"><b>${showGroup ? esc(g.name) : `Session ${n} <span class="mute">/ ${of}</span>`}</b><small>${time ? `<b class="when">${time}</b> · ` : ""}<span class="kind" style="--c:${kc}">${ico(ki)}${KINDS[s.kind]}</span>${s.status === "done" ? ` · ${present(s)}/${ps} here` : hasPlan(s) && s.status !== "cancelled" ? " · plan ready" : ""}</small></span>
+    <span class="what"><b>${showGroup ? esc(g.name) : `Session ${n} <span class="mute">/ ${of}</span>`}</b><small>${time ? `<b class="when">${time}</b> · ` : ""}<span class="kind" style="--c:${kc}">${ico(ki)}${KINDS[s.kind]}</span>${s.status === "done" ? ` · ${present(s)}/${ps} here` : hasPlan(s) && s.status !== "cancelled" ? " · plan ready" : ""}${extra ? `<span class="who">${ico("user")}${esc(extra)}</span>` : ""}</small></span>
     ${s.status === "unplanned" && s.date > addDays(today(), 2) ? "" : `<span class="st ${s.status}">${ico(STATUS_ICO[s.status])}<span>${STATUS[s.status]}</span></span>`}</a>`;
 }
 
@@ -359,7 +359,7 @@ function homeScreen() {
   if (myGroups().length || !progs.some(x => isDriver(x.id))) {
     if (todays.length) h += `${hd("sun", "Today", "var(--amber)", "h2", "sh")}${todays.map(s => sessionRow(s)).join("")}`;
     if (toClose.length) h += `${hd("check", "To finish", "var(--cone)", "h2", "sh")}<p class="mute small">Past sessions not marked done or cancelled.</p>${toClose.map(s => sessionRow(s)).join("")}`;
-    h += `${hd("cal", "Coming up", "var(--sky)", "h2", "sh")}${next.length ? next.map(s => sessionRow(s)).join("") : `<p class="mute">Nothing else scheduled.</p>`}`;
+    h += `<div class="row shrow">${hd("cal", "Coming up", "var(--sky)", "h2", "sh")}<a class="lnk" href="#/cal">${ico("cal")}Calendar</a></div>${next.length ? next.map(s => sessionRow(s)).join("") : `<p class="mute">Nothing else scheduled.</p>`}`;
     if (!myGroups().length) h += empty("You have no grid yet.", progs.filter(x => roleIn(x.id) === "coach").length ? `<a class="btn go" href="#/groups">${ico("plus")}Create your team</a>` : "");
   }
   const led = progs.filter(x => isDriver(x.id) && progStatus(x) !== "past"); // finished ones live on the Programmes page
@@ -382,7 +382,7 @@ function trackPanel(pr, folded, open) {
   const todayAll = DB.sessions.filter(s => s.date === t && gs.some(g => g.id === s.group_id)).sort((a, b) => a.start_time.localeCompare(b.start_time));
   const top = hd("flag", esc(pr.name), "var(--grape)");
   const bar = `<div class="rbar"><label class="kindsel">${ico("cal")}<span class="sr">Show</span><select data-home="range" aria-label="Period">${Object.entries({ week: "This week", month: "This month", all: "Whole programme" }).map(([k, v]) => `<option value="${k}"${k === RANGE ? " selected" : ""}>${v}</option>`).join("")}</select></label>
-    <a class="lnk tman" href="#/p/${pr.id}">${ico("edit")}Manage</a></div>`;
+    <span class="tlinks"><a class="lnk tcal" href="#/cal/p-${pr.id}">${ico("cal")}Calendar</a><a class="lnk tman" href="#/p/${pr.id}">${ico("edit")}Manage</a></span></div>`;
   return `${folded ? `<details class="panel track tfold" ${open ? "open" : ""}><summary>${top}<span class="chev">${ico("down")}</span></summary>` : `<section class="panel track"><div class="row">${top}</div>`}
     ${bar}
     <div class="kpis"><div class="kpi"><b>${sum("done")}<small>/${sum("due")}</small></b><span>sessions done</span></div>
@@ -397,13 +397,13 @@ function trackPanel(pr, folded, open) {
 
 function groupsScreen() {
   const progs = myPrograms();
-  let h = `<div class="row">${hd("users", "Grids", "var(--pitch)", "h1")}${isAdmin() || myPrograms(true).length > 1 ? `<a class="btn" href="#/progs">${ico("flag")}Programmes</a>` : ""}</div>`;
+  let h = `<div class="row">${hd("users", "Grids", "var(--pitch)", "h1")}<span class="hbtns"><a class="btn" href="#/cal">${ico("cal")}Calendar</a>${isAdmin() || myPrograms(true).length > 1 ? `<a class="btn" href="#/progs">${ico("flag")}Programmes</a>` : ""}</span></div>`;
   if (!progs.length) h += empty(isAdmin() ? "Create a programme first." : `You are not in a programme yet. Ask your driver or admin to invite ${esc(ME.email)}.`);
   for (const pr of progs) {
     const role = roleIn(pr.id), gs = DB.groups.filter(g => g.program_id === pr.id && (isDriver(pr.id) || iCoach(g.id)));
     const lg = detailsOf(pr).logo;
     h += `<section class="prog"><div class="row"><div class="hd">${lg ? `<img class="plogo xs" data-file="${esc(lg.path)}" alt="">` : ""}<div><h2>${esc(pr.name)}</h2><p class="mute small">${ROLE[role]}${pr.start_date ? ` · ${esc(niceY(pr.start_date))} – ${esc(niceY(pr.end_date))}` : ""}</p></div></div>
-      ${addMenu([["newGroup", "+ New grid"], [`#/p/${pr.id}`, isDriver(pr.id) ? "✎ Manage programme" : "Programme details"]], { pid: pr.id }, `Add to ${pr.name}`)}</div>
+      ${addMenu([["newGroup", "+ New grid"], isDriver(pr.id) && [`#/cal/p-${pr.id}`, "Programme calendar"], [`#/p/${pr.id}`, isDriver(pr.id) ? "✎ Manage programme" : "Programme details"]], { pid: pr.id }, `Add to ${pr.name}`)}</div>
       <div class="gcards">${gs.map(gcard).join("") || `<p class="mute">No grids yet.</p>`}</div></section>`;
   }
   view.innerHTML = h;
@@ -549,7 +549,7 @@ function programScreen(pid, tab = "overview") {
   const count = { grids: gs.length, people: members.length + (drv ? inv.length : 0), roles: roles.filter(r => !r.done).length };
   let h = `${back("#/progs", "Programmes")}<div class="phead${accCls(pr)}"${accentVars(pr)}>${d.logo ? `<img class="plogo sm" data-file="${esc(d.logo.path)}" alt="${esc(pr.name)} logo">` : `<span class="plogo sm none">${ico("flag")}</span>`}
     <div class="grow"><p class="badges">${(roleIn(pid) || "none") !== myRole() ? roleBadge(roleIn(pid) || "none", "sm") : ""}${statusTag(pr)}</p><h1>${esc(pr.name)}</h1>
-    <p class="small">${ico("cal")} ${pr.start_date ? `${esc(niceY(pr.start_date))} – ${esc(niceY(pr.end_date))}` : "No dates set"}</p>${d.schedule ? `<p class="small">${ico("clock")} ${esc(d.schedule)}</p>` : ""}</div>
+    <p class="small">${ico("cal")} ${pr.start_date ? `${esc(niceY(pr.start_date))} – ${esc(niceY(pr.end_date))}` : "No dates set"}${drv && !pr.archived ? ` · <a class="calk" href="#/cal/p-${pid}">Calendar</a>` : ""}</p>${d.schedule ? `<p class="small">${ico("clock")} ${esc(d.schedule)}</p>` : ""}</div>
     ${drv ? `<button class="btn ib" data-act="editProgram" data-pid="${pid}" aria-label="Edit programme details">${ico("edit")}</button>` : ""}</div>${mapChip(d)}
     <nav class="seg3 seg4${accCls(pr)}"${accentVars(pr)}>${PTABS.map(([k, l, i]) => `<a href="#/p/${pid}/${k}" aria-current="${tab === k}">${ico(i)}<span>${l}${count[k] ? ` <small>${count[k]}</small>` : ""}${k === "roles" && late ? `<i class="dot" title="${late} late"></i>` : ""}</span></a>`).join("")}</nav>`;
   if (pr.archived) h += `<div class="banner">${ico("file")}<p>This programme is archived: it is hidden from Home, Grids and Chat. Nothing was deleted.</p>${isAdmin() ? `<button class="btn sm" data-act="unarchive" data-pid="${pid}">${ico("refresh")}Restore</button>` : ""}</div>`;
@@ -2319,6 +2319,8 @@ document.addEventListener("change", async e => {
     else { const [a, k] = v.split("|"); A[a]({ dataset: { ...el.dataset, ...(k ? { k, v: k } : {}) } }); } return; }
   if (el.dataset.coach && el.value) { await A.assign({ dataset: { gid: el.dataset.coach, uid: el.value } }); return; }
   if (el.hasAttribute("data-libfix") && el.value) { const v = el.value; el.value = ""; A.fxLib({ dataset: { v } }); return; }
+  if (el.dataset.cal === "scope") { location.hash = `#/cal/${el.value}/${ROUTE[2] || "week"}/${ROUTE[3] || today()}`; return; }
+  if (el.dataset.cal === "jump" && el.value) { location.hash = `#/cal/${ROUTE[1]}/${ROUTE[2] || "week"}/${el.value}${ROUTE[4] ? "/" + ROUTE[4] : ""}`; return; }
   if (el.dataset.home === "range") { RANGE = el.value; render(); return; }
   if (el.dataset.sess === "kind") { await save("sessions", el.dataset.sid, { kind: el.value }); render(); return; }
   if (el.dataset.kid && el.value) { const v = el.value, d = { dataset: { sid: el.dataset.sid, pid: el.dataset.kid, k: v } }; el.value = ""; if (v === "note") A.pnote(d); else A.markKid(d); return; }
@@ -2341,9 +2343,144 @@ document.addEventListener("change", async e => {
 document.addEventListener("submit", e => { const f = e.target.closest("form[data-add]"); if (!f) return; e.preventDefault(); A.addWord(f); });
 $("#dlg").addEventListener("click", e => { if (e.target.id === "dlg") closeModal(); });
 
+// ================= calendar: my sessions, a whole programme or the whole organisation, by day, week, month or year =================
+// Everything lives in the address (#/cal/<whose>/<view>/<date>[/<grid>]) so back, links and refresh all just work.
+const CAL_COL = ["#1e9be0", "#f26b1d", "#16a34a", "#7c5cff", "#e0457b", "#d4900f", "#0f8f86", "#8b5e34"];
+const CAL_V = { day: "Day", week: "Week", month: "Month", year: "Year" };
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+function calScopes() {
+  const o = [];
+  if (myGroups().length || myRole() === "coach") o.push(["me", "My sessions"]);
+  myPrograms().filter(p => isDriver(p.id)).forEach(p => o.push([`p-${p.id}`, `${p.name} · whole programme`]));
+  if (isAdmin()) o.push(["all", "Whole organisation"]);
+  return o;
+}
+function calGroups(sc) {
+  const gs = sc === "me" ? myGroups() : sc === "all" ? DB.groups.filter(g => liveGroup(g.id)) : DB.groups.filter(g => g.program_id === sc.slice(2) && liveGroup(g.id));
+  const pn = g => (program(g.program_id) || {}).name || "";
+  return gs.slice().sort((a, b) => pn(a).localeCompare(pn(b)) || (a.name || "").localeCompare(b.name || ""));
+}
+function calRange(vw, d) {
+  if (vw === "day") return [d, d];
+  if (vw === "week") { const m = monday(d); return [m, addDays(m, 6)]; }
+  const x = pd(d);
+  if (vw === "month") return [ds(new Date(x.getFullYear(), x.getMonth(), 1)), ds(new Date(x.getFullYear(), x.getMonth() + 1, 0))];
+  return [`${x.getFullYear()}-01-01`, `${x.getFullYear()}-12-31`];
+}
+function calStep(vw, d, n) {
+  if (vw === "day") return addDays(d, n);
+  if (vw === "week") return addDays(d, 7 * n);
+  const x = pd(d);
+  return vw === "month" ? ds(new Date(x.getFullYear(), x.getMonth() + n, 1)) : `${x.getFullYear() + n}-01-01`;
+}
+function calTitle(vw, d, from, to) {
+  const x = pd(d), a = pd(from), b = pd(to);
+  if (vw === "day") return `${when(d) === "Today" ? "Today · " : ""}${DN[x.getDay()]} ${x.getDate()} ${MN[x.getMonth()]} ${x.getFullYear()}`;
+  if (vw === "week") return a.getMonth() === b.getMonth() ? `${a.getDate()} – ${b.getDate()} ${MN[b.getMonth()]} ${b.getFullYear()}` : `${a.getDate()} ${MN[a.getMonth()]} – ${b.getDate()} ${MN[b.getMonth()]} ${b.getFullYear()}`;
+  if (vw === "month") return `${MONTHS[x.getMonth()]} ${x.getFullYear()}`;
+  return String(x.getFullYear());
+}
+function calScreen(sc, vw, dt, gid) {
+  const scopes = calScopes();
+  if (!scopes.length) { view.innerHTML = hd("cal", "Calendar", "var(--sky)", "h1") + empty("You are not in a programme yet, so there is nothing on your calendar."); return; }
+  let saved = {}; try { saved = JSON.parse(localStorage.getItem("hub.cal." + ME.id) || "{}"); } catch {}
+  const has = k => scopes.some(s => s[0] === k);
+  const def = isAdmin() ? "all" : (scopes.find(s => s[0].startsWith("p-")) || scopes[0])[0];
+  sc = has(sc) ? sc : has(saved.sc) ? saved.sc : def;
+  vw = CAL_V[vw] ? vw : CAL_V[saved.vw] ? saved.vw : "week";
+  dt = /^\d{4}-\d{2}-\d{2}$/.test(dt || "") && !isNaN(pd(dt)) ? dt : today();
+  try { localStorage.setItem("hub.cal." + ME.id, JSON.stringify({ sc, vw })); } catch {}
+  const gs = calGroups(sc), col = {}; gs.forEach((g, i) => { col[g.id] = CAL_COL[i % CAL_COL.length]; });
+  if (gid && !col[gid]) gid = "";
+  const ids = new Set(gid ? [gid] : gs.map(g => g.id)), t = today();
+  const [from, to] = calRange(vw, dt);
+  const byTime = (a, b) => (a.date + (a.start_time || "")).localeCompare(b.date + (b.start_time || ""));
+  const ss = DB.sessions.filter(s => ids.has(s.group_id) && s.date >= from && s.date <= to).sort(byTime);
+  const on = d => ss.filter(s => s.date === d);
+  const url = (v = vw, d = dt, g = gid) => `#/cal/${sc}/${v}/${d}${g ? "/" + g : ""}`;
+  const who = s => sc === "me" ? "" : coachesOf(s.group_id).map(nameOf).join(", ") || "no coach yet";
+  const row = s => sessionRow(s, true, who(s)).replace('<a class="srow ', `<a style="--gc:${col[s.group_id]}" class="srow cal `);
+  const rows = (list, none) => list.length ? list.map(row).join("") : `<p class="calnone">${none}</p>`;
+  const dot = s => `<i class="${s.status}" style="--gc:${col[s.group_id]}"></i>`;
+  const cnt = k => ss.filter(s => s.status === k).length;
+  const sum = ss.length ? [`<b>${ss.length}</b> session${ss.length > 1 ? "s" : ""}`, cnt("done") && `${cnt("done")} done`, cnt("planned") && `${cnt("planned")} planned`, cnt("unplanned") && `${cnt("unplanned")} not planned`, cnt("cancelled") && `${cnt("cancelled")} cancelled`].filter(Boolean).join(" · ") : "No sessions";
+  const scopeName = (scopes.find(s => s[0] === sc) || [])[1];
+  let h = `<div class="row calhead">${hd("cal", "Calendar", "var(--sky)", "h1")}<button class="btn" data-act="calIcs" data-sc="${esc(sc)}" data-g="${esc(gid)}">${ico("upload")}Add to phone</button></div>
+    ${scopes.length > 1 ? `<label class="kindsel calwho">${ico("users")}<span class="sr">Whose calendar</span><select data-cal="scope" aria-label="Whose calendar">${scopes.map(([k, l]) => `<option value="${esc(k)}"${k === sc ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></label>` : `<p class="mute calwho1">${ico("user")} ${esc(scopeName)}</p>`}
+    <nav class="seg3 seg4 calv" aria-label="Calendar view">${Object.entries(CAL_V).map(([k, l]) => `<a href="${url(k)}" aria-current="${k === vw}">${l}</a>`).join("")}</nav>
+    <div class="calnav"><a class="btn ib" href="${url(vw, calStep(vw, dt, -1))}" aria-label="Earlier" data-cal-prev>${ico("prev")}</a>
+      <label class="caltitle"><b>${esc(calTitle(vw, dt, from, to))}</b><small>${t >= from && t <= to ? "Tap to pick a date" : `<span class="lnk">Pick a date</span>`}</small><input type="date" data-cal="jump" value="${dt}" aria-label="Go to a date"></label>
+      <a class="btn ib" href="${url(vw, calStep(vw, dt, 1))}" aria-label="Later" data-cal-next>${ico("next")}</a></div>
+    <div class="calsub"><p class="calsum">${sum}</p>${t >= from && t <= to ? "" : `<a class="btn sm" href="${url(vw, t)}">Today</a>`}</div>`;
+  if (gs.length > 1) h += `<div class="calkey" role="list" aria-label="Grids, tap one to show only it">${gid ? `<a role="listitem" class="ck all" href="${url(vw, dt, "")}">All grids</a>` : ""}${gs.map(g => `<a role="listitem" class="ck${gid === g.id ? " on" : ""}" style="--gc:${col[g.id]}" href="${url(vw, dt, gid === g.id ? "" : g.id)}" aria-pressed="${gid === g.id}"><i></i>${esc(g.name)}${sc === "all" ? `<small>${esc((program(g.program_id) || {}).name || "")}</small>` : ""}</a>`).join("")}</div>`;
+  else if (!gs.length) h += `<p class="mute">${sc === "me" ? "You have no grid yet, so no sessions." : "No grids yet."}</p>`;
+  let b = "";
+  if (vw === "day") b = rows(ss, "No sessions on this day.");
+  if (vw === "week") for (let i = 0; i < 7; i++) {
+    const d = addDays(from, i), x = pd(d), list = on(d);
+    b += `<h3 class="calday${d === t ? " today" : ""}"><a href="${url("day", d)}">${DN[x.getDay()]} ${x.getDate()} ${MN[x.getMonth()]}</a>${d === t ? "<span>Today</span>" : ""}</h3>${rows(list, "Free")}`;
+  }
+  if (vw === "month") {
+    let g = `<div class="mgrid" role="grid">${["M", "T", "W", "T", "F", "S", "S"].map(l => `<span class="mh" aria-hidden="true">${l}</span>`).join("")}`;
+    for (let d = monday(from); d <= to || pd(d).getDay() !== 1; d = addDays(d, 1)) {
+      const list = on(d), out = d < from || d > to;
+      if (out) { g += `<span class="mc out" aria-hidden="true"><b>${pd(d).getDate()}</b></span>`; continue; }
+      g += `<a class="mc${d === t ? " today" : ""}${d === dt ? " sel" : ""}" href="${url("month", d)}" aria-label="${esc(nice(d))}, ${list.length || "no"} session${list.length === 1 ? "" : "s"}"><b>${pd(d).getDate()}</b><span class="dots">${list.slice(0, 3).map(dot).join("")}${list.length > 3 ? `<em>+${list.length - 3}</em>` : ""}</span></a>`;
+    }
+    b = g + `</div><p class="ckey"><span><i class="planned"></i>planned or done</span><span><i class="unplanned"></i>not planned</span><span><i class="cancelled"></i>cancelled</span></p>`;
+    b += `<h3 class="calday${dt === t ? " today" : ""}"><a href="${url("day", dt)}">${esc(nice(dt))}</a>${dt === t ? "<span>Today</span>" : ""}</h3>${rows(on(dt), "No sessions on this day. Tap another day.")}`;
+  }
+  if (vw === "year") {
+    const y = pd(dt).getFullYear();
+    b = `<div class="ygrid">${MONTHS.map((m, mi) => {
+      const f = ds(new Date(y, mi, 1)), l = ds(new Date(y, mi + 1, 0)), n = ss.filter(s => s.date >= f && s.date <= l).length;
+      let c = "";
+      for (let d = monday(f); d <= l || pd(d).getDay() !== 1; d = addDays(d, 1)) { const k = d < f || d > l ? -1 : ss.filter(s => s.date === d && s.status !== "cancelled").length; c += `<i class="${k < 0 ? "o" : "h" + Math.min(k, 3)}${d === t ? " t" : ""}"></i>`; }
+      const go = t >= f && t <= l ? t : f;
+      return `<a class="ym${n ? "" : " none"}" href="${url("month", go)}" aria-label="${m} ${y}, ${n || "no"} session${n === 1 ? "" : "s"}"><b>${m.slice(0, 3)}</b><small>${n || "–"}</small><span class="yd" aria-hidden="true">${c}</span></a>`;
+    }).join("")}</div><p class="ckey"><span><i class="h1"></i>1 session</span><span><i class="h2"></i>2</span><span><i class="h3"></i>3 or more</span></p>`;
+  }
+  view.innerHTML = h + `<div id="calbody" class="calbody ${vw}">${b}</div>`;
+  // tap the title: open the phone's own date picker
+  $("[data-cal=jump]").addEventListener("click", e => { try { e.target.showPicker && e.target.showPicker(); } catch {} });
+  // swipe left or right anywhere on the calendar to move on or back
+  const body = $("#calbody"); let sx = null, sy = 0;
+  body.addEventListener("touchstart", e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+  body.addEventListener("touchend", e => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
+    if (Math.abs(dx) > 60 && Math.abs(dy) < 50) location.hash = url(vw, calStep(vw, dt, dx < 0 ? 1 : -1)); }, { passive: true });
+}
+// "Add to phone": a calendar file of what is coming up, which phones open straight into their calendar app
+A.calIcs = el => {
+  const sc = el.dataset.sc, gid = el.dataset.g, gs = calGroups(sc).filter(g => !gid || g.id === gid), ids = new Set(gs.map(g => g.id));
+  const up = DB.sessions.filter(s => ids.has(s.group_id) && s.date >= today() && s.status !== "cancelled").sort((a, b) => (a.date + (a.start_time || "")).localeCompare(b.date + (b.start_time || "")));
+  if (!up.length) { toast("Nothing coming up to add."); return; }
+  const tx = v => String(v || "").replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/([,;])/g, "\\$1");
+  const dtv = (d, tm) => d.replace(/-/g, "") + (tm ? "T" + tm.replace(":", "").padEnd(4, "0").slice(0, 4) + "00" : "");
+  const plus1 = tm => { const [hh, mm] = tm.split(":").map(Number); return `${String(Math.min(hh + 1, 23)).padStart(2, "0")}:${String(mm || 0).padStart(2, "0")}`; };
+  const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
+  const base = location.href.split("#")[0];
+  const name = sc === "me" ? "My sessions" : sc === "all" ? "Whole organisation" : (program(sc.slice(2)) || {}).name || "Programme";
+  const L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Khelum Huddle//Calendar//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", `X-WR-CALNAME:${tx("Khelum · " + name)}`];
+  up.forEach(s => {
+    const g = group(s.group_id) || {}, { n, of } = numberOf(s);
+    L.push("BEGIN:VEVENT", `UID:${s.id}@khelum-huddle`, `DTSTAMP:${stamp}`);
+    if (s.start_time) L.push(`DTSTART:${dtv(s.date, s.start_time)}`, `DTEND:${dtv(s.date, s.end_time || plus1(s.start_time))}`);
+    else L.push(`DTSTART;VALUE=DATE:${dtv(s.date)}`, `DTEND;VALUE=DATE:${dtv(addDays(s.date, 1))}`);
+    L.push(`SUMMARY:${tx(`${g.name || "Session"} · ${KINDS[s.kind] || "Session"}`)}`);
+    if (g.venue) L.push(`LOCATION:${tx(g.venue)}`);
+    L.push(`DESCRIPTION:${tx(`Session ${n} of ${of}. Open in Khelum Huddle: ${base}#/s/${s.id}`)}`, `URL:${base}#/s/${s.id}`, "END:VEVENT");
+  });
+  L.push("END:VCALENDAR");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([L.join("\r\n") + "\r\n"], { type: "text/calendar" }));
+  a.download = `khelum-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "calendar"}.ics`;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast(`${up.length} session${up.length > 1 ? "s" : ""} ready. Open the file to add them to your phone's calendar.`, 5000);
+};
+
 // ================= routing and start =================
 function setNav() {
-  const tab = { home: "home", groups: "groups", p: "groups", g: "groups", s: "groups", progs: "groups", plan: "groups", ai: "groups", fix: ROUTE[1] === "lib" ? "lib" : "groups", guide: "lib", pl: "groups", lib: "lib", chat: "chat", me: "me" }[ROUTE[0]] || "home";
+  const tab = { home: "home", groups: "groups", p: "groups", g: "groups", s: "groups", progs: "groups", plan: "groups", ai: "groups", fix: ROUTE[1] === "lib" ? "lib" : "groups", guide: "lib", pl: "groups", lib: "lib", chat: "chat", me: "me", cal: "home" }[ROUTE[0]] || "home";
   $$("#tabs a").forEach(a => a.setAttribute("aria-current", a.dataset.tab === tab ? "page" : "false"));
 }
 function render() {
@@ -2357,7 +2494,7 @@ function render() {
   setNav(); syncPill(); syncWho();
   const [r, a, b] = ROUTE, y = window.scrollY, same = render.last === location.hash;
   if (!same && render.last != null) closeModal(); // a sheet never outlives the page it was opened on
-  ({ home: homeScreen, groups: groupsScreen, p: () => programScreen(a, b), progs: programsScreen, g: () => groupScreen(a, b), s: () => sessionScreen(a), plan: () => planScreen(a, b), ai: () => aiScreen(a), fix: () => fixScreen(a, b), guide: guideScreen, pl: () => playerScreen(a), lib: libraryScreen, chat: () => a ? chatScreen(a) : chatListScreen(), me: meScreen }[r] || homeScreen)();
+  ({ home: homeScreen, groups: groupsScreen, p: () => programScreen(a, b), progs: programsScreen, g: () => groupScreen(a, b), s: () => sessionScreen(a), plan: () => planScreen(a, b), ai: () => aiScreen(a), fix: () => fixScreen(a, b), guide: guideScreen, pl: () => playerScreen(a), lib: libraryScreen, chat: () => a ? chatScreen(a) : chatListScreen(), me: meScreen, cal: () => calScreen(a, b, ROUTE[3], ROUTE[4]) }[r] || homeScreen)();
   fillFiles(view); drawBadges();
   if (same) window.scrollTo(0, y); else if (r === "s" && b === "att" && $("#att")) $("#att").scrollIntoView(); else window.scrollTo(0, 0);
   render.last = location.hash;
