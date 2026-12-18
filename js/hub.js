@@ -353,13 +353,15 @@ function homeScreen() {
     const all = myPrograms(true), n = k => all.filter(x => progStatus(x) === k).length;
     h += `<a class="pstrip" href="#/progs">${ico("flag")}<b>Programmes</b>${["running", "upcoming", "past", "archived"].filter(n).map(k => `<span style="--c:${PSTAT[k][1]}">${n(k)} ${PSTAT[k][0].toLowerCase()}</span>`).join("") || `<span style="--c:var(--mute)">none yet</span>`}<span class="chev">›</span></a>`;
   }
+  h += glance(homeSessions().filter(s => s.date === t && s.status !== "cancelled").length, toClose.length, careList().length, unreadTotal(), myRoles0().length);
   if (nx) h += nextCard(nx) + `<p class="remind">${ico("bulb")}<span><b>Coach reminder:</b> ${esc(dayPick(CC.coach.during))}</span></p>`;
+  h += weekStrip();
   h += careSection();
-  const myRoles = (DB.program_roles || []).filter(r => r.user_id === ME.id && !r.done).sort((a, b) => (a.due || "9").localeCompare(b.due || "9"));
-  if (myRoles.length) h += `${hd("flag", "My roles", "var(--berry)", "h2", "sh")}<ul class="plist roles card">${myRoles.map(r => roleRow(r, true)).join("")}</ul>`;
+  const myRoles = myRoles0();
+  if (myRoles.length) h += `<div id="h-roles">${hd("flag", "My roles", "var(--berry)", "h2", "sh")}</div><ul class="plist roles card">${myRoles.map(r => roleRow(r, true)).join("")}</ul>`;
   if (myGroups().length || !progs.some(x => isDriver(x.id))) {
     if (todays.length) h += `${hd("sun", "Today", "var(--amber)", "h2", "sh")}${todays.map(s => sessionRow(s)).join("")}`;
-    if (toClose.length) h += `${hd("check", "To finish", "var(--cone)", "h2", "sh")}<p class="mute small">Past sessions not marked done or cancelled.</p>${toClose.map(s => sessionRow(s)).join("")}`;
+    if (toClose.length) h += `<div id="h-fin">${hd("check", "To finish", "var(--cone)", "h2", "sh")}</div><p class="mute small">Past sessions not marked done or cancelled.</p>${toClose.map(s => sessionRow(s)).join("")}`;
     h += `<div class="row shrow">${hd("cal", "Coming up", "var(--sky)", "h2", "sh")}<a class="lnk" href="#/cal">${ico("cal")}Calendar</a></div>${next.length ? next.map(s => sessionRow(s)).join("") : `<p class="mute">Nothing else scheduled.</p>`}`;
     if (!myGroups().length) h += empty("You have no grid yet.", progs.filter(x => roleIn(x.id) === "coach").length ? `<a class="btn go" href="#/groups">${ico("plus")}Create your team</a>` : "");
   }
@@ -368,6 +370,30 @@ function homeScreen() {
   view.innerHTML = h;
 }
 
+const myRoles0 = () => (DB.program_roles || []).filter(r => r.user_id === ME.id && !r.done).sort((a, b) => (a.due || "9").localeCompare(b.due || "9"));
+// one line under "Hello": what needs you today, each a tap away; nothing to show means a calm "All clear"
+function glance(today_, fin, care, unread, roles) {
+  const c = [today_ && [`#/cal/${homeScope()}/day/${today()}`, "sun", "var(--amber)", `${today_} today`],
+    fin && ["homeJump|h-fin", "check", "var(--cone)", `${fin} to finish`],
+    care && ["homeJump|h-care", "heart", "var(--berry)", `${care} to check on`],
+    roles && ["homeJump|h-roles", "flag", "var(--grape)", `${roles} role${roles > 1 ? "s" : ""}`],
+    unread && ["#/chat", "chat", "var(--sky)", `${unread} unread`]].filter(Boolean);
+  return `<nav class="glance" aria-label="At a glance">${c.length ? c.map(([v, i, col, l]) => v[0] === "#" ? `<a class="gl" href="${v}" style="--c:${col}">${ico(i)}${l}</a>` : `<button class="gl" data-act="${v.split("|")[0]}" data-k="${v.split("|")[1]}" style="--c:${col}">${ico(i)}${l}</button>`).join("") : `<span class="gl calm" style="--c:var(--pitch)">${ico("check")}All clear</span>`}</nav>`;
+}
+// whose week to show on Home: your own grids, else the programme you drive, else the organisation
+const homeScope = () => { if (myGroups().length) return "me"; const d = myPrograms().find(p => isDriver(p.id)); return isAdmin() ? "all" : d ? `p-${d.id}` : "me"; };
+const homeSessions = () => { const sc = homeScope(), ok = sc === "me" ? s => iCoach(s.group_id) : sc === "all" ? () => true : s => (group(s.group_id) || {}).program_id === sc.slice(2); return DB.sessions.filter(s => liveGroup(s.group_id) && ok(s)); };
+function weekStrip() {
+  const sc = homeScope(), t = today(), m = monday(t);
+  const ss = homeSessions().filter(s => s.date >= m && s.date <= addDays(m, 6));
+  if (!ss.length && sc === "me" && !myGroups().length) return "";
+  let cells = "";
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(m, i), x = pd(d), list = ss.filter(s => s.date === d);
+    cells += `<a class="wd${d === t ? " today" : ""}${d < t ? " past" : ""}" href="#/cal/${sc}/day/${d}" aria-label="${esc(nice(d))}, ${list.length || "no"} session${list.length === 1 ? "" : "s"}"><small>${DN[x.getDay()][0]}</small><b>${x.getDate()}</b><span class="dots">${list.slice(0, 3).map(s => `<i class="${s.status}"></i>`).join("")}${list.length > 3 ? `<em>+${list.length - 3}</em>` : ""}</span></a>`;
+  }
+  return `<section class="wstrip" aria-label="This week"><div class="row"><h2 class="sh3">This week · ${(n => `${n} session${n === 1 ? "" : "s"}`)(ss.filter(s => s.status !== "cancelled").length)}</h2><a class="lnk" href="#/cal/${sc}/week/${t}">${ico("cal")}Calendar</a></div><div class="wdays">${cells}</div></section>`;
+}
 let RANGE = "week";
 function trackPanel(pr, folded, open) {
   const t = today(), gs = DB.groups.filter(g => g.program_id === pr.id);
@@ -2025,7 +2051,7 @@ function marksPanel(p, ed) {
 }
 function careSection() {
   const list = careList(); if (!list.length) return "";
-  return `${hd("heart", "Check on", "var(--berry)", "h2", "sh")}${list.map(({ p, c }) => `<a class="srow carerow ${c.need}" href="#/pl/${p.id}"><span class="mkb">${ico("moon")}</span><span class="what"><b>${esc(p.full_name)}</b><small>${esc((group(p.group_id) || {}).name || "")} · ${c.need === "parents" ? c.moons : c.sinceAny} moons · ${esc(CARE[c.need].short)}</small></span><span class="chev">›</span></a>`).join("")}`;
+  return `<div id="h-care">${hd("heart", "Check on", "var(--berry)", "h2", "sh")}</div>${list.map(({ p, c }) => `<a class="srow carerow ${c.need}" href="#/pl/${p.id}"><span class="mkb">${ico("moon")}</span><span class="what"><b>${esc(p.full_name)}</b><small>${esc((group(p.group_id) || {}).name || "")} · ${c.need === "parents" ? c.moons : c.sinceAny} moons · ${esc(CARE[c.need].short)}</small></span><span class="chev">›</span></a>`).join("")}`;
 }
 // today's stars for the huddle: never moons
 const starsToday = sid => (DB.player_marks || []).filter(m => m.session_id === sid && m.kind === "star").map(m => ({ m, p: DB.players.find(x => x.id === m.player_id) })).filter(x => x.p);
@@ -2145,6 +2171,7 @@ function meStats(r) {
 }
 // the Me screen's sheets
 const PA_ME = {
+  homeJump(el) { const t = $("#" + el.dataset.k); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); },
   meSaved() { Object.assign(LQ, { saved: true, mine: false }); libKeep(); go("#/lib"); },
   async meUpdate() {
     const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration().catch(() => null);
