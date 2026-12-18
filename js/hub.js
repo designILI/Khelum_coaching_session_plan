@@ -2103,6 +2103,12 @@ function meScreen() {
       <button class="ib sm meedit" data-act="meEdit" aria-label="Edit name and phone">${ico("edit")}</button>
       <p class="meinfo">${r === "none" ? "Ask your driver or admin to add your email." : esc(ROLE_INFO[r])}</p>
       ${r !== "admin" && progs.length > 1 ? `<ul class="meprogs">${progs.map(pr => `<li>${roleBadge(roleIn(pr.id), "sm")}<a href="#/p/${pr.id}">${esc(pr.name)}</a></li>`).join("")}</ul>` : ""}</section>
+    ${meStats(r)}
+    <nav class="meshort" aria-label="Shortcuts">
+      <a href="#/cal"><i class="sic" style="--c:var(--sky)">${ico("cal")}</i>${r === "coach" || r === "none" ? "My calendar" : "Calendar"}</a>
+      <button data-act="meSaved"><i class="sic" style="--c:var(--amber)">${ico("star")}</i>Saved drills${savedIds().filter(id => act(id)).length ? `<small>${savedIds().filter(id => act(id)).length}</small>` : ""}</button>
+      <a href="#/groups"><i class="sic" style="--c:var(--pitch)">${ico("users")}</i>${r === "coach" ? "My grids" : "Grids"}</a>
+      <a href="#/chat"><i class="sic" style="--c:var(--berry)">${ico("chat")}</i>Chat${unreadTotal() ? `<small class="un">${unreadTotal()}</small>` : ""}</a></nav>
     <h2 class="sh3 seth">Settings</h2>
     <div class="fxsel setlist">
       <label class="fxrow"><span><i class="sic" style="--c:var(--sky)">${ico("moon")}</i>Look</span><select data-look aria-label="Look">${opts(LOOK, look)}</select></label>
@@ -2113,14 +2119,42 @@ function meScreen() {
     <div class="fxsel setlist">
       ${row("meShare", "share", "var(--sky)", "Share Khelum Huddle", "QR and link")}
       ${row("meGuide", "bulb", "var(--pitch)", "Session guide")}
+      ${row("meUpdate", "refresh", "var(--grape)", "Check for update", `<span id="appver">…</span>`)}
       ${API.mode === "demo" ? row("resetDemo", "refresh", "var(--danger)", "Reset demo data", "This device") : ""}
     </div>
     <button class="btn meout" data-act="signOut">${ico("out")}${API.mode === "demo" ? "Switch person" : "Sign out"}</button>
     ${API.mode === "demo" ? `<p class="setnote center">Demo mode: everything is saved on this device only.</p>` : ""}
     <footer class="foot">${partners()}<p>Khelum Huddle</p></footer>`;
+  appVersion().then(v => { const el = $("#appver"); if (el) el.textContent = v ? "Version " + v : "This phone"; });
+}
+// which version this phone runs: the number in sw.js (v55 and so on)
+async function appVersion() { try { const t = await (await fetch("sw.js", { cache: "no-store" })).text(); const m = /khelum-huddle-v(\d+)/.exec(t); return m ? m[1] : ""; } catch { return ""; } }
+// this month in three numbers: your own sessions as a coach, your programmes as a driver or admin
+function meStats(r) {
+  if (r === "none") return "";
+  const t = today(), from = t.slice(0, 8) + "01", wk = addDays(t, 7);
+  const mine = r === "coach" ? s => iCoach(s.group_id) : s => { const g = group(s.group_id); return g && isDriver(g.program_id); };
+  const ss = DB.sessions.filter(s => liveGroup(s.group_id) && mine(s) && s.status !== "cancelled");
+  const due = ss.filter(s => s.date >= from && s.date <= t), done = due.filter(s => s.status === "done");
+  const roll = done.reduce((a, s) => a + playersOf(s.group_id).length, 0), here = done.reduce((a, s) => a + present(s), 0);
+  const up = ss.filter(s => s.date >= t && s.date <= wk), ready = up.filter(hasPlan);
+  return `<section class="mestats" aria-label="This month"><h2 class="sh3 seth">${MONTHS[pd(t).getMonth()]} so far${r === "coach" ? "" : " · your programmes"}</h2><div class="kpis">
+    <a class="kpi" href="#/cal/${r === "coach" ? "me" : ""}"><b>${done.length}<small>/${due.length}</small></b><span>sessions done</span></a>
+    <a class="kpi" href="#/groups"><b>${roll ? Math.round(100 * here / roll) + "%" : "–"}</b><span>attendance</span></a>
+    <a class="kpi" href="#/cal/${r === "coach" ? "me/week" : ""}"><b>${ready.length}<small>/${up.length}</small></b><span>plans ready, next 7 days</span></a></div></section>`;
 }
 // the Me screen's sheets
 const PA_ME = {
+  meSaved() { Object.assign(LQ, { saved: true, mine: false }); libKeep(); go("#/lib"); },
+  async meUpdate() {
+    const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration().catch(() => null);
+    if (!reg) { toast("This copy updates itself each time it opens."); return; }
+    toast("Checking…");
+    let changed = false; const on = () => { changed = true; location.reload(); };
+    navigator.serviceWorker.addEventListener("controllerchange", on, { once: true });
+    try { await reg.update(); } catch {}
+    setTimeout(() => { if (!changed) { navigator.serviceWorker.removeEventListener("controllerchange", on); appVersion().then(v => toast(`You have the latest version${v ? " (v" + v + ")" : ""}.`)); } }, 4000);
+  },
   meEdit() {
     const p = myProfile();
     modal(`<form id="mf">${dhead("Your details", "Coaches in your programme see your name and phone.")}
