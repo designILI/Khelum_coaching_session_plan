@@ -427,13 +427,24 @@ function groupsScreen() {
   let h = `<div class="row">${hd("users", "Grids", "var(--pitch)", "h1")}<span class="hbtns"><a class="btn" href="#/cal">${ico("cal")}Calendar</a>${isAdmin() || myPrograms(true).length > 1 ? `<a class="btn" href="#/progs">${ico("flag")}Programmes</a>` : ""}</span></div>`;
   if (!progs.length) h += empty(isAdmin() ? "Create a programme first." : `You are not in a programme yet. Ask your driver or admin to invite ${esc(ME.email)}.`);
   for (const pr of progs) {
-    const role = roleIn(pr.id), gs = DB.groups.filter(g => g.program_id === pr.id && (isDriver(pr.id) || iCoach(g.id)));
+    const role = roleIn(pr.id), all = calGroups(`p-${pr.id}`).length ? calGroups(`p-${pr.id}`) : DB.groups.filter(g => g.program_id === pr.id);
+    const col = {}; all.forEach(g => { col[g.id] = gridColor(g); });
+    const gs = all.filter(g => isDriver(pr.id) || iCoach(g.id)), kids = gs.reduce((a, g) => a + playersOf(g.id).length, 0), noCoach = gs.filter(g => !coachesOf(g.id).length).length;
     const lg = detailsOf(pr).logo;
     h += `<section class="prog"><div class="row"><div class="hd">${lg ? `<img class="plogo xs" data-file="${esc(lg.path)}" alt="">` : ""}<div><h2>${esc(pr.name)}</h2><p class="mute small">${ROLE[role]}${pr.start_date ? ` · ${esc(niceY(pr.start_date))} – ${esc(niceY(pr.end_date))}` : ""}</p></div></div>
       ${addMenu([["newGroup", "+ New grid"], isDriver(pr.id) && [`#/cal/p-${pr.id}`, "Programme calendar"], [`#/p/${pr.id}`, isDriver(pr.id) ? "✎ Manage programme" : "Programme details"]], { pid: pr.id }, `Add to ${pr.name}`)}</div>
-      <div class="gcards">${gs.map(gcard).join("") || `<p class="mute">No grids yet.</p>`}</div></section>`;
+      ${gs.length ? `<p class="gsum"><b>${gs.length}</b> grid${gs.length > 1 ? "s" : ""} · <b>${kids}</b> players${noCoach ? ` · <span class="warn">${noCoach} without a coach</span>` : ""}</p>` : ""}
+      <div class="gcards">${gs.map(g => gcard(g, col[g.id])).join("") || `<p class="mute">No grids yet.</p>`}</div></section>`;
   }
+  const total = progs.reduce((a, pr) => a + DB.groups.filter(g => g.program_id === pr.id && (isDriver(pr.id) || iCoach(g.id))).length, 0);
+  if (total > 6) h = h.replace('</div>', `</div><input type="search" id="gq" class="lsearch" placeholder="Find a grid or coach" value="${esc(GQ)}" aria-label="Find a grid or coach"><p class="mute" id="gqn" hidden></p>`);
   view.innerHTML = h;
+  const q = $("#gq");
+  if (q) { const f = () => { GQ = q.value; const v = GQ.trim().toLowerCase(); let k = 0;
+      $$(".gcard").forEach(c => { const on = !v || c.textContent.toLowerCase().includes(v); c.hidden = !on; if (on) k++; });
+      $$(".prog").forEach(p => { p.hidden = !!v && !$$(".gcard", p).some(c => !c.hidden); });
+      const nn = $("#gqn"); nn.hidden = !v; nn.textContent = k ? `${k} grid${k > 1 ? "s" : ""} found` : "No grid matches."; };
+    q.addEventListener("input", f); if (GQ) f(); }
 }
 // one small "Add" pill that opens a short list, instead of a row of buttons.
 // Each option is [value, label]; a value starting with # opens that page, otherwise it runs that action with the menu's data-*.
@@ -449,14 +460,22 @@ function moreMenu(opts, data, label) {
   return `<label class="mkmenu more">${ico("more")}<select data-menu${menuData(data)} aria-label="${esc(label)}"><option value="" selected>${esc(label)}</option>${menuOpts(opts)}</select></label>`;
 }
 const callOpts = (name, email, phone) => [phone && [`tel:${phone.replace(/\s+/g, "")}`, `Call ${esc(name)}`], email && [`mailto:${email}`, `Email ${esc(name)}`]];
-function gcard(g) {
-  const n = playersOf(g.id).length, nx = sessionsOf(g.id).find(s => s.date >= today() && s.status !== "cancelled");
-  return `<a class="gcard" href="#/g/${g.id}"><h3>${esc(g.name)}</h3>
+// a grid at a glance: colour (the same as in the calendar), players, coach, attendance, and the next session with Plan and Attendance one tap away
+function gcard(g, col) {
+  const n = playersOf(g.id).length, ss = sessionsOf(g.id), t = today();
+  const nx = ss.find(s => s.date >= t && s.status !== "cancelled"), done = ss.filter(s => s.status === "done");
+  const att = done.length && n ? Math.round(100 * done.reduce((a, s) => a + present(s), 0) / (n * done.length)) : null;
+  const cs = coachesOf(g.id), plan = nx && hasPlan(nx);
+  const warn = !cs.length ? "No coach yet" : !nx ? "No session coming up" : "";
+  return `<div class="gcard g2" style="--gc:${col || "var(--pitch)"}"><a class="gmain" href="#/g/${g.id}"><h3>${esc(g.name)}</h3>
     <p>${gridTags(g)}</p>
-    <p class="mute small">${ico("users")} ${n}/${g.max_players} · ${ico("user")} ${coachesOf(g.id).map(nameOf).map(esc).join(", ") || "no coach yet"}</p>
-    <p class="small">${ico("cal")} ${nx ? `${esc(when(nx.date))} ${esc(nx.start_time)} · ${KINDS[nx.kind]}` : "No upcoming sessions"}</p></a>`;
+    <p class="gstat"><span>${ico("users")}${n}/${g.max_players}</span><span>${ico("user")}${cs.length ? cs.map(nameOf).map(x => esc(x.split(" ")[0])).join(", ") : `<em class="warn">none</em>`}</span>${att != null ? `<span class="gatt" title="Attendance so far">${att}%<i style="--w:${att}%"></i></span>` : ""}</p>
+    <p class="gnext">${nx ? `${ico("cal")}<b>${esc(when(nx.date))}${nx.start_time ? " " + esc(nx.start_time) : ""}</b> · ${KINDS[nx.kind]} <span class="st ${plan ? "planned" : "unplanned"}">${plan ? "Plan ready" : "No plan"}</span>` : `<span class="mute">${ico("cal")}No upcoming sessions</span>`}</p>
+    ${warn ? `<p class="gwarn">${ico("info")}${warn}</p>` : ""}</a>
+    ${nx && canEdit(g.id) ? `<div class="gacts"><a href="#/s/${nx.id}">${ico(plan ? "list" : "edit")}${plan ? "See plan" : "Plan it"}</a><a href="#/s/${nx.id}/att">${ico("present")}Attendance</a></div>` : ""}</div>`;
 }
 
+let GQ = "";
 function groupForm(g, pid) {
   g = g || { name: "", age_group: "", grade: "", gender: "mixed", max_players: 20, level: "beginner", venue: "" };
   return `<form id="gf">${dhead(g.id ? "Edit grid" : "New grid", esc(program(pid || g.program_id)?.name || ""))}
@@ -2493,6 +2512,8 @@ $("#dlg").addEventListener("click", e => { if (e.target.id === "dlg") closeModal
 // ================= calendar: my sessions, a whole programme or the whole organisation, by day, week, month or year =================
 // Everything lives in the address (#/cal/<whose>/<view>/<date>[/<grid>]) so back, links and refresh all just work.
 const CAL_COL = ["#1e9be0", "#f26b1d", "#16a34a", "#7c5cff", "#e0457b", "#d4900f", "#0f8f86", "#8b5e34"];
+// one colour per grid, the same in every calendar and on the Grids screen: its place among its programme's grids by name
+const gridColor = g => { const l = DB.groups.filter(x => x.program_id === g.program_id).sort((a, b) => (a.name || "").localeCompare(b.name || "") || a.id.localeCompare(b.id)); return CAL_COL[Math.max(0, l.findIndex(x => x.id === g.id)) % CAL_COL.length]; };
 const CAL_V = { day: "Day", week: "Week", month: "Month", year: "Year" };
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 function calScopes() {
@@ -2537,7 +2558,7 @@ function calScreen(sc, vw, dt, gid) {
   vw = CAL_V[vw] ? vw : CAL_V[saved.vw] ? saved.vw : "week";
   dt = /^\d{4}-\d{2}-\d{2}$/.test(dt || "") && !isNaN(pd(dt)) ? dt : today();
   try { localStorage.setItem("hub.cal." + ME.id, JSON.stringify({ sc, vw })); } catch {}
-  const gs = calGroups(sc), col = {}; gs.forEach((g, i) => { col[g.id] = CAL_COL[i % CAL_COL.length]; });
+  const gs = calGroups(sc), col = {}; gs.forEach(g => { col[g.id] = gridColor(g); });
   if (gid && !col[gid]) gid = "";
   const ids = new Set(gid ? [gid] : gs.map(g => g.id)), t = today();
   const [from, to] = calRange(vw, dt);

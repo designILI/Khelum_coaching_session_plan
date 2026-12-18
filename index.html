@@ -799,6 +799,19 @@ select.addsel{margin:8px 0 8px;text-overflow:ellipsis;white-space:nowrap;overflo
 .wd small{font-size:11px;font-weight:800;color:var(--mute)}.wd b{font-size:16px;width:28px;height:28px;display:grid;place-items:center;border-radius:50%}
 .wd.past{opacity:.6}.wd.today{background:color-mix(in srgb,var(--amber) 16%,transparent)}.wd.today b{background:var(--amber);color:var(--navy)}
 .wd .dots{min-height:8px}.wd .dots i{--gc:var(--navyInk)}
+/* Grids: colour stripe, attendance bar, next session with Plan and Attendance */
+.gcard[hidden],.prog[hidden],#gqn[hidden]{display:none!important}
+.gcard.g2{padding:0;display:flex;flex-direction:column;overflow:hidden;box-shadow:inset 0 5px 0 var(--gc),var(--sh)}
+.g2 .gmain{display:block;padding:16px 14px 10px;text-decoration:none;color:var(--ink);flex:1}
+.gstat{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:14px;color:var(--mute);font-weight:600}.gstat span{display:inline-flex;align-items:center;gap:4px}.gstat .i{width:15px;height:15px}
+.gatt{position:relative;padding-bottom:5px;color:var(--ink)}.gatt i{position:absolute;left:0;right:0;bottom:0;height:3px;border-radius:2px;background:color-mix(in srgb,var(--mute) 22%,transparent)}
+.gatt i::after{content:"";position:absolute;left:0;top:0;bottom:0;width:var(--w);border-radius:2px;background:var(--pitch)}
+.gnext{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:14.5px;margin-top:6px!important}.gnext .i{width:15px;height:15px;color:var(--sky)}.gnext .st{margin-left:auto;font-size:12px;padding:2px 8px}
+.gwarn{display:flex;align-items:center;gap:5px;font-size:13px;font-weight:700;color:var(--coneInk);margin-top:6px!important}.gwarn .i{width:15px;height:15px}
+.gacts{display:grid;grid-template-columns:1fr 1fr;border-top:1.5px solid var(--line)}
+.gacts a{display:flex;align-items:center;justify-content:center;gap:6px;padding:11px 6px;font-weight:700;font-size:14.5px;color:var(--navyInk);text-decoration:none}.gacts a+a{border-left:1.5px solid var(--line)}.gacts .i{width:17px;height:17px}
+.gacts a:active{background:var(--soft)}
+.gsum{margin:6px 0 0;color:var(--mute);font-size:14px}.gsum b{color:var(--ink)}
 </style>
 </head>
 <body data-auth="out">
