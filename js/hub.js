@@ -382,10 +382,10 @@ function glance(today_, fin, care, unread, roles) {
 }
 // whose week to show on Home: your own grids, else the programme you drive, else the organisation
 const homeScope = () => { if (myGroups().length) return "me"; const d = myPrograms().find(p => isDriver(p.id)); return isAdmin() ? "all" : d ? `p-${d.id}` : "me"; };
-const homeSessions = () => { const sc = homeScope(), ok = sc === "me" ? s => iCoach(s.group_id) : sc === "all" ? () => true : s => (group(s.group_id) || {}).program_id === sc.slice(2); return DB.sessions.filter(s => liveGroup(s.group_id) && ok(s)); };
-function weekStrip() {
-  const sc = homeScope(), t = today(), m = monday(t);
-  const ss = homeSessions().filter(s => s.date >= m && s.date <= addDays(m, 6));
+const homeSessions = (sc = homeScope()) => { const ok = sc === "me" ? s => iCoach(s.group_id) : sc === "all" ? () => true : s => (group(s.group_id) || {}).program_id === sc.slice(2); return DB.sessions.filter(s => liveGroup(s.group_id) && ok(s)); };
+function weekStrip(sc = homeScope()) {
+  const t = today(), m = monday(t);
+  const ss = homeSessions(sc).filter(s => s.date >= m && s.date <= addDays(m, 6));
   if (!ss.length && sc === "me" && !myGroups().length) return "";
   let cells = "";
   for (let i = 0; i < 7; i++) {
@@ -585,6 +585,25 @@ const contact = (email, phone) => phone || email ? `<span class="ct">${phone ? `
 const PTABS = [["overview", "Overview", "info"], ["grids", "Grids", "users"], ["people", "People", "user"], ["roles", "Roles", "flag"]];
 const mapChip = d => mapQuery(d) ? `<a class="mapchip" href="${esc(mapOpen(d, mapQuery(d)))}" target="_blank" rel="noopener">${ico("pin")}<span><b>${esc(d.venue || "Venue")}</b><small>Open in Google Maps</small></span>${ico("next")}</a>` : "";
 const fold = (icon, title, body, open, c = "var(--pitch)", extra = "") => `<details class="fold" style="--c:${c}" ${open ? "open" : ""}><summary><span class="badge">${ico(icon)}</span><b>${title}</b>${extra}<span class="chev">${ico("down")}</span></summary><div class="fb">${body}</div></details>`;
+// the programme in a few numbers: how far through it is, sessions done, attendance, plans ready, players
+function progGlance(pr, gs) {
+  const t = today(), ids = new Set(gs.map(g => g.id)), ss = DB.sessions.filter(s => ids.has(s.group_id) && s.status !== "cancelled");
+  const due = ss.filter(s => s.date <= t), done = due.filter(s => s.status === "done"), up = ss.filter(s => s.date >= t && s.date <= addDays(t, 7));
+  const roll = done.reduce((a, s) => a + playersOf(s.group_id).length, 0), here = done.reduce((a, s) => a + present(s), 0);
+  const kids = gs.reduce((a, g) => a + playersOf(g.id).length, 0), sc = isDriver(pr.id) ? `p-${pr.id}` : "me";
+  let span = "";
+  if (pr.start_date && pr.end_date) {
+    const days = Math.max(1, Math.round((pd(pr.end_date) - pd(pr.start_date)) / 864e5) + 1), gone = Math.min(days, Math.max(0, Math.round((pd(t) - pd(pr.start_date)) / 864e5) + 1));
+    const wk = Math.max(1, Math.ceil(gone / 7)), wks = Math.ceil(days / 7), left = days - gone;
+    span = t < pr.start_date ? `Starts ${esc(when(pr.start_date))} · ${wks} weeks` : t > pr.end_date ? `Finished ${esc(niceY(pr.end_date))}` : `Week ${wk} of ${wks} · ${left} day${left === 1 ? "" : "s"} left`;
+    span = `<div class="pspan"><p>${ico("flag")}${span}</p><div class="pbar"><i style="width:${Math.round(100 * gone / days)}%"></i></div></div>`;
+  }
+  return `<section class="panel pglance" aria-label="At a glance">${hd("target", "At a glance", "var(--sky)")}${span}
+    <div class="kpis k4"><a class="kpi" href="#/cal/${sc}/month/${t}"><b>${done.length}<small>/${due.length}</small></b><span>sessions done</span></a>
+      <div class="kpi"><b>${roll ? Math.round(100 * here / roll) + "%" : "–"}</b><span>attendance</span></div>
+      <a class="kpi" href="#/cal/${sc}/week/${t}"><b>${up.filter(hasPlan).length}<small>/${up.length}</small></b><span>plans ready, 7 days</span></a>
+      <a class="kpi" href="#/p/${pr.id}/grids"><b>${kids}</b><span>players in ${gs.length} grid${gs.length > 1 ? "s" : ""}</span></a></div></section>`;
+}
 function programScreen(pid, tab = "overview") {
   const pr = program(pid); if (!pr) return notFound();
   if (!PTABS.some(t => t[0] === tab)) tab = "overview";
@@ -595,7 +614,7 @@ function programScreen(pid, tab = "overview") {
   const count = { grids: gs.length, people: members.length + (drv ? inv.length : 0), roles: roles.filter(r => !r.done).length };
   let h = `${back("#/progs", "Programmes")}<div class="phead${accCls(pr)}"${accentVars(pr)}>${d.logo ? `<img class="plogo sm" data-file="${esc(d.logo.path)}" alt="${esc(pr.name)} logo">` : `<span class="plogo sm none">${ico("flag")}</span>`}
     <div class="grow"><p class="badges">${(roleIn(pid) || "none") !== myRole() ? roleBadge(roleIn(pid) || "none", "sm") : ""}${statusTag(pr)}</p><h1>${esc(pr.name)}</h1>
-    <p class="small">${ico("cal")} ${pr.start_date ? `${esc(niceY(pr.start_date))} – ${esc(niceY(pr.end_date))}` : "No dates set"}${drv && !pr.archived ? ` · <a class="calk" href="#/cal/p-${pid}">Calendar</a>` : ""}</p>${d.schedule ? `<p class="small">${ico("clock")} ${esc(d.schedule)}</p>` : ""}</div>
+    <p class="small">${ico("cal")} ${pr.start_date ? `${esc(niceY(pr.start_date))} – ${esc(niceY(pr.end_date))}` : "No dates set"}</p>${d.schedule ? `<p class="small">${ico("clock")} ${esc(d.schedule)}</p>` : ""}</div>
     ${drv ? `<button class="btn ib" data-act="editProgram" data-pid="${pid}" aria-label="Edit programme details">${ico("edit")}</button>` : ""}</div>${mapChip(d)}
     <nav class="seg3 seg4${accCls(pr)}"${accentVars(pr)}>${PTABS.map(([k, l, i]) => `<a href="#/p/${pid}/${k}" aria-current="${tab === k}">${ico(i)}<span>${l}${count[k] ? ` <small>${count[k]}</small>` : ""}${k === "roles" && late ? `<i class="dot" title="${late} late"></i>` : ""}</span></a>`).join("")}</nav>`;
   if (pr.archived) h += `<div class="banner">${ico("file")}<p>This programme is archived: it is hidden from Home, Grids and Chat. Nothing was deleted.</p>${isAdmin() ? `<button class="btn sm" data-act="unarchive" data-pid="${pid}">${ico("refresh")}Restore</button>` : ""}</div>`;
@@ -612,6 +631,7 @@ function programScreen(pid, tab = "overview") {
       if (left) h += `<section class="panel setup"><div class="row">${hd("list", "Set up", "var(--grape)")}<span class="mute small">${5 - left} of 5 done</span></div><div class="pbar"><i style="width:${(5 - left) * 20}%"></i></div>
         <ol class="steps5">${steps.map(([l, ic, ok, a], i) => `<li class="${ok ? "ok" : i === next ? "next" : ""}"><${a.startsWith("href") ? "a" : "button"} ${a}><span class="n">${ok ? ico("check") : i + 1}</span><span class="grow">${l}</span>${i === next ? `<b class="go">Start${ico("next")}</b>` : ""}</${a.startsWith("href") ? "a" : "button"}></li>`).join("")}</ol></section>`;
     }
+    if (!pr.archived && gs.length) h += progGlance(pr, gs) + (drv ? weekStrip(`p-${pid}`) : "");
     const mine = roles.filter(r => r.user_id === ME.id && !r.done);
     if (mine.length) h += `<section class="panel">${hd("flag", "My roles here", "var(--berry)")}<ul class="plist roles">${mine.map(r => roleRow(r, false)).join("")}</ul></section>`;
     if (pr.description) h += `<p class="about">${esc(pr.description)}</p>`;
@@ -622,7 +642,7 @@ function programScreen(pid, tab = "overview") {
     }).join("");
   } else if (tab === "grids") {
     const kids = DB.players.filter(x => gs.some(g => g.id === x.group_id) && x.active !== false).length;
-    h += `<div class="rbar"><p>${gs.length} ${gs.length === 1 ? "grid" : "grids"} · ${kids} players</p><button class="btn sm go" data-act="newGroup" data-pid="${pid}">${ico("plus")}New grid</button></div><div class="gcards">${gs.map(gcard).join("") || empty("No grids yet. A grid is a group of players with their coach, for example U10 girls.")}</div>`;
+    h += `<div class="rbar"><p>${gs.length} ${gs.length === 1 ? "grid" : "grids"} · ${kids} players</p><button class="btn sm go" data-act="newGroup" data-pid="${pid}">${ico("plus")}New grid</button></div><div class="gcards">${gs.map(g => gcard(g, gridColor(g))).join("") || empty("No grids yet. A grid is a group of players with their coach, for example U10 girls.")}</div>`;
   } else if (tab === "people") {
     const nD = members.filter(m => m.role === "driver").length, nC = members.length - nD;
     h += `<div class="rbar"><p>${nD} ${nD === 1 ? "driver" : "drivers"} · ${nC} ${nC === 1 ? "coach" : "coaches"}${drv && inv.length ? ` · ${inv.length} invited` : ""}</p>${drv ? addMenu([["invite", "Invite a person"], ["peopleCsv", "Upload a CSV list"]], { pid }, "Add people") : ""}</div>`;
