@@ -888,7 +888,10 @@ function groupScreen(gid, tab = "sessions") {
   const pq = $("#pq");
   if (pq) pq.addEventListener("input", () => { const v = pq.value.trim().toLowerCase(); $$("#plist > li").forEach(li => { li.hidden = !!v && !li.dataset.name.includes(v); }); });
 }
-let PSORT = "az";
+let PSORT = "az", ATTF = "all";
+// show all, only those here, or only those away; plus the name search
+function attFilter() { const v = ($("#aq") || {}).value; const q = (v || "").trim().toLowerCase();
+  $$("#alist > li").forEach(li => { const on = $("input", li).checked; li.hidden = (!!q && !li.dataset.name.includes(q)) || (ATTF === "here" && !on) || (ATTF === "away" && on); }); }
 
 function calendarForm(g) {
   const pr = program(g.program_id) || {}, ss = sessionsOf(g.id);
@@ -953,11 +956,16 @@ function sessionScreen(sid) {
 
   // attendance
   const here = ps.filter(x => att[x.id]).length;
+  // earlier sessions of this grid where attendance was taken: for "same as last time" and "missed the last two"
+  const taken = all.slice(0, Math.max(0, at)).filter(x => present(x) > 0).reverse(), lastAtt = taken[0];
+  const missed = x => ed && taken.length >= 2 && taken.slice(0, 2).every(t => !(t.attendance || {})[x.id]);
   h += `<section class="panel" id="att"><div class="row">${hd("present", "Attendance")}<span class="big">${here}<small>/${ps.length}</small></span></div>
     ${ps.length ? `${ed ? attBar(sid, here, ps.length) : ""}
-    <ul class="att">${ps.map(x => {
+    ${ed && !here && lastAtt ? `<button class="btn wide reuse" data-act="attSame" data-sid="${sid}" data-from="${lastAtt.id}">${ico("refresh")}Same as last time <small>(${present(lastAtt)} on ${esc(nice(lastAtt.date))})</small></button>` : ""}
+    ${ps.length > 6 ? `<div class="psbar">${ps.length > 8 ? `<input type="search" id="aq" placeholder="Find a player" aria-label="Find a player">` : ""}<div class="calkey" aria-label="Show players">${[["all", "All"], ["here", "Here"], ["away", "Away"]].map(([k, l]) => `<button type="button" class="ck${ATTF === k ? " on" : ""}" data-act="attF" data-k="${k}" aria-pressed="${ATTF === k}">${l}</button>`).join("")}</div></div>` : ""}
+    <ul class="att" id="alist">${ps.map(x => {
       const note = DB.player_notes.find(nt => nt.player_id === x.id && nt.date === s.date);
-      return `<li><label><input type="checkbox" data-act="mark" data-sid="${sid}" data-pid="${x.id}" ${att[x.id] ? "checked" : ""} ${ed ? "" : "disabled"}><span>${esc(x.full_name)}</span></label>
+      return `<li data-name="${esc(x.full_name.toLowerCase())}"><label><input type="checkbox" data-act="mark" data-sid="${sid}" data-pid="${x.id}" ${att[x.id] ? "checked" : ""} ${ed ? "" : "disabled"}><span>${esc(x.full_name)}</span>${missed(x) ? `<em class="miss" title="Away the last two times attendance was taken">Missed 2</em>` : ""}</label>
         ${ed ? (() => { const st = markOn(x.id, sid, "star"), mo = markOn(x.id, sid, "moon");
           return `${st || mo || note ? `<span class="mkon">${st ? `<span class="mk1 star" title="Star">${ico("star")}</span>` : ""}${mo ? `<span class="mk1 moon" title="Moon">${ico("moon")}</span>` : ""}${note ? `<span class="mk1 nt" title="${esc(note.note)}">${ico("edit")}</span>` : ""}</span>` : ""}
           <label class="mkmenu" title="Star, moon or note">${ico("more")}<select data-kid="${x.id}" data-sid="${sid}" aria-label="Star, moon or note for ${esc(x.full_name)}"><option value="" selected>${esc(x.full_name)}</option><option value="star">★ ${st ? "Star given: change" : "Give a star"}</option><option value="moon">☾ ${mo ? "Moon noted: change" : "Not their best day"}</option><option value="note">✎ ${note ? "Edit note" : "Add a note"}</option></select></label>`; })() : ""}</li>`;
@@ -973,7 +981,8 @@ function sessionScreen(sid) {
     ${ed ? `<div class="acts">${s.status === "done" || s.status === "cancelled" ? `<button class="btn" data-act="status" data-sid="${sid}" data-v="${hasPlan(s) ? "planned" : "unplanned"}">${ico("refresh")}${s.status === "done" ? "Reopen" : "Bring it back"}</button>` : `<button class="btn go wide" data-act="status" data-sid="${sid}" data-v="done">${ico("check")}Mark session done</button>`}</div>
     <p class="mute small center">Share, cancel or delete from ${ico("more")} at the top.</p>` : ""}</section>`;
   view.innerHTML = h;
-  fillFiles(view);
+  fillFiles(view); attFilter();
+  const aq = $("#aq"); if (aq) aq.addEventListener("input", attFilter);
   const ta = $("#snotes"); if (ta) ta.onchange = () => save("sessions", sid, { notes: ta.value });
 }
 const planOf = s => JSON.parse(JSON.stringify(s.plan || newPlan(s, false)));
@@ -2388,6 +2397,11 @@ const A = {
   async rmFile(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid), a = (s.attachments || []).slice(); a.splice(+el.dataset.i, 1); await save("sessions", s.id, { attachments: a }); render(); },
   async mark(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid), a = { ...(s.attendance || {}) }; if (el.checked) a[el.dataset.pid] = true; else delete a[el.dataset.pid]; await save("sessions", s.id, { attendance: a }); const n = present(DB.sessions.find(x => x.id === s.id)), all = playersOf(s.group_id).length, big = $(".big"), bar = $("#att .attbar");
     if (big) big.innerHTML = `${n}<small>/${all}</small>`; if (bar) bar.outerHTML = attBar(s.id, n, all); },
+  attF(el) { ATTF = el.dataset.k; $$('[data-act="attF"]').forEach(b => { b.classList.toggle("on", b.dataset.k === ATTF); b.setAttribute("aria-pressed", b.dataset.k === ATTF); }); attFilter(); },
+  async attSame(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid), f = DB.sessions.find(x => x.id === el.dataset.from); if (!s || !f) return;
+    const ids = new Set(playersOf(s.group_id).map(p => p.id)), was = s.attendance || {};
+    await save("sessions", s.id, { attendance: Object.fromEntries(Object.keys(f.attendance || {}).filter(k => ids.has(k) && f.attendance[k]).map(k => [k, true])) }); render();
+    undoToast("Ticked the same players as last time. Change anyone who's different.", async () => { await save("sessions", s.id, { attendance: was }); render(); }); },
   async allHere(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid); await save("sessions", s.id, { attendance: Object.fromEntries(playersOf(s.group_id).map(p => [p.id, true])) }); render(); toast("All marked here. Untick anyone who is missing."); },
   async noneHere(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid), was = s.attendance || {}; await save("sessions", s.id, { attendance: {} }); render(); undoToast("Attendance cleared", async () => { await save("sessions", s.id, { attendance: was }); render(); }); },
   pnote(el) {
