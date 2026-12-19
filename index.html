@@ -818,6 +818,13 @@ select.addsel{margin:8px 0 8px;text-overflow:ellipsis;white-space:nowrap;overflo
 /* grid page: colour, coaches, player sort and search */
 .ghead{border-left:5px solid var(--gc,transparent);padding-left:12px}.gcoach{display:flex;align-items:center;gap:5px;margin:4px 0 0;font-size:14px;font-weight:600;opacity:.9}.gcoach .i{width:15px;height:15px}
 .psbar{margin:4px 0 6px}.psbar input{margin-bottom:8px}#plist li[hidden]{display:none}
+/* session page: who and where, earlier/later, reuse plan */
+.swho{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0 0;font-size:14px;color:#dbe8f1}.swho a,.swho span{display:inline-flex;align-items:center;gap:5px;color:inherit}.swho a{text-decoration:underline;text-underline-offset:3px}.swho .i{width:15px;height:15px}
+.shead .cd{font-size:12.5px;font-weight:800;padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.16);color:#fff}.shead .cd.live{background:var(--pitch)}.shead .cd.soon{background:var(--amber);color:var(--navy)}
+.snav{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 2px}
+.snav a{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:14px;background:var(--panel);box-shadow:var(--sh);text-decoration:none;color:var(--ink);font-weight:700;font-size:14px}
+.snav a[data-snav=next]{justify-content:flex-end;text-align:right}.snav span{display:flex;flex-direction:column}.snav small{font-size:11.5px;color:var(--mute);font-weight:700;text-transform:uppercase;letter-spacing:.04em}.snav .i{width:18px;height:18px;color:var(--navyInk);flex:none}
+.btn.reuse{margin-top:12px;width:100%;justify-content:center;flex-wrap:wrap}.btn.reuse small{font-weight:600;color:var(--mute)}
 </style>
 </head>
 <body data-auth="out">

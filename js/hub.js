@@ -918,12 +918,17 @@ function sessionScreen(sid) {
     <div class="shead ${s.status} ${s.kind}${accCls(program(g.program_id))}"${accentVars(program(g.program_id))}><p class="mute small">${s.status === "cancelled" ? "Cancelled" : `Session ${n} of ${of}`} · ${esc(ageText(g))}${g.grade ? " · " + esc(g.grade) : ""} · ${GENDERS[g.gender] || ""}</p>
     <h1>${esc(nice(s.date))}${s.start_time ? ` · ${esc(s.start_time)}${s.end_time ? "–" + esc(s.end_time) : ""}` : ""}</h1>
     <div class="smeta">${ed ? `<label class="kindsel">${ico((KIND_ICO[s.kind] || KIND_ICO.training)[0])}<select data-sess="kind" data-sid="${sid}" aria-label="Type of session">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}" ${k === s.kind ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></label>` : `<span class="kindsel ro">${ico((KIND_ICO[s.kind] || KIND_ICO.training)[0])}${esc(KINDS[s.kind] || "")}</span>`}
-      <span class="st ${s.status}">${ico(STATUS_ICO[s.status])}${STATUS[s.status]}</span></div>
-    ${moreMenu([ed && ["editTime", "Change date or time"], ["sharePlan", "Share the plan"], ["#/g/" + g.id, `Back to ${esc(g.name || "the grid")}`],
+      <span class="st ${s.status}">${ico(STATUS_ICO[s.status])}${STATUS[s.status]}</span>${s.date >= today() && !["done", "cancelled"].includes(s.status) ? (([c, k]) => `<span class="cd ${k}">${esc(c)}</span>`)(countdown(s)) : ""}</div>
+    <p class="swho">${g.venue ? `<a href="${esc(mapDir([g.venue, detailsOf(program(g.program_id) || {}).venue].filter(Boolean).join(", ")))}" target="_blank" rel="noopener">${ico("pin")}${esc(g.venue)}</a>` : ""}<span>${ico("user")}${coachesOf(g.id).map(u => esc(nameOf(u).split(" ")[0])).join(", ") || "No coach yet"}</span></p>
+    ${moreMenu([ed && ["editTime", "Change date or time"], ["sharePlan", "Share the plan"], s.status !== "cancelled" && s.date >= today() && ["sesIcs", "Add to phone calendar"], ["#/g/" + g.id, `Back to ${esc(g.name || "the grid")}`],
       ed && (s.status === "cancelled" ? [`status|${hasPlan(s) ? "planned" : "unplanned"}`, "Bring the session back"] : s.status !== "done" && ["status|cancelled", "Cancel this session"]), ed && ["delSession", "Delete session"]], { sid }, "Session options")}</div>`;
 
+  // earlier and later sessions of this grid, one tap (or a swipe) away
+  const all = sessionsOf(g.id), at = all.findIndex(x => x.id === sid), prv = all[at - 1], nxt = all[at + 1];
+  h += `<nav class="snav" aria-label="Other sessions">${prv ? `<a href="#/s/${prv.id}" data-snav="prev">${ico("prev")}<span><small>Earlier</small>${esc(nice(prv.date))}</span></a>` : "<span></span>"}${nxt ? `<a href="#/s/${nxt.id}" data-snav="next"><span><small>Later</small>${esc(nice(nxt.date))}</span>${ico("next")}</a>` : "<span></span>"}</nav>`;
   // plan: the coach chooses how to build it; the plan itself is edited in the step-by-step planner
   const has = !!(p && hasActs(p));
+  const lastPlan = all.slice(0, Math.max(0, at)).reverse().find(x => x.plan && hasActs(x.plan));
   // where the coach is in this session, and the next thing to do
   if (ed && s.status !== "cancelled") {
     const steps = [["plan", "Plan", "list", hasPlan(s)], ["att", "Attendance", "present", present(s) > 0], ["fin", "Done", "check", s.status === "done"]];
@@ -936,7 +941,8 @@ function sessionScreen(sid) {
       <p class="or">or</p><div class="tiles three mini">
         <a class="tile" style="--c:var(--grape)" href="#/ai/${sid}"><span class="badge">${ico("spark")}</span><b>Helper</b></a>
         <button class="tile" style="--c:var(--pitch)" data-act="pNew" data-sid="${sid}"><span class="badge">${ico("list")}</span><b>Step by step</b></button>
-        <label class="tile" style="--c:var(--sky)"><input type="file" class="sr" accept="image/*,application/pdf" multiple data-act="planFiles" data-sid="${sid}"><span class="badge">${ico("camera")}</span><b>Photo</b></label></div>` : `<p class="mute">No plan yet.</p>`;
+        <label class="tile" style="--c:var(--sky)"><input type="file" class="sr" accept="image/*,application/pdf" multiple data-act="planFiles" data-sid="${sid}"><span class="badge">${ico("camera")}</span><b>Photo</b></label></div>
+      ${lastPlan ? `<button class="btn wide reuse" data-act="reusePlan" data-sid="${sid}" data-from="${lastPlan.id}">${ico("refresh")}Use last session's plan <small>(${esc(nice(lastPlan.date))} · ${planMinutes(lastPlan.plan)} min)</small></button>` : ""}` : `<p class="mute">No plan yet.</p>`;
   } else {
     h += planView(p) + (ed ? `<div class="rbar mt"><button class="btn go" data-act="pEdit" data-sid="${sid}">${ico("edit")}Edit plan</button>${addMenu([[`#/fix/${sid}/area`, "Fix a problem"], [`#/ai/${sid}`, "Ask the helper"]], { sid }, "Other ways to plan", "spark", "More ways", "alt")}</div>` : "");
   }
@@ -2221,6 +2227,9 @@ function meStats(r) {
 }
 // the Me screen's sheets
 const PA_ME = {
+  async reusePlan(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid), f = DB.sessions.find(x => x.id === el.dataset.from); if (!s || !f || !f.plan) return;
+    await save("sessions", s.id, { plan: JSON.parse(JSON.stringify(f.plan)), ...(s.status === "unplanned" ? { status: "planned" } : {}) }); render();
+    undoToast("Plan copied. Edit it to fit today.", async () => { await save("sessions", s.id, { plan: s.plan || null, status: s.status }); render(); }); },
   pSort(el) { PSORT = el.dataset.k; render(); },
   homeJump(el) { const t = $("#" + el.dataset.k); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); },
   meSaved() { Object.assign(LQ, { saved: true, mine: false }); libKeep(); go("#/lib"); },
@@ -2654,12 +2663,18 @@ A.calIcs = el => {
   const sc = el.dataset.sc, gid = el.dataset.g, gs = calGroups(sc).filter(g => !gid || g.id === gid), ids = new Set(gs.map(g => g.id));
   const up = DB.sessions.filter(s => ids.has(s.group_id) && s.date >= today() && s.status !== "cancelled").sort((a, b) => (a.date + (a.start_time || "")).localeCompare(b.date + (b.start_time || "")));
   if (!up.length) { toast("Nothing coming up to add."); return; }
+  const name = sc === "me" ? "My sessions" : sc === "all" ? "Whole organisation" : (program(sc.slice(2)) || {}).name || "Programme";
+  downloadIcs(up, name);
+  toast(`${up.length} session${up.length > 1 ? "s" : ""} ready. Open the file to add them to your phone's calendar.`, 5000);
+};
+// one session, from its ⋯ menu
+A.sesIcs = el => { const s = DB.sessions.find(x => x.id === el.dataset.sid); if (!s) return; const g = group(s.group_id) || {}; downloadIcs([s], `${g.name || "session"} ${s.date}`); toast("Open the file to add this session to your phone's calendar.", 5000); };
+function downloadIcs(up, name) {
   const tx = v => String(v || "").replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/([,;])/g, "\\$1");
   const dtv = (d, tm) => d.replace(/-/g, "") + (tm ? "T" + tm.replace(":", "").padEnd(4, "0").slice(0, 4) + "00" : "");
   const plus1 = tm => { const [hh, mm] = tm.split(":").map(Number); return `${String(Math.min(hh + 1, 23)).padStart(2, "0")}:${String(mm || 0).padStart(2, "0")}`; };
   const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
   const base = location.href.split("#")[0];
-  const name = sc === "me" ? "My sessions" : sc === "all" ? "Whole organisation" : (program(sc.slice(2)) || {}).name || "Programme";
   const L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Khelum Huddle//Calendar//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", `X-WR-CALNAME:${tx("Khelum · " + name)}`];
   up.forEach(s => {
     const g = group(s.group_id) || {}, { n, of } = numberOf(s);
@@ -2675,8 +2690,7 @@ A.calIcs = el => {
   a.href = URL.createObjectURL(new Blob([L.join("\r\n") + "\r\n"], { type: "text/calendar" }));
   a.download = `khelum-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "calendar"}.ics`;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  toast(`${up.length} session${up.length > 1 ? "s" : ""} ready. Open the file to add them to your phone's calendar.`, 5000);
-};
+}
 
 // ================= routing and start =================
 function setNav() {
@@ -2696,10 +2710,18 @@ function render() {
   if (!same && render.last != null) closeModal(); // a sheet never outlives the page it was opened on
   ({ home: homeScreen, groups: groupsScreen, p: () => programScreen(a, b), progs: programsScreen, g: () => groupScreen(a, b), s: () => sessionScreen(a), plan: () => planScreen(a, b), ai: () => aiScreen(a), fix: () => fixScreen(a, b), guide: guideScreen, pl: () => playerScreen(a), lib: libraryScreen, chat: () => a ? chatScreen(a) : chatListScreen(), me: meScreen, cal: () => calScreen(a, b, ROUTE[3], ROUTE[4]) }[r] || homeScreen)();
   fillFiles(view); drawBadges();
+  if (r === "s" && !b) swipeNav();
   if (same) window.scrollTo(0, y); else if (r === "s" && b === "att" && $("#att")) $("#att").scrollIntoView(); else window.scrollTo(0, 0);
   render.last = location.hash;
 }
 
+// on a session, swipe left for the later one and right for the earlier one (on the header, the Earlier/Later bar or the steps)
+function swipeNav() {
+  if (swipeNav.on) return; swipeNav.on = true; let sx = null, sy = 0;
+  view.addEventListener("touchstart", e => { sx = ROUTE[0] === "s" && !ROUTE[2] && e.target.closest(".shead,.snav,.flow") ? e.touches[0].clientX : null; sy = e.touches[0].clientY; }, { passive: true });
+  view.addEventListener("touchend", e => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
+    if (Math.abs(dx) > 70 && Math.abs(dy) < 50) { const a = $(`[data-snav="${dx < 0 ? "next" : "prev"}"]`); if (a) location.hash = a.getAttribute("href"); } }, { passive: true });
+}
 // the person's main role: admin, else driver of any programme, else grid coach
 const myRole = () => isAdmin() ? "admin" : DB.program_members.some(m => m.user_id === ME.id && m.role === "driver") ? "driver" : DB.program_members.some(m => m.user_id === ME.id) ? "coach" : "none";
 const roleBadge = (r, cls = "") => `<span class="rolebadge ${cls}" style="--c:${ROLE_LOOK[r][1]}">${ico(ROLE_LOOK[r][0])}${r === "none" ? "No role yet" : ROLE[r]}</span>`;
