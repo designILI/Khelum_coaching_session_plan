@@ -845,17 +845,22 @@ function groupScreen(gid, tab = "sessions") {
   const pr = program(g.program_id) || {}, ed = canEdit(gid);
   const n = playersOf(gid).length, drvG = isDriver(g.program_id);
   const gmore = moreMenu([ed && ["editGroup", "Edit grid details"], ["#/p/" + g.program_id, "Open the programme"], ["#/chat/" + g.program_id, "Programme chat"], drvG && ["delGroup", "Delete grid…"]], { gid }, `More for ${g.name}`);
-  let h = `${back("#/groups", pr.name || "Grids")}<div class="ghead"><div class="row0"><h1 class="grow">${esc(g.name)}</h1>${gmore}</div>
-    <p>${gridTags(g)} · ${n}/${g.max_players} players</p></div>
+  const cs0 = coachesOf(gid), calUrl = `#/cal/${iCoach(gid) ? "me" : `p-${g.program_id}`}/month/${today()}/${gid}`;
+  let h = `${back("#/groups", pr.name || "Grids")}<div class="ghead" style="--gc:${gridColor(g)}"><div class="row0"><h1 class="grow">${esc(g.name)}</h1>${gmore}</div>
+    <p>${gridTags(g)} · ${n}/${g.max_players} players</p><p class="gcoach">${ico("user")}${cs0.length ? cs0.map(u => esc(nameOf(u))).join(", ") : "No coach yet"}</p></div>
     <nav class="seg3">${[["sessions", "Sessions", "cal"], ["players", "Players", "users"], ["info", "Info", "info"]].map(([k, l, i]) => `<a href="#/g/${gid}/${k}" aria-current="${tab === k}">${ico(i)}${l}</a>`).join("")}</nav>`;
   if (tab === "players") {
-    const ps = playersOf(gid);
+    const done0 = sessionsOf(gid).filter(s => s.status === "done"), rate = p => done0.length ? done0.filter(s => (s.attendance || {})[p.id]).length / done0.length : 1;
+    const careN = p => { const c = careOf(p.id); return c ? (c.need ? 100 : 0) + c.moons : 0; };
+    const ps = playersOf(gid).slice().sort(PSORT === "att" ? (a, b) => rate(a) - rate(b) || a.full_name.localeCompare(b.full_name) : PSORT === "care" && ed ? (a, b) => careN(b) - careN(a) || a.full_name.localeCompare(b.full_name) : (a, b) => a.full_name.localeCompare(b.full_name));
+    const sorts = { az: "A–Z", att: "Lowest attendance", ...(ed ? { care: "Check on first" } : {}) };
     h += `${ps.length ? `<div class="rbar"><p class="mute small">${n} of ${g.max_players} places filled</p>${ed ? addMenu([["addPlayer", "+ One player"], ["csv", "⇪ A list from a CSV file"]], { gid }, "Add players") : ""}</div>` : ""}
       ${n > g.max_players ? `<p class="warn">${n} players, over the maximum of ${g.max_players}.</p>` : ""}
-      ${ps.length ? `<ul class="plist">${ps.map(p => {
+      ${ps.length > 1 ? `<div class="psbar">${ps.length > 8 ? `<input type="search" id="pq" placeholder="Find a player" aria-label="Find a player">` : ""}<div class="calkey" aria-label="Sort players">${Object.entries(sorts).map(([k, l]) => `<button type="button" class="ck${(PSORT in sorts ? PSORT : "az") === k ? " on" : ""}" data-act="pSort" data-k="${k}" aria-pressed="${(PSORT in sorts ? PSORT : "az") === k}">${l}</button>`).join("")}</div></div>` : ""}
+      ${ps.length ? `<ul class="plist" id="plist">${ps.map(p => {
         const done = sessionsOf(gid).filter(s => s.status === "done"), came = done.filter(s => (s.attendance || {})[p.id]).length;
         const notes = DB.player_notes.filter(x => x.player_id === p.id).length, c = ed ? careOf(p.id) : null;
-        return `<li><a class="grow pl" href="#/pl/${p.id}"><span class="av ${p.gender}">${esc(p.full_name.split(" ").map(w => w[0]).join("").slice(0, 2))}</span><span class="grow"><b>${esc(p.full_name)}</b><small>${PGENDER[p.gender]} · came ${came}/${done.length}${notes ? ` · ${notes} note${notes > 1 ? "s" : ""}` : ""}</small></span>${c ? `<span class="mkmini">${c.stars.length ? `<span class="star">${ico("star")}${c.stars.length}</span>` : ""}${c.moons ? `<span class="moon ${c.need || ""}">${ico("moon")}${c.moons}</span>` : ""}</span>` : ""}<span class="chev">›</span></a></li>`;
+        return `<li data-name="${esc(p.full_name.toLowerCase())}"><a class="grow pl" href="#/pl/${p.id}"><span class="av ${p.gender}">${esc(p.full_name.split(" ").map(w => w[0]).join("").slice(0, 2))}</span><span class="grow"><b>${esc(p.full_name)}</b><small>${PGENDER[p.gender]} · came ${came}/${done.length}${done.length ? ` (${Math.round(100 * came / done.length)}%)` : ""}${notes ? ` · ${notes} note${notes > 1 ? "s" : ""}` : ""}</small></span>${c ? `<span class="mkmini">${c.stars.length ? `<span class="star">${ico("star")}${c.stars.length}</span>` : ""}${c.moons ? `<span class="moon ${c.need || ""}">${ico("moon")}${c.moons}</span>` : ""}</span>` : ""}<span class="chev">›</span></a></li>`;
       }).join("")}</ul>` : empty("No players yet. Upload a CSV file with each player's full name and gender, or add them one by one.", ed ? `<div class="acts"><button class="btn go" data-act="addPlayer" data-gid="${gid}">${ico("plus")}Add a player</button><button class="btn" data-act="csv" data-gid="${gid}">${ico("upload")}Upload a CSV list</button></div>` : "")}`;
   } else if (tab === "info") {
     const cs = coachesOf(gid), drv = isDriver(g.program_id);
@@ -870,14 +875,20 @@ function groupScreen(gid, tab = "sessions") {
     const up = ss.filter(s => s.date >= t), past = ss.filter(s => s.date < t).reverse();
     const done = ss.filter(s => s.status === "done").length, all = ss.filter(s => s.status !== "cancelled").length;
     const add = isDriver(g.program_id) ? addMenu([["calendar", "▦ Build a calendar"], ["addSession", "+ One session"]], { gid }, "Add sessions") : ed ? `<button class="btn" data-act="addSession" data-gid="${gid}">${ico("plus")}One session</button>` : "";
-    h += `<div class="rbar"><p class="mute small">${all ? `${done} of ${all} sessions done` : ""}</p>${add}</div>
-      ${all ? `<div class="prog-bar" role="img" aria-label="${done} of ${all} sessions done"><i style="width:${Math.round(100 * done / all)}%"></i></div>` : ""}
+    const nx = ss.find(s => s.date >= t && !["done", "cancelled"].includes(s.status)), wk = ss.filter(s => s.date >= t && s.date <= addDays(t, 7) && s.status !== "cancelled");
+    const dn = ss.filter(s => s.status === "done"), roll = n * dn.length, here = dn.reduce((a, s) => a + present(s), 0);
+    if (nx) h += nextCard(nx);
+    if (ss.length) h += `<div class="kpis"><a class="kpi" href="${calUrl}"><b>${done}<small>/${all}</small></b><span>sessions done</span></a><div class="kpi"><b>${roll ? Math.round(100 * here / roll) + "%" : "–"}</b><span>attendance</span></div><a class="kpi" href="${calUrl.replace("/month/", "/week/")}"><b>${wk.filter(hasPlan).length}<small>/${wk.length}</small></b><span>plans ready, 7 days</span></a></div>`;
+    h += `<div class="rbar"><a class="lnk" href="${calUrl}">${ico("cal")}See in calendar</a>${add}</div>
       ${!ss.length ? empty(isDriver(g.program_id) ? "No sessions yet. Build the calendar: dates, days, time and number of sessions." : "No sessions yet. Your driver builds the calendar, or add a session yourself.") : ""}
       ${up.length ? `${hd("cal", "Upcoming", "var(--sky)", "h2", "sh")}${firstFew(up)}` : ""}
       ${past.length ? `${hd("clock", "Past", "var(--mute)", "h2", "sh")}${firstFew(past)}` : ""}`;
   }
   view.innerHTML = h;
+  const pq = $("#pq");
+  if (pq) pq.addEventListener("input", () => { const v = pq.value.trim().toLowerCase(); $$("#plist > li").forEach(li => { li.hidden = !!v && !li.dataset.name.includes(v); }); });
 }
+let PSORT = "az";
 
 function calendarForm(g) {
   const pr = program(g.program_id) || {}, ss = sessionsOf(g.id);
@@ -2210,6 +2221,7 @@ function meStats(r) {
 }
 // the Me screen's sheets
 const PA_ME = {
+  pSort(el) { PSORT = el.dataset.k; render(); },
   homeJump(el) { const t = $("#" + el.dataset.k); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); },
   meSaved() { Object.assign(LQ, { saved: true, mine: false }); libKeep(); go("#/lib"); },
   async meUpdate() {
