@@ -1034,7 +1034,8 @@ function timeBar(p) {
   const w = mins(p.warm), c = mins(p.core), tot = w + c + p.refMin + p.closeMin, L = p.length, max = Math.max(L, tot);
   const seg = (k, m) => m ? `<i class="${k}" style="width:${(100 * m / max).toFixed(1)}%"></i>` : "";
   return `<div class="tbar ${tot > L ? "over" : ""}" role="img" aria-label="${tot} of ${L} minutes planned">${seg("w", w)}${seg("c", c)}${seg("r", p.refMin)}${seg("t", p.closeMin)}</div>
-    <div class="row small"><div class="legend"><span style="--k:var(--sky)">Warm-up ${w}′</span><span style="--k:var(--pitch)">Core ${c}′</span><span style="--k:var(--bib)">Reflection ${p.refMin}′</span><span style="--k:var(--cone)">Takeaway ${p.closeMin}′</span></div><b class="${tot > L ? "warn" : ""}">${tot} / ${L} min</b></div>`;
+    <div class="row small"><div class="legend"><span style="--k:var(--sky)">Warm-up ${w}′</span><span style="--k:var(--pitch)">Core ${c}′</span><span style="--k:var(--bib)">Reflection ${p.refMin}′</span><span style="--k:var(--cone)">Takeaway ${p.closeMin}′</span></div><b class="${tot > L ? "warn" : ""}">${tot} / ${L} min</b></div>
+    ${tot !== L && p.core.length ? `<p class="tfit"><span>${tot > L ? `${tot - L} min over` : `${L - tot} min free`}</span><button class="btn sm" data-act="pFit">${ico("clock")}Fit to ${L} min</button></p>` : ""}`;
 }
 // a saved plan, read-only (session screen and the review step)
 function planView(p) {
@@ -1058,11 +1059,15 @@ function planScreen(sid, step = "focus") {
   if (!canEdit(s.group_id)) return go(`#/s/${sid}`);
   const g = group(s.group_id) || {}, d = loadDraft(sid), p = d.p;
   const si = Math.max(0, STEPS.findIndex(x => x[0] === step)), ready = [!!(p.focus && p.today), p.points.length > 0, hasActs(p), true, true];
+  const all = sessionsOf(g.id), prior = all.slice(0, Math.max(0, all.findIndex(x => x.id === sid))).reverse().find(x => x.plan && hasActs(x.plan));
+  const upc = s.date >= today() && !["done", "cancelled"].includes(s.status);
   let h = `${back(`#/s/${sid}`, `${g.name} · ${nice(s.date)}`)}
+    <p class="pctx" style="--gc:${gridColor(g)}"><i></i><b>${esc(g.name || "Grid")}</b>${g.age_group ? `<span>${esc(ageText(g))}</span>` : ""}<span>${ico("user")}${playersOf(g.id).length}</span>${upc ? (([c, k]) => `<span class="cd ${k}">${esc(c)}</span>`)(countdown(s)) : ""}<span class="pstep">Step ${si + 1} of 5</span></p>
     <ol class="steps">${STEPS.map(([k, l, ic], i) => `<li class="${i === si ? "now" : ready[i] && i < si ? "done" : ""}"><a href="#/plan/${sid}/${k}" aria-label="Step ${i + 1}: ${l}" ${i === si ? 'aria-current="step"' : ""}>${ico(ic)}</a>${l}</li>`).join("")}</ol>`;
   if (d.ai && si > 0 && si < 4) h += `<div class="banner">${ico("spark")}<p>${d.ai.source === "ai" ? `The helper made a first draft from what you said. Items marked ${ico("spark")} are its suggestions: keep, change or remove anything.` : "This first draft comes from the Khelum library: keep, change or remove anything."} It's your session.</p></div>`;
 
   if (step === "focus") {
+    if (prior && !p.focus && !hasActs(p)) h += `<button class="btn wide reuse" data-act="pCopyLast" data-sid="${sid}" data-from="${prior.id}">${ico("refresh")}Start from last session's plan <small>(${esc(nice(prior.date))}${prior.plan.today ? " · " + esc(prior.plan.today) : ""})</small></button>`;
     h += `<p class="wq">What will players work on?</p><p class="wsub">Moment of the game, then topic.</p>
       <div class="tiles three">${Object.entries(FOC).map(([k, f]) => `<button class="tile" style="--c:${FOCI[k].c}" data-act="pFocus" data-v="${k}" aria-pressed="${p.focus === k}"><span class="badge">${ico(FOCI[k].icon)}</span><b>${esc(f.label)}</b><small>${esc(f.hint)}</small></button>`).join("")}</div>`;
     const ts = p.focus ? topicsFor(p.focus) : []; if (p.today && !ts.some(t => t.name === p.today)) ts.push({ name: p.today });
@@ -1093,7 +1098,7 @@ function planScreen(sid, step = "focus") {
           return `<div class="it"><button class="lnk grow" data-act="${lib ? "showAct" : "pOwnAct"}" data-id="${esc(it.id || "")}" data-slot="${k}" data-i="${i}">${esc(it.title)}${aiTag(it.title)}</button>
           ${minSel(it.min, { slot: k, i })}${piMenu(it.title, itemOpts(k, i, list.length, [lib ? ["showAct", "How to run it"] : ["pOwnAct", "Edit"]]), { k, slot: k, i, id: it.id || "" })}
           ${it.how ? `<p class="how">${esc(it.how)}</p>` : ""}</div>`; }).join("") || `<p class="mute small">Nothing yet.</p>`}
-        <select class="addsel" data-pi data-slot="${k}" data-sid="${sid}" aria-label="Add an activity"><option value="" selected>+ Add an activity</option>${cands.length ? `<optgroup label="Suggested for this session">${cands.map(a => `<option value="pAddAct:${esc(a.id)}">${esc(a.title)} · ${a.minutes || 10} min</option>`).join("")}</optgroup>` : ""}<optgroup label="More"><option value="pBrowse">Browse the library…</option><option value="pOwnAct">Write your own…</option></optgroup></select></div>`;
+        <select class="addsel" data-pi data-slot="${k}" data-sid="${sid}" aria-label="Add an activity"><option value="" selected>+ Add an activity</option>${cands.length ? `<optgroup label="Suggested for this session">${cands.map(a => `<option value="pAddAct:${esc(a.id)}">${esc(a.title)} · ${a.minutes || 10} min</option>`).join("")}</optgroup>` : ""}${(sv => sv.length ? `<optgroup label="Your saved drills">${sv.map(a => `<option value="pAddAct:${esc(a.id)}">★ ${esc(a.title)} · ${a.minutes || 10} min</option>`).join("")}</optgroup>` : "")(savedIds().map(act).filter(a => a && !used.includes(a.id) && !cands.includes(a)).slice(0, 8))}<optgroup label="More"><option value="pBrowse">Browse the library…</option><option value="pOwnAct">Write your own…</option></optgroup></select></div>`;
     }
   } else if (step === "ask") {
     h += `<p class="wq">Questions for players</p><p class="wsub">Ask, don't tell.</p>`;
@@ -1524,6 +1529,15 @@ const PA = {
     if (el.dataset.slot === "refMin") p.refMin = Math.max(0, Math.min(30, p.refMin + d));
     else { const it = p[el.dataset.slot][+el.dataset.i]; it.min = Math.max(5, Math.min(60, it.min + d)); } redraw(); },
   pAddAct(el) { const a = act(el.dataset.id); if (a) DRAFT.p[el.dataset.slot].push({ id: a.id, title: a.title, min: a.minutes || 10, ask: [] }); redraw(); },
+  pCopyLast(el) { const f = DB.sessions.find(x => x.id === el.dataset.from); if (!f || !f.plan) return; const was = JSON.stringify(DRAFT.p), s = DB.sessions.find(x => x.id === el.dataset.sid);
+    DRAFT.p = toV2({ ...s, plan: JSON.parse(JSON.stringify(f.plan)) }); redraw();
+    undoToast("Last plan copied. Change anything for today.", () => { DRAFT.p = JSON.parse(was); redraw(); }); },
+  // one tap to make the plan fit the session: core activities give or take the difference, 5 minutes at a time
+  pFit() { const p = DRAFT.p; let d = p.length - (mins(p.warm) + mins(p.core) + p.refMin + p.closeMin);
+    const order = [...p.core].sort((a, b) => b.min - a.min);
+    for (const it of d > 0 ? order.slice(0, 1) : order) { if (!d) break; const n = Math.max(5, it.min + d); d -= n - it.min; it.min = n; }
+    if (d < 0) for (const it of [...p.warm].sort((a, b) => b.min - a.min)) { if (!d) break; const n = Math.max(5, it.min + d); d -= n - it.min; it.min = n; }
+    redraw(); toast(d ? "Fitted as close as it goes. Remove an activity to save more time." : `Plan now fits ${p.length} min`); },
   pQuick(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid), np = quickActs(s, DRAFT.p); DRAFT.p.warm = np.warm; DRAFT.p.core = np.core; redraw(); },
   pBrowse(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid), slot = el.dataset.slot;
     libPicker(group(s.group_id), slot, a => { DRAFT.p[slot].push({ id: a.id, title: a.title, min: a.minutes || 10, ask: [] }); redraw(); toast(`${a.title} added`); }); },
