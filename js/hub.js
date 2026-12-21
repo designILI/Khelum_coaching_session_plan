@@ -1749,6 +1749,7 @@ function libraryScreen() {
       <label class="kindsel addmenu alt lsel">${ico("star")}<select id="lm" aria-label="Show">${opts({ "": "All drills", saved: `Saved (${nSaved})`, mine: "Added by coaches" }, show)}</select></label></div>
     <label class="lfix">${ico("target")}<span><b>Fix a problem</b><small>Pick what to improve, get drills for it</small></span><select data-libfix aria-label="Fix a problem: what do you want to improve?"><option value="" selected>Choose</option>${PB.areas.map(a => `<option value="${a.id}">${esc(a.label)}</option>`).join("")}</select></label>
     <div class="lsum"><p id="lcount"></p><span class="lsumbtns"><button class="lnk" data-act="libClear" id="lclear">Clear</button><button class="btn sm" data-act="libLucky">${ico("spark")}Surprise me</button></span></div>
+    ${(r => r.length ? `<div class="lrecent"><span class="mute small">${ico("clock")}Opened lately</span><div>${r.map(a => `<button class="ck" data-act="showAct" data-id="${esc(a.id)}">${esc(a.title)}</button>`).join("")}</div></div>` : "")(recentIds().map(act).filter(Boolean))}
     <div class="libgrid" id="lg"></div>`;
   const draw = () => {
     const list = libList();
@@ -1791,10 +1792,20 @@ function libCard(a, pick) {
     <p class="lmeta"><span>${ico("users")}${esc(ageSpan(a))}</span>${a.minutes ? `<span>${ico("clock")}${a.minutes}′</span>` : ""}</p>
     ${a.custom ? `<p>${tag("Coach upload", "k")}</p>` : ""}${!pick && isSaved(a.id) ? `<span class="lstar" aria-label="Saved">★</span>` : ""}</button>`;
 }
+// drills this coach opened lately, newest first, for the library's "Opened lately" row
+const recentKey = () => "hub.recent." + (ME ? ME.id : "");
+const recentIds = () => { try { return JSON.parse(localStorage.getItem(recentKey()) || "[]"); } catch { return []; } };
+const recentAdd = id => { try { localStorage.setItem(recentKey(), JSON.stringify([id, ...recentIds().filter(x => x !== id)].slice(0, 6))); } catch {} };
+// sessions this coach can still plan, soonest first
+const plannable = () => DB.sessions.filter(s => s.date >= today() && !["done", "cancelled"].includes(s.status) && canEdit(s.group_id)).sort((a, b) => a.date.localeCompare(b.date) || String(a.start_time || "").localeCompare(String(b.start_time || ""))).slice(0, 6);
+// how often this coach's grids have used a drill
+const usedIn = id => DB.sessions.filter(s => s.plan && canEdit(s.group_id) && [...(s.plan.warm || []), ...(s.plan.core || [])].some(x => x.id === id)).sort((a, b) => b.date.localeCompare(a.date));
 function actDetail(a) {
-  const own = a.custom && (a.row.created_by === ME.id || isAdmin());
+  const own = a.custom && (a.row.created_by === ME.id || isAdmin()); recentAdd(a.id);
+  const ups = ROUTE[0] === "plan" ? [] : plannable(), used = usedIn(a.id), past = used.filter(s => s.date < today());
   return `${dhead(a.title, `${esc(a.kind)} · ${a.minutes || ""} min${a.custom ? ` · added by ${esc(nameOf(a.row.created_by))}` : ""}`)}
-    <div class="dacts"><button class="btn sm lsave${isSaved(a.id) ? " on" : ""}" data-act="libSave" data-id="${esc(a.id)}" aria-pressed="${isSaved(a.id)}">${isSaved(a.id) ? "★ Saved" : "☆ Save"}</button><button class="btn sm" data-act="libShare" data-id="${esc(a.id)}">${ico("share")}Share</button></div>
+    <div class="dacts"><button class="btn sm lsave${isSaved(a.id) ? " on" : ""}" data-act="libSave" data-id="${esc(a.id)}" aria-pressed="${isSaved(a.id)}">${isSaved(a.id) ? "★ Saved" : "☆ Save"}</button><button class="btn sm" data-act="libShare" data-id="${esc(a.id)}">${ico("share")}Share</button>${ups.length ? addMenu(ups.map(s => [`libAdd|${s.id}`, `${esc((group(s.group_id) || {}).name || "")} · ${esc(when(s.date))}`]), { id: a.id }, "Add this drill to a session", "plus", "Add to plan", "alt") : ""}</div>
+    ${used.length ? `<p class="used small mute">${ico("clock")}${past.length ? `Your grids used this ${past.length} time${past.length === 1 ? "" : "s"}, last on ${esc(nice(past[0].date))}` : ""}${past.length && used.length > past.length ? " · " : ""}${used.length > past.length ? `Planned for ${esc(when(used.filter(s => s.date >= today()).slice(-1)[0].date))}` : ""}</p>` : ""}
     ${diagram(a, "big")}${window.KHELUM_DIAGRAM ? window.KHELUM_DIAGRAM.legend() : ""}
     ${a.images.length ? fold("edit", "Original drawing", a.images.map(src => `<img class="dimg" src="${esc(src)}" alt="Hand-drawn set-up for ${esc(a.title)}" loading="lazy">`).join("")) : ""}
     ${(a.files || []).length ? `<div class="files">${a.files.map(f => `<div class="fbox">${fileView(f, true)}</div>`).join("")}</div>` : ""}
@@ -2411,6 +2422,10 @@ const A = {
   async delSession(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid); await del("sessions", s.id); go(`#/g/${s.group_id}`); undoToast(`Session on ${nice(s.date)} deleted`, async () => { await add("sessions", s); go(`#/s/${s.id}`); }); },
   libF(el) { const k = el.dataset.k, v = el.dataset.v; LQ[k] = LQ[k] === v && k === "age" ? "" : v; libKeep(); libraryScreen(); },
   libClear() { Object.assign(LQ, { q: "", age: "", theme: "", mine: false, kind: "", saved: false }); libKeep(); libraryScreen(); },
+  // put a drill straight into a session's plan: it opens in the planner's Activities step to fit and save
+  libAdd(el) { const s = DB.sessions.find(x => x.id === el.dataset.k), a = act(el.dataset.id); if (!s || !a) return;
+    const d = loadDraft(s.id); d.p.core.push({ id: a.id, title: a.title, min: a.minutes || 10, ask: [] }); keepDraft(); closeModal();
+    go(`#/plan/${s.id}/acts`); toast(`Added to ${(group(s.group_id) || {}).name || "the session"}. Fit the time, then save.`); },
   libLucky() { const l = libList(); if (!l.length) return toast("Nothing matches. Clear the filters first."); const a = l[Math.floor(Math.random() * l.length)]; modal(actDetail(a), fillFiles); },
   libSave(el) { const id = el.dataset.id, l = savedIds(), on = !l.includes(id), nl = on ? [...l, id] : l.filter(x => x !== id);
     try { localStorage.setItem(savedKey(), JSON.stringify(nl)); } catch {}
