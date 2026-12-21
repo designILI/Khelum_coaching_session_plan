@@ -938,6 +938,8 @@ function sessionScreen(sid) {
     const cur = (steps.find(x => !x[3]) || [])[0];
     h += `<ol class="flow" aria-label="Session steps">${steps.map(([k, l, i, ok], n) => `<li class="${ok ? "ok" : k === cur ? "now" : ""}"><button data-act="jump" data-to="#${k}" ${k === cur ? 'aria-current="step"' : ""}><span class="fn">${ok ? ico("check") : n + 1}</span>${l}</button></li>`).join("")}</ol>`;
   }
+  const dr = ed && savedDraft(sid);
+  if (dr) h += `<div class="banner draftb">${ico("edit")}<div><p><b>You have an unsaved plan.</b> Pick up where you left off${dr.at ? ` (last edited ${(w => /^[TY]/.test(w) ? w.toLowerCase() : "on " + esc(w))(when(ds(new Date(dr.at))))})` : ""}.</p><div class="rbar"><a class="btn go sm" href="#/plan/${sid}/${esc(dr.step || "review")}">Continue</a><button class="btn sm" data-act="pDiscard" data-sid="${sid}">Discard</button></div></div></div>`;
   h += `<section class="panel" id="plan"><div class="row">${hd("list", "Plan", "var(--grape)")}${has ? `<span class="mute small">${ico("clock")} ${planMinutes(p)} min</span>` : ""}</div>`;
   if (!has) {
     h += ed ? `<a class="tile main" style="--c:var(--cone)" href="#/fix/${sid}/area"><span class="badge">${ico("target")}</span><span><b>Fix a problem</b><small>4 taps → a plan for your group</small></span><span class="chev">›</span></a>
@@ -1020,11 +1022,13 @@ function toV2(s) {
 }
 function loadDraft(sid) {
   if (DRAFT && DRAFT.sid === sid) return DRAFT;
-  try { const d = JSON.parse(sessionStorage.getItem(draftKey(sid))); if (d && d.p) return (DRAFT = d); } catch {}
+  const d = savedDraft(sid); if (d) return (DRAFT = d);
   return (DRAFT = { sid, p: toV2(DB.sessions.find(x => x.id === sid)), ai: null });
 }
-const keepDraft = () => { try { sessionStorage.setItem(draftKey(DRAFT.sid), JSON.stringify(DRAFT)); } catch {} };
-const dropDraft = sid => { try { sessionStorage.removeItem(draftKey(sid)); } catch {} if (DRAFT && DRAFT.sid === sid) DRAFT = null; };
+// kept on the phone (not just this tab) so a half-made plan survives closing the app
+const savedDraft = sid => { try { const d = JSON.parse(localStorage.getItem(draftKey(sid))); return d && d.p ? d : null; } catch { return null; } };
+const keepDraft = () => { try { DRAFT.at = Date.now(); localStorage.setItem(draftKey(DRAFT.sid), JSON.stringify(DRAFT)); } catch {} };
+const dropDraft = sid => { try { localStorage.removeItem(draftKey(sid)); sessionStorage.removeItem(draftKey(sid)); } catch {} if (DRAFT && DRAFT.sid === sid) DRAFT = null; };
 const fromAI = t => !!(DRAFT && DRAFT.ai && (DRAFT.ai.marks || []).includes(t));
 const aiTag = t => fromAI(t) ? ` <span class="ai-mark" title="Suggested by the helper">${ico("spark")}</span>` : "";
 // suggestions as one dropdown: pick one and it's added (✦ marks the helper's ideas)
@@ -1066,7 +1070,7 @@ function planView(p) {
 function planScreen(sid, step = "focus") {
   const s = DB.sessions.find(x => x.id === sid); if (!s) return notFound();
   if (!canEdit(s.group_id)) return go(`#/s/${sid}`);
-  const g = group(s.group_id) || {}, d = loadDraft(sid), p = d.p;
+  const g = group(s.group_id) || {}, d = loadDraft(sid), p = d.p; if (d.step !== step) { d.step = step; if (savedDraft(sid)) keepDraft(); }
   const si = Math.max(0, STEPS.findIndex(x => x[0] === step)), ready = [!!(p.focus && p.today), p.points.length > 0, hasActs(p), true, true];
   const all = sessionsOf(g.id), prior = all.slice(0, Math.max(0, all.findIndex(x => x.id === sid))).reverse().find(x => x.plan && hasActs(x.plan));
   const upc = s.date >= today() && !["done", "cancelled"].includes(s.status);
@@ -1105,7 +1109,7 @@ function planScreen(sid, step = "focus") {
       h += `<div class="blk ${cls}"><div class="bh"><h3>${ico(icon)}${label}</h3><span class="mute small">${mins(list)}′</span></div>
         ${list.map((it, i) => { const lib = it.id && act(it.id);
           return `<div class="it"><button class="lnk grow" data-act="${lib ? "showAct" : "pOwnAct"}" data-id="${esc(it.id || "")}" data-slot="${k}" data-i="${i}">${esc(it.title)}${aiTag(it.title)}</button>
-          ${minSel(it.min, { slot: k, i })}${piMenu(it.title, itemOpts(k, i, list.length, [lib ? ["showAct", "How to run it"] : ["pOwnAct", "Edit"]]), { k, slot: k, i, id: it.id || "" })}
+          ${minSel(it.min, { slot: k, i })}${piMenu(it.title, itemOpts(k, i, list.length, [lib ? ["showAct", "How to run it"] : ["pOwnAct", "Edit"], ["pSwap", "Swap for another"]]), { k, slot: k, i, id: it.id || "" })}
           ${it.how ? `<p class="how">${esc(it.how)}</p>` : ""}</div>`; }).join("") || `<p class="mute small">Nothing yet.</p>`}
         <select class="addsel" data-pi data-slot="${k}" data-sid="${sid}" aria-label="Add an activity"><option value="" selected>+ Add an activity</option>${cands.length ? `<optgroup label="Suggested for this session">${cands.map(a => `<option value="pAddAct:${esc(a.id)}">${esc(a.title)} · ${a.minutes || 10} min</option>`).join("")}</optgroup>` : ""}${(sv => sv.length ? `<optgroup label="Your saved drills">${sv.map(a => `<option value="pAddAct:${esc(a.id)}">★ ${esc(a.title)} · ${a.minutes || 10} min</option>`).join("")}</optgroup>` : "")(savedIds().map(act).filter(a => a && !used.includes(a.id) && !cands.includes(a)).slice(0, 8))}<optgroup label="More"><option value="pBrowse">Browse the library…</option><option value="pOwnAct">Write your own…</option></optgroup></select></div>`;
     }
@@ -1125,7 +1129,13 @@ function planScreen(sid, step = "focus") {
       <div class="blk t"><div class="bh"><h3>${ico("star")}Takeaway</h3><span>${p.closeMin}′</span></div><input data-draft="takeaway" maxlength="80" value="${esc(p.takeaway)}" aria-label="Takeaway">
         ${K.topics[p.topic] && K.topics[p.topic].takeaway !== p.takeaway ? `<div class="sugs">${sugBtn("pTake", K.topics[p.topic].takeaway)}</div>` : ""}</div>`;
   } else {
-    h += `<p class="wq">Your session</p><p class="wsub">Check, then save.</p>${timeBar(p)}${planView(p)}`;
+    const tot = mins(p.warm) + mins(p.core) + p.refMin + p.closeMin, noAsk = [...p.warm, ...p.core].filter(x => !(x.ask || []).length).length;
+    const gaps = [!p.today && ["focus", "Pick a topic of the day"], !p.points.length && ["points", "Add a coaching point"], !hasActs(p) && ["acts", "Add an activity"],
+      hasActs(p) && tot !== p.length && ["acts", tot > p.length ? `${tot - p.length} min too long` : `${p.length - tot} min still free`],
+      noAsk && ["ask", `${noAsk} ${noAsk === 1 ? "activity has" : "activities have"} no question for players`], !p.takeaway && ["ask", "Add a takeaway"]].filter(Boolean);
+    h += `<p class="wq">Your session</p><p class="wsub">Check, then save.</p>
+      <div class="pcheck ${gaps.length ? "" : "ok"}">${gaps.length ? `<b>${ico("info")}Worth a look before you save</b><ul>${gaps.map(([st, t]) => `<li><a href="#/plan/${sid}/${st}">${esc(t)}${ico("next")}</a></li>`).join("")}</ul>` : `<b>${ico("check")}Ready to save. Everything is in place.</b>`}</div>
+      ${timeBar(p)}${planView(p)}`;
   }
   h += `<div class="wfoot">${si > 0 ? `<a class="btn" href="#/plan/${sid}/${STEPS[si - 1][0]}">${ico("prev")}Back</a>` : `<a class="btn" href="#/s/${sid}">${ico("x")}Cancel</a>`}
     ${si < 4 ? `<button class="btn go" data-act="pNext" data-sid="${sid}" data-i="${si}">Next${ico("next")}</button>` : `<button class="btn go" data-act="pSave" data-sid="${sid}">${ico("check")}Save plan</button>`}</div>`;
@@ -1531,6 +1541,15 @@ const PA = {
     if (t) { p.questions = (young(g.age_group) ? t.young : t.older).slice(0, planAge(g.age_group) === "U8" ? 2 : 3); p.takeaway = t.takeaway; } keepDraft(); },
   pLen(c) { DRAFT.p.length = +c.dataset.v; keepDraft(); },
   pAddPoint(el) { DRAFT.p.points.push(el.dataset.v); redraw(); },
+  // one tap to try a different activity in the same spot, keeping its minutes and questions
+  pSwap(el) { const s = DB.sessions.find(x => x.id === DRAFT.sid), g = group(s.group_id) || {}, p = DRAFT.p, k = el.dataset.slot, i = +el.dataset.i, it = p[k][i];
+    const used = [...p.warm, ...p.core].map(x => x.id).filter(Boolean);
+    const a = candidates(k, { theme: topicObj(p.focus, p.today).theme || p.theme, age: g.age_group }).find(x => !used.includes(x.id));
+    if (!a) return toast("No other activity fits here. Browse the library instead.");
+    const was = { ...it }; p[k][i] = { ...it, id: a.id, title: a.title, how: "" }; redraw();
+    undoToast(`Swapped for “${a.title}”`, () => { p[k][i] = was; redraw(); }); },
+  pDiscard(el) { const sid = el.dataset.sid, d = savedDraft(sid); dropDraft(sid); render();
+    undoToast("Unsaved plan discarded", () => { if (d) { DRAFT = d; keepDraft(); } render(); }); },
   pDel(el) { DRAFT.p[el.dataset.k].splice(+el.dataset.i, 1); redraw(); },
   pSetMin(el) { const v = +el.dataset.d; if (el.dataset.slot === "refMin") DRAFT.p.refMin = v; else DRAFT.p[el.dataset.slot][+el.dataset.i].min = v; redraw(); },
   pMove(el) { const l = DRAFT.p[el.dataset.k], i = +el.dataset.i, j = i + +el.dataset.d; [l[i], l[j]] = [l[j], l[i]]; redraw(); },
