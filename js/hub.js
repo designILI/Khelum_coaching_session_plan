@@ -1883,7 +1883,7 @@ async function chatScreen(pid) {
   view.innerHTML = `<div class="chat">
     <div class="chead">${multi ? `<a class="ib sm cback" href="#/chat" aria-label="All chats">${ico("prev")}</a>` : ""}<div class="ctitle"><h1>${esc(pr.name)}</h1>
       <button type="button" class="cppl" data-act="chatPeople" data-pid="${pid}" aria-label="See who is in this chat"><span class="avs">${people.slice(0, 4).map(m => `<span class="av">${esc(initials(m.user_id))}</span>`).join("")}</span>${people.length} ${people.length === 1 ? "person" : "people"} ›</button></div>
-      <button type="button" class="ib sm csearchb" data-act="chatFind" aria-label="Search messages" aria-expanded="false">${ico("search")}</button></div>
+      <button type="button" class="ib sm cfilesb" data-act="chatFiles" aria-label="Photos and files shared here">${ico("clip")}</button><button type="button" class="ib sm csearchb" data-act="chatFind" aria-label="Search messages" aria-expanded="false">${ico("search")}</button></div>
     <div class="cfind" id="cfind" hidden><input type="search" id="cq" placeholder="Search messages" aria-label="Search messages"><span id="cqn"></span><button type="button" class="ib sm" data-act="chatFind" aria-label="Close search">×</button></div>
     ${alertState() === "off" && localStorage.getItem("hub.alerts.ask") !== "no" ? `<div class="alertbar slim">${ico("bell")}<span>Phone alerts for new messages</span><button class="btn sm go" data-act="alertsOn">Turn on</button><button class="ib sm ax" data-act="chatAlertsNo" aria-label="Not now">×</button></div>` : ""}
     <div class="mwrap"><div class="msgs" id="msgs" aria-live="polite"><p class="mute">Loading…</p></div><button class="newpill" id="newpill" hidden>New message ↓</button></div>
@@ -1989,6 +1989,17 @@ async function chatScreen(pid) {
   const qr = $("#qr"), syncQr = () => { qr.hidden = !!ta.value.trim(); fitChat(); };
   ta.addEventListener("input", syncQr);
   chatScreen.quick = t => { chatScreen.start(t); syncQr(); };
+  // a message you started but didn't send waits in the box for next time
+  const dk = "hub.cdraft." + ME.id + "." + pid, was = localStorage.getItem(dk);
+  if (was && !ta.value) { ta.value = was; ready(); syncQr(); }
+  ta.addEventListener("input", () => { try { ta.value.trim() ? localStorage.setItem(dk, ta.value) : localStorage.removeItem(dk); } catch {} });
+  // every photo, video and PDF shared here, newest first, each one tap from its place in the chat
+  chatScreen.files = () => { const fs = msgs.filter(m => m.file).reverse();
+    modal(`${dhead("Photos and files", fs.length ? `${fs.length} shared in ${esc(pr.name)}` : "")}${fs.length ? `<div class="cfiles">${fs.map(m => `<div class="cfile"><div class="fbox">${fileView(m.file)}</div>
+      <p class="small"><b>${esc(nameOf(m.user_id).split(" ")[0])}</b> · ${esc(when(ds(new Date(m.created_at))))}</p><button class="lnk small" data-act="chatGo" data-id="${m.id}">Show in chat</button></div>`).join("")}</div>`
+      : `<p class="mute">Nothing shared yet. Tap ${ico("clip")} next to the message box to send a photo, video or PDF.</p>`}`, fillFiles); };
+  chatScreen.go = id => { closeModal(); if (q) chatScreen.find(); const el = box.querySelector(`[data-mid="${id}"]`); if (!el) return;
+    el.scrollIntoView({ block: "center", behavior: "smooth" }); el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 1600); };
   const showFile = () => { const f = fileIn.files[0]; pend.hidden = !f; pend.innerHTML = f ? `${ico("clip")}<span>${esc(f.name)} · ${esc(sizeOf(f.size))}</span><button type="button" class="ib sm" id="cunpick" aria-label="Remove attachment">×</button>` : ""; if (f) $("#cunpick").onclick = () => { fileIn.value = ""; showFile(); }; ready(); fitChat(); };
   fileIn.onchange = showFile;
   ta.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !matchMedia("(pointer:coarse)").matches) { e.preventDefault(); $("#cmp").requestSubmit(); } };
@@ -2002,7 +2013,7 @@ async function chatScreen(pid) {
       const m = await API.chatSend({ program_id: pid, body: reply ? `> ${reply.replace(/\n/g, " ")}\n${body}` : body, file });
       reply = null; rb.hidden = true;
       if (!msgs.some(x => x.id === m.id)) msgs.push(m);
-      ta.value = ""; fileIn.value = ""; showFile(); chatScreen.emo(false); syncQr(); draw(false);
+      ta.value = ""; try { localStorage.removeItem(dk); } catch {} fileIn.value = ""; showFile(); chatScreen.emo(false); syncQr(); draw(false);
     } catch (err) { if (err.message) toast(err.message); }
     send.disabled = false; send.classList.remove("going"); ready();
   };
@@ -2560,6 +2571,8 @@ const A = {
   msgReply(el) { chatScreen.reply(el.dataset.id); },
   chatFind() { chatScreen.find(); },
   chatPeople(el) { chatPeople(el.dataset.pid); },
+  chatFiles() { chatScreen.files && chatScreen.files(); },
+  chatGo(el) { chatScreen.go && chatScreen.go(el.dataset.id); },
   chatQuick(el) { chatScreen.quick(el.dataset.t); },
   chatNext() { const s = nextFor(ROUTE[1]); if (!s) return toast("No session coming up"); const g = group(s.group_id) || {};
     chatScreen.quick(`📅 ${g.name} · ${KINDS[s.kind]} · ${when(s.date)}${s.start_time ? " " + s.start_time : ""}${g.venue ? " · " + g.venue : ""}\n${location.href.split("#")[0]}#/s/${s.id}`); },

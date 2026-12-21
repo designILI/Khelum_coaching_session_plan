@@ -785,6 +785,9 @@ select.addsel{margin:8px 0 8px;text-overflow:ellipsis;white-space:nowrap;overflo
 .lfix>.i{color:var(--coneInk);width:22px;height:22px;flex:none}.lfix span{display:flex;flex-direction:column;flex:1}.lfix b{font-weight:800}.lfix small{color:var(--mute);font-size:13px}
 .lfix select{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}.lfix::after{content:"›";font-size:24px;color:var(--mute)}
 .lsum [hidden]{display:none!important}
+.cfiles{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.cfile{border:2px solid var(--line);border-radius:14px;padding:8px;background:var(--panel);min-width:0}
+.cfile .fbox{margin:0}.cfile img,.cfile video{max-height:130px;width:100%;object-fit:cover;border-radius:10px}.cfile p{margin:6px 0 2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.msg.flash .bub{animation:mflash 1.6s ease}@keyframes mflash{0%,60%{box-shadow:0 0 0 3px var(--amber)}100%{box-shadow:0 0 0 0 transparent}}
 .lrecent{margin:0 0 10px}.lrecent>span{display:flex;align-items:center;gap:4px;margin-bottom:4px}.lrecent .i{width:14px;height:14px}
 .lrecent>div{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}.lrecent .ck{white-space:nowrap;flex:none}
 .used{display:flex;align-items:center;gap:6px;margin:6px 0}.used .i{width:14px;height:14px}.dacts{flex-wrap:wrap}.dacts .addmenu{margin:0;flex:0 0 auto;min-width:0}.lsum{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 8px}.lsum p{margin:0;color:var(--mute)}.lsum b{color:var(--ink)}.lsumbtns{display:inline-flex;gap:12px;align-items:center}
