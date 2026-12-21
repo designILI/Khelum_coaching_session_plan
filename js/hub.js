@@ -888,7 +888,12 @@ function groupScreen(gid, tab = "sessions") {
   const pq = $("#pq");
   if (pq) pq.addEventListener("input", () => { const v = pq.value.trim().toLowerCase(); $$("#plist > li").forEach(li => { li.hidden = !!v && !li.dataset.name.includes(v); }); });
 }
-let PSORT = "az", ATTF = "all";
+let PSORT = "az", ATTF = "all", RC = null;
+function rcDraw() { const s = DB.sessions.find(x => x.id === RC.sid), ps = playersOf(s.group_id), x = ps[RC.i], on = !!(s.attendance || {})[x.id];
+  modal(`${dhead("Roll call", `${RC.i + 1} of ${ps.length}`)}<div class="rcbar"><i style="width:${(100 * RC.i / ps.length).toFixed(1)}%"></i></div>
+    <p class="rcname">${esc(x.full_name)}</p><p class="mute center small">${on ? "Ticked as here" : "Not ticked yet"}</p>
+    <div class="rcbtns"><button class="btn rcaway" data-act="rcMark" data-v="away">${ico("x")}Away</button><button class="btn go" data-act="rcMark" data-v="here">${ico("check")}Here</button></div>
+    ${RC.i ? `<button class="lnk rcback" data-act="rcBack">${ico("prev")}Back to ${esc(ps[RC.i - 1].full_name.split(" ")[0])}</button>` : ""}`); }
 // show all, only those here, or only those away; plus the name search
 function attFilter() { const v = ($("#aq") || {}).value; const q = (v || "").trim().toLowerCase();
   $$("#alist > li").forEach(li => { const on = $("input", li).checked; li.hidden = (!!q && !li.dataset.name.includes(q)) || (ATTF === "here" && !on) || (ATTF === "away" && on); }); }
@@ -912,7 +917,7 @@ function calDates(start, days, total) {
 
 // ---------- session ----------
 // the line above the attendance list: how many came, and one control for everyone
-const attBar = (sid, here, all) => `<div class="rbar attbar"><p class="mute small">${here ? `${here} here · ${all - here} away${here === all ? ". Untick anyone missing." : ""}` : "Tick each player who came."}</p>${here ? addMenu([here < all && ["allHere", "Mark everyone here"], ["noneHere", "Clear all ticks"]], { sid }, "Everyone", "users", "Everyone", "alt") : `<button class="btn sm go" data-act="allHere" data-sid="${sid}">${ico("check")}Mark all here</button>`}</div>`;
+const attBar = (sid, here, all) => `<div class="rbar attbar">${all > 1 ? `<button class="btn sm rc" data-act="rollCall" data-sid="${sid}">${ico("present")}Roll call</button>` : ""}<p class="mute small">${here ? `${here} here · ${all - here} away${here === all ? ". Untick anyone missing." : ""}` : "Tick each player who came."}</p>${here ? addMenu([here < all && ["allHere", "Mark everyone here"], ["noneHere", "Clear all ticks"]], { sid }, "Everyone", "users", "Everyone", "alt") : `<button class="btn sm go" data-act="allHere" data-sid="${sid}">${ico("check")}Mark all here</button>`}</div>`;
 function sessionScreen(sid) {
   const s = DB.sessions.find(x => x.id === sid); if (!s) return notFound();
   const g = group(s.group_id) || {}, ed = canEdit(s.group_id), { n, of } = numberOf(s), ps = playersOf(s.group_id);
@@ -961,7 +966,9 @@ function sessionScreen(sid) {
   // earlier sessions of this grid where attendance was taken: for "same as last time" and "missed the last two"
   const taken = all.slice(0, Math.max(0, at)).filter(x => present(x) > 0).reverse(), lastAtt = taken[0];
   const missed = x => ed && taken.length >= 2 && taken.slice(0, 2).every(t => !(t.attendance || {})[x.id]);
+  const usual = taken.length >= 2 ? Math.round(taken.slice(0, 6).reduce((t, x) => t + ps.filter(p => (x.attendance || {})[p.id]).length, 0) / Math.min(6, taken.length)) : null;
   h += `<section class="panel" id="att"><div class="row">${hd("present", "Attendance")}<span class="big">${here}<small>/${ps.length}</small></span></div>
+    ${usual != null && ps.length ? `<p class="usual mute small">Usually ${usual} of ${ps.length} come.</p>` : ""}
     ${ps.length ? `${ed ? attBar(sid, here, ps.length) : ""}
     ${ed && !here && lastAtt ? `<button class="btn wide reuse" data-act="attSame" data-sid="${sid}" data-from="${lastAtt.id}">${ico("refresh")}Same as last time <small>(${present(lastAtt)} on ${esc(nice(lastAtt.date))})</small></button>` : ""}
     ${ps.length > 6 ? `<div class="psbar">${ps.length > 8 ? `<input type="search" id="aq" placeholder="Find a player" aria-label="Find a player">` : ""}<div class="calkey" aria-label="Show players">${[["all", "All"], ["here", "Here"], ["away", "Away"]].map(([k, l]) => `<button type="button" class="ck${ATTF === k ? " on" : ""}" data-act="attF" data-k="${k}" aria-pressed="${ATTF === k}">${l}</button>`).join("")}</div></div>` : ""}
@@ -2416,6 +2423,13 @@ const A = {
   async rmFile(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid), a = (s.attachments || []).slice(); a.splice(+el.dataset.i, 1); await save("sessions", s.id, { attachments: a }); render(); },
   async mark(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid), a = { ...(s.attendance || {}) }; if (el.checked) a[el.dataset.pid] = true; else delete a[el.dataset.pid]; await save("sessions", s.id, { attendance: a }); const n = present(DB.sessions.find(x => x.id === s.id)), all = playersOf(s.group_id).length, big = $(".big"), bar = $("#att .attbar");
     if (big) big.innerHTML = `${n}<small>/${all}</small>`; if (bar) bar.outerHTML = attBar(s.id, n, all); },
+  // roll call: one big name at a time, Here or Away, then the next
+  rollCall(el) { RC = { sid: el.dataset.sid, i: 0 }; rcDraw(); },
+  async rcMark(el) { const s = DB.sessions.find(x => x.id === RC.sid), ps = playersOf(s.group_id), a = { ...(s.attendance || {}) }, x = ps[RC.i];
+    if (el.dataset.v === "here") a[x.id] = true; else delete a[x.id]; await save("sessions", s.id, { attendance: a });
+    if (++RC.i < ps.length) return rcDraw();
+    closeModal(); render(); const n = present(DB.sessions.find(y => y.id === s.id)); toast(`Roll call done: ${n} here, ${ps.length - n} away`); },
+  rcBack() { RC.i = Math.max(0, RC.i - 1); rcDraw(); },
   attF(el) { ATTF = el.dataset.k; $$('[data-act="attF"]').forEach(b => { b.classList.toggle("on", b.dataset.k === ATTF); b.setAttribute("aria-pressed", b.dataset.k === ATTF); }); attFilter(); },
   async attSame(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid), f = DB.sessions.find(x => x.id === el.dataset.from); if (!s || !f) return;
     const ids = new Set(playersOf(s.group_id).map(p => p.id)), was = s.attendance || {};
