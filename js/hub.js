@@ -437,15 +437,18 @@ function groupsScreen() {
   const progs = myPrograms();
   let h = `<div class="row">${hd("users", "Grids", "var(--pitch)", "h1")}<span class="hbtns"><a class="btn" href="#/cal">${ico("cal")}Calendar</a>${isAdmin() || myPrograms(true).length > 1 ? `<a class="btn" href="#/progs">${ico("flag")}Programmes</a>` : ""}</span></div>`;
   if (!progs.length) h += empty(isAdmin() ? "Create a programme first." : `You are not in a programme yet. Ask your driver or admin to invite ${esc(ME.email)}.`);
+  const gv = gridView(), seen = progs.reduce((a, pr) => a + DB.groups.filter(g => g.program_id === pr.id && (isDriver(pr.id) || iCoach(g.id))).length, 0);
+  if (seen > 1) h += `<div class="gview"><div class="calkey" aria-label="Order grids">${Object.entries(GSORTS).map(([k, l]) => `<button type="button" class="ck${gv.sort === k ? " on" : ""}" data-act="gView" data-k="sort" data-v="${k}" aria-pressed="${gv.sort === k}">${l}</button>`).join("")}</div>
+    <div class="calkey" aria-label="Show as">${[["cards", "Cards"], ["list", "List"]].map(([k, l]) => `<button type="button" class="ck${gv.look === k ? " on" : ""}" data-act="gView" data-k="look" data-v="${k}" aria-pressed="${gv.look === k}">${l}</button>`).join("")}</div></div>`;
   for (const pr of progs) {
     const role = roleIn(pr.id), all = calGroups(`p-${pr.id}`).length ? calGroups(`p-${pr.id}`) : DB.groups.filter(g => g.program_id === pr.id);
     const col = {}; all.forEach(g => { col[g.id] = gridColor(g); });
-    const gs = all.filter(g => isDriver(pr.id) || iCoach(g.id)), kids = gs.reduce((a, g) => a + playersOf(g.id).length, 0), noCoach = gs.filter(g => !coachesOf(g.id).length).length;
+    const gs = gridOrder(all.filter(g => isDriver(pr.id) || iCoach(g.id)), gv.sort), kids = gs.reduce((a, g) => a + playersOf(g.id).length, 0), noCoach = gs.filter(g => !coachesOf(g.id).length).length;
     const lg = detailsOf(pr).logo;
     h += `<section class="prog"><div class="row"><div class="hd">${lg ? `<img class="plogo xs" data-file="${esc(lg.path)}" alt="">` : ""}<div><h2>${esc(pr.name)}</h2><p class="mute small">${ROLE[role]}${pr.start_date ? ` · ${esc(niceY(pr.start_date))} – ${esc(niceY(pr.end_date))}` : ""}</p></div></div>
       ${addMenu([["newGroup", "+ New grid"], isDriver(pr.id) && [`#/cal/p-${pr.id}`, "Programme calendar"], [`#/p/${pr.id}`, isDriver(pr.id) ? "✎ Manage programme" : "Programme details"]], { pid: pr.id }, `Add to ${pr.name}`)}</div>
       ${gs.length ? `<p class="gsum"><b>${gs.length}</b> grid${gs.length > 1 ? "s" : ""} · <b>${kids}</b> players${noCoach ? ` · <span class="warn">${noCoach} without a coach</span>` : ""}</p>` : ""}
-      <div class="gcards">${gs.map(g => gcard(g, col[g.id])).join("") || `<p class="mute">No grids yet.</p>`}</div></section>`;
+      <div class="${gv.look === "list" ? "glines" : "gcards"}">${gs.map(g => gv.look === "list" ? gline(g, col[g.id]) : gcard(g, col[g.id])).join("") || `<p class="mute">No grids yet.</p>`}</div></section>`;
   }
   const total = progs.reduce((a, pr) => a + DB.groups.filter(g => g.program_id === pr.id && (isDriver(pr.id) || iCoach(g.id))).length, 0);
   if (total > 6) h = h.replace('</div>', `</div><input type="search" id="gq" class="lsearch" placeholder="Find a grid or coach" value="${esc(GQ)}" aria-label="Find a grid or coach"><p class="mute" id="gqn" hidden></p>`);
@@ -487,6 +490,24 @@ function gcard(g, col) {
 }
 
 let GQ = "";
+// how the Grids page orders and shows grids, kept per person on this phone
+const GSORTS = { next: "Next up", az: "A–Z", look: "Needs a look" };
+const gridView = () => { try { return { sort: "next", look: "cards", ...JSON.parse(localStorage.getItem("hub.gview." + ME.id) || "{}") }; } catch { return { sort: "next", look: "cards" }; } };
+const gridNext = g => sessionsOf(g.id).find(s => s.date >= today() && s.status !== "cancelled");
+// what needs a look first: no coach, then nothing coming up, then the next session without a plan
+const gridNeed = g => { const nx = gridNext(g); return !coachesOf(g.id).length ? 3 : !nx ? 2 : !hasPlan(nx) ? 1 : 0; };
+function gridOrder(gs, how) {
+  const by = how === "az" ? (a, b) => a.name.localeCompare(b.name)
+    : how === "look" ? (a, b) => gridNeed(b) - gridNeed(a) || a.name.localeCompare(b.name)
+    : (a, b) => { const x = gridNext(a), y = gridNext(b); return (x ? x.date + (x.start_time || "") : "9").localeCompare(y ? y.date + (y.start_time || "") : "9") || a.name.localeCompare(b.name); };
+  return gs.slice().sort(by);
+}
+// one line per grid, for when there are many
+function gline(g, col) {
+  const nx = gridNext(g), plan = nx && hasPlan(nx), need = gridNeed(g), cs = coachesOf(g.id);
+  return `<a class="gcard gline" href="#/g/${g.id}" style="--gc:${col || "var(--pitch)"}"><i></i><span class="gl1"><b>${esc(g.name)}</b><small>${playersOf(g.id).length} players · ${cs.length ? cs.map(u => esc(nameOf(u).split(" ")[0])).join(", ") : `<em class="warn">no coach</em>`}</small></span>
+    <span class="gl2">${nx ? `<small>${esc(when(nx.date))}${nx.start_time ? " " + esc(nx.start_time) : ""}</small><span class="st ${plan ? "planned" : "unplanned"}">${plan ? "Plan ready" : "No plan"}</span>` : `<small class="mute">Nothing coming up</small>`}</span>${need >= 2 ? `<em class="gldot" title="Needs a look"></em>` : ""}</a>`;
+}
 function groupForm(g, pid) {
   g = g || { name: "", age_group: "", grade: "", gender: "mixed", max_players: 20, level: "beginner", venue: "" };
   return `<form id="gf">${dhead(g.id ? "Edit grid" : "New grid", esc(program(pid || g.program_id)?.name || ""))}
@@ -2318,6 +2339,7 @@ const PA_ME = {
   async reusePlan(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid), f = DB.sessions.find(x => x.id === el.dataset.from); if (!s || !f || !f.plan) return;
     await save("sessions", s.id, { plan: JSON.parse(JSON.stringify(f.plan)), ...(s.status === "unplanned" ? { status: "planned" } : {}) }); render();
     undoToast("Plan copied. Edit it to fit today.", async () => { await save("sessions", s.id, { plan: s.plan || null, status: s.status }); render(); }); },
+  gView(el) { const v = { ...gridView(), [el.dataset.k]: el.dataset.v }; try { localStorage.setItem("hub.gview." + ME.id, JSON.stringify(v)); } catch {} render(); },
   pSort(el) { PSORT = el.dataset.k; render(); },
   homeJump(el) { const t = $("#" + el.dataset.k); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); },
   meSaved() { Object.assign(LQ, { saved: true, mine: false }); libKeep(); go("#/lib"); },
