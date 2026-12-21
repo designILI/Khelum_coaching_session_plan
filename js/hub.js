@@ -353,14 +353,23 @@ function homeScreen() {
     const all = myPrograms(true), n = k => all.filter(x => progStatus(x) === k).length;
     h += `<a class="pstrip" href="#/progs">${ico("flag")}<b>Programmes</b>${["running", "upcoming", "past", "archived"].filter(n).map(k => `<span style="--c:${PSTAT[k][1]}">${n(k)} ${PSTAT[k][0].toLowerCase()}</span>`).join("") || `<span style="--c:var(--mute)">none yet</span>`}<span class="chev">›</span></a>`;
   }
-  h += glance(homeSessions().filter(s => s.date === t && s.status !== "cancelled").length, toClose.length, careList().length, unreadTotal(), myRoles0().length);
-  if (nx) h += nextCard(nx) + `<p class="remind">${ico("bulb")}<span><b>Coach reminder:</b> ${esc(dayPick(CC.coach.during))}</span></p>`;
+  // sessions in the coming week still without a plan, and plans started but not saved
+  const toPlan = mine.filter(s => s.date >= t && s.date <= addDays(t, 7) && s.status === "unplanned").sort(byTime);
+  const drafts = Object.keys(localStorage).filter(k => k.startsWith("hub.draft.")).map(k => DB.sessions.find(s => s.id === k.slice(10))).filter(s => s && canEdit(s.group_id) && s.status !== "cancelled");
+  h += glance(homeSessions().filter(s => s.date === t && s.status !== "cancelled").length, toClose.length, careList().length, unreadTotal(), myRoles0().length,
+    toPlan.length && [toPlan.length === 1 ? `#/s/${toPlan[0].id}` : "homeJump|h-plan", toPlan.length], drafts.length && [drafts.length === 1 ? `#/plan/${drafts[0].id}/${(savedDraft(drafts[0].id) || {}).step || "review"}` : "#/me", drafts.length]);
+  // the last session you finished, in one line
+  const last = mine.filter(s => s.date <= t && s.status === "done").sort(byTime).pop();
+  const recap = last ? (() => { const all = playersOf(last.group_id).length, st = (DB.player_marks || []).filter(m => m.session_id === last.id && m.kind === "star").length;
+    return `<a class="recap" href="#/s/${last.id}">${ico("check")}<span><b>Last time</b> · ${esc((group(last.group_id) || {}).name || "")}, ${esc(when(last.date))}: ${present(last)}/${all} came${st ? ` · ${st} star${st > 1 ? "s" : ""}` : ""}${last.notes ? ` · “${esc(last.notes.slice(0, 60))}${last.notes.length > 60 ? "…" : ""}”` : ""}</span><b class="chev">›</b></a>`; })() : "";
+  if (nx) h += nextCard(nx) + recap + `<p class="remind">${ico("bulb")}<span><b>Coach reminder:</b> ${esc(dayPick(CC.coach.during))}</span></p>`;
   h += weekStrip();
   h += careSection();
   const myRoles = myRoles0();
   if (myRoles.length) h += `<div id="h-roles">${hd("flag", "My roles", "var(--berry)", "h2", "sh")}</div><ul class="plist roles card">${myRoles.map(r => roleRow(r, true)).join("")}</ul>`;
   if (myGroups().length || !progs.some(x => isDriver(x.id))) {
     if (todays.length) h += `${hd("sun", "Today", "var(--amber)", "h2", "sh")}${todays.map(s => sessionRow(s)).join("")}`;
+    if (toPlan.length > 1) h += `<div id="h-plan">${hd("list", "To plan this week", "var(--grape)", "h2", "sh")}</div>${toPlan.map(s => sessionRow(s)).join("")}`;
     if (toClose.length) h += `<div id="h-fin">${hd("check", "To finish", "var(--cone)", "h2", "sh")}</div><p class="mute small">Past sessions not marked done or cancelled.</p>${toClose.map(s => sessionRow(s)).join("")}`;
     h += `<div class="row shrow">${hd("cal", "Coming up", "var(--sky)", "h2", "sh")}<a class="lnk" href="#/cal">${ico("cal")}Calendar</a></div>${next.length ? next.map(s => sessionRow(s)).join("") : `<p class="mute">Nothing else scheduled.</p>`}`;
     if (!myGroups().length) h += empty("You have no grid yet.", progs.filter(x => roleIn(x.id) === "coach").length ? `<a class="btn go" href="#/groups">${ico("plus")}Create your team</a>` : "");
@@ -372,8 +381,10 @@ function homeScreen() {
 
 const myRoles0 = () => (DB.program_roles || []).filter(r => r.user_id === ME.id && !r.done).sort((a, b) => (a.due || "9").localeCompare(b.due || "9"));
 // one line under "Hello": what needs you today, each a tap away; nothing to show means a calm "All clear"
-function glance(today_, fin, care, unread, roles) {
+function glance(today_, fin, care, unread, roles, plan, drafts) {
   const c = [today_ && [`#/cal/${homeScope()}/day/${today()}`, "sun", "var(--amber)", `${today_} today`],
+    plan && [plan[0], "list", "var(--grape)", `${plan[1]} to plan`],
+    drafts && [drafts[0], "edit", "var(--amber)", `${drafts[1]} unsaved plan${drafts[1] > 1 ? "s" : ""}`],
     fin && ["homeJump|h-fin", "check", "var(--cone)", `${fin} to finish`],
     care && ["homeJump|h-care", "heart", "var(--berry)", `${care} to check on`],
     roles && ["homeJump|h-roles", "flag", "var(--grape)", `${roles} role${roles > 1 ? "s" : ""}`],
