@@ -438,8 +438,7 @@ function groupsScreen() {
   let h = `<div class="row">${hd("users", "Grids", "var(--pitch)", "h1")}<span class="hbtns"><a class="btn" href="#/cal">${ico("cal")}Calendar</a>${isAdmin() || myPrograms(true).length > 1 ? `<a class="btn" href="#/progs">${ico("flag")}Programmes</a>` : ""}</span></div>`;
   if (!progs.length) h += empty(isAdmin() ? "Create a programme first." : `You are not in a programme yet. Ask your driver or admin to invite ${esc(ME.email)}.`);
   const gv = gridView(), seen = progs.reduce((a, pr) => a + DB.groups.filter(g => g.program_id === pr.id && (isDriver(pr.id) || iCoach(g.id))).length, 0);
-  if (seen > 1) h += `<div class="gview"><div class="calkey" aria-label="Order grids">${Object.entries(GSORTS).map(([k, l]) => `<button type="button" class="ck${gv.sort === k ? " on" : ""}" data-act="gView" data-k="sort" data-v="${k}" aria-pressed="${gv.sort === k}">${l}</button>`).join("")}</div>
-    <div class="calkey" aria-label="Show as">${[["cards", "Cards"], ["list", "List"]].map(([k, l]) => `<button type="button" class="ck${gv.look === k ? " on" : ""}" data-act="gView" data-k="look" data-v="${k}" aria-pressed="${gv.look === k}">${l}</button>`).join("")}</div></div>`;
+  if (seen > 1) h += gridViewBar(gv);
   for (const pr of progs) {
     const role = roleIn(pr.id), all = calGroups(`p-${pr.id}`).length ? calGroups(`p-${pr.id}`) : DB.groups.filter(g => g.program_id === pr.id);
     const col = {}; all.forEach(g => { col[g.id] = gridColor(g); });
@@ -502,6 +501,8 @@ function gridOrder(gs, how) {
     : (a, b) => { const x = gridNext(a), y = gridNext(b); return (x ? x.date + (x.start_time || "") : "9").localeCompare(y ? y.date + (y.start_time || "") : "9") || a.name.localeCompare(b.name); };
   return gs.slice().sort(by);
 }
+const gridViewBar = gv => `<div class="gview"><div class="calkey" aria-label="Order grids">${Object.entries(GSORTS).map(([k, l]) => `<button type="button" class="ck${gv.sort === k ? " on" : ""}" data-act="gView" data-k="sort" data-v="${k}" aria-pressed="${gv.sort === k}">${l}</button>`).join("")}</div>
+    <div class="calkey" aria-label="Show as">${[["cards", "Cards"], ["list", "List"]].map(([k, l]) => `<button type="button" class="ck${gv.look === k ? " on" : ""}" data-act="gView" data-k="look" data-v="${k}" aria-pressed="${gv.look === k}">${l}</button>`).join("")}</div></div>`;
 // one line per grid, for when there are many
 function gline(g, col) {
   const nx = gridNext(g), plan = nx && hasPlan(nx), need = gridNeed(g), cs = coachesOf(g.id);
@@ -630,11 +631,16 @@ function progGlance(pr, gs) {
     span = t < pr.start_date ? `Starts ${esc(when(pr.start_date))} · ${wks} weeks` : t > pr.end_date ? `Finished ${esc(niceY(pr.end_date))}` : `Week ${wk} of ${wks} · ${left} day${left === 1 ? "" : "s"} left`;
     span = `<div class="pspan"><p>${ico("flag")}${span}</p><div class="pbar"><i style="width:${Math.round(100 * gone / days)}%"></i></div></div>`;
   }
-  return `<section class="panel pglance" aria-label="At a glance">${hd("target", "At a glance", "var(--sky)")}${span}
+  const att = roll ? Math.round(100 * here / roll) : null, drv = isDriver(pr.id), todo = up.filter(s => !hasPlan(s)).sort((a, b) => (a.date + (a.start_time || "")).localeCompare(b.date + (b.start_time || "")));
+  // a short update for WhatsApp or the chat: numbers only, never a child's name
+  const share = [`⚽ ${pr.name}`, span.replace(/<[^>]+>/g, "").trim(), `Sessions done: ${done.length} of ${due.length}`, att != null ? `Attendance: ${att}%` : "", `Plans ready for the next 7 days: ${up.filter(hasPlan).length} of ${up.length}`, `${kids} players in ${gs.length} grid${gs.length > 1 ? "s" : ""}`].filter(Boolean).join("\n");
+  return `<section class="panel pglance" aria-label="At a glance"><div class="row">${hd("target", "At a glance", "var(--sky)")}<button class="btn sm" data-act="progShare" data-t="${esc(share)}">${ico("share")}Share update</button></div>${span}
     <div class="kpis k4"><a class="kpi" href="#/cal/${sc}/month/${t}"><b>${done.length}<small>/${due.length}</small></b><span>sessions done</span></a>
       <div class="kpi"><b>${roll ? Math.round(100 * here / roll) + "%" : "–"}</b><span>attendance</span></div>
       <a class="kpi" href="#/cal/${sc}/week/${t}"><b>${up.filter(hasPlan).length}<small>/${up.length}</small></b><span>plans ready, 7 days</span></a>
-      <a class="kpi" href="#/p/${pr.id}/grids"><b>${kids}</b><span>players in ${gs.length} grid${gs.length > 1 ? "s" : ""}</span></a></div></section>`;
+      <a class="kpi" href="#/p/${pr.id}/grids"><b>${kids}</b><span>players in ${gs.length} grid${gs.length > 1 ? "s" : ""}</span></a></div>
+    ${drv && todo.length ? `<h3 class="sh3">${ico("list")} Still to plan</h3><ul class="ptodo">${todo.slice(0, 5).map(s => { const g = group(s.group_id) || {}, cs = coachesOf(g.id);
+      return `<li style="--gc:${gridColor(g)}"><i></i><a href="#/s/${s.id}"><b>${esc(g.name || "")}</b><small>${esc(when(s.date))}${s.start_time ? " " + esc(s.start_time) : ""} · ${cs.length ? cs.map(u => esc(nameOf(u).split(" ")[0])).join(", ") : "no coach"}</small></a>${cs.length ? `<button class="btn sm" data-act="progNudge" data-sid="${s.id}" data-pid="${pr.id}">${ico("chat")}Remind</button>` : ""}</li>`; }).join("")}</ul>${todo.length > 5 ? `<p class="mute small">and ${todo.length - 5} more in the <a href="#/cal/p-${pr.id}/week/${t}">calendar</a></p>` : ""}` : ""}</section>`;
 }
 function programScreen(pid, tab = "overview") {
   const pr = program(pid); if (!pr) return notFound();
@@ -674,7 +680,7 @@ function programScreen(pid, tab = "overview") {
     }).join("");
   } else if (tab === "grids") {
     const kids = DB.players.filter(x => gs.some(g => g.id === x.group_id) && x.active !== false).length;
-    h += `<div class="rbar"><p>${gs.length} ${gs.length === 1 ? "grid" : "grids"} · ${kids} players</p><button class="btn sm go" data-act="newGroup" data-pid="${pid}">${ico("plus")}New grid</button></div><div class="gcards">${gs.map(g => gcard(g, gridColor(g))).join("") || empty("No grids yet. A grid is a group of players with their coach, for example U10 girls.")}</div>`;
+    h += `<div class="rbar"><p>${gs.length} ${gs.length === 1 ? "grid" : "grids"} · ${kids} players</p><button class="btn sm go" data-act="newGroup" data-pid="${pid}">${ico("plus")}New grid</button></div>${(gv => `${gs.length > 1 ? gridViewBar(gv) : ""}<div class="${gv.look === "list" ? "glines" : "gcards"}">${gridOrder(gs, gv.sort).map(g => gv.look === "list" ? gline(g, gridColor(g)) : gcard(g, gridColor(g))).join("") || empty("No grids yet. A grid is a group of players with their coach, for example U10 girls.")}</div>`)(gridView())}`;
   } else if (tab === "people") {
     const nD = members.filter(m => m.role === "driver").length, nC = members.length - nD;
     h += `<div class="rbar"><p>${nD} ${nD === 1 ? "driver" : "drivers"} · ${nC} ${nC === 1 ? "coach" : "coaches"}${drv && inv.length ? ` · ${inv.length} invited` : ""}</p>${drv ? addMenu([["invite", "Invite a person"], ["peopleCsv", "Upload a CSV list"]], { pid }, "Add people") : ""}</div>`;
@@ -2339,6 +2345,13 @@ const PA_ME = {
   async reusePlan(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid), f = DB.sessions.find(x => x.id === el.dataset.from); if (!s || !f || !f.plan) return;
     await save("sessions", s.id, { plan: JSON.parse(JSON.stringify(f.plan)), ...(s.status === "unplanned" ? { status: "planned" } : {}) }); render();
     undoToast("Plan copied. Edit it to fit today.", async () => { await save("sessions", s.id, { plan: s.plan || null, status: s.status }); render(); }); },
+  async progShare(el) { const t = el.dataset.t;
+    try { if (navigator.share) { await navigator.share({ text: t }); return; } await navigator.clipboard.writeText(t); toast("Update copied. Paste it into WhatsApp or the chat."); } catch (e) { if (e && e.name !== "AbortError") toast("Could not share. Try again."); } },
+  // a friendly reminder, written into the programme chat's box for you to check and send
+  progNudge(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid); if (!s) return; const g = group(s.group_id) || {};
+    const who = coachesOf(g.id).map(u => nameOf(u).split(" ")[0]).join(" and ");
+    const t = `Hi ${who}, a friendly reminder: ${g.name} ${(w => /^(Today|Tomorrow)$/.test(w) ? w.toLowerCase() : "on " + w)(when(s.date))}${s.start_time ? " at " + s.start_time : ""} still needs a plan. Thank you! 🙏`;
+    try { localStorage.setItem("hub.cdraft." + ME.id + "." + el.dataset.pid, t); } catch {} go(`#/chat/${el.dataset.pid}`); },
   gView(el) { const v = { ...gridView(), [el.dataset.k]: el.dataset.v }; try { localStorage.setItem("hub.gview." + ME.id, JSON.stringify(v)); } catch {} render(); },
   pSort(el) { PSORT = el.dataset.k; render(); },
   homeJump(el) { const t = $("#" + el.dataset.k); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); },
