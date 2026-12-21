@@ -898,7 +898,7 @@ function groupScreen(gid, tab = "sessions") {
       ${ps.length ? `<ul class="plist" id="plist">${ps.map(p => {
         const done = sessionsOf(gid).filter(s => s.status === "done"), came = done.filter(s => (s.attendance || {})[p.id]).length;
         const notes = DB.player_notes.filter(x => x.player_id === p.id).length, c = ed ? careOf(p.id) : null;
-        return `<li data-name="${esc(p.full_name.toLowerCase())}"><a class="grow pl" href="#/pl/${p.id}"><span class="av ${p.gender}">${esc(p.full_name.split(" ").map(w => w[0]).join("").slice(0, 2))}</span><span class="grow"><b>${esc(p.full_name)}</b><small>${PGENDER[p.gender]} · came ${came}/${done.length}${done.length ? ` (${Math.round(100 * came / done.length)}%)` : ""}${notes ? ` · ${notes} note${notes > 1 ? "s" : ""}` : ""}</small></span>${c ? `<span class="mkmini">${c.stars.length ? `<span class="star">${ico("star")}${c.stars.length}</span>` : ""}${c.moons ? `<span class="moon ${c.need || ""}">${ico("moon")}${c.moons}</span>` : ""}</span>` : ""}<span class="chev">›</span></a></li>`;
+        return `<li data-name="${esc(p.full_name.toLowerCase())}"><a class="grow pl" href="#/pl/${p.id}"><span class="av ${p.gender}">${esc(p.full_name.split(" ").map(w => w[0]).join("").slice(0, 2))}</span><span class="grow"><b>${esc(p.full_name)}</b><small>${PGENDER[p.gender]} · came ${came}/${done.length}${done.length ? ` (${Math.round(100 * came / done.length)}%)` : ""}${notes ? ` · ${notes} note${notes > 1 ? "s" : ""}` : ""}</small>${done.length ? `<span class="last4" aria-label="Last ${Math.min(4, done.length)} sessions: ${done.slice(-4).map(s => (s.attendance || {})[p.id] ? "here" : "away").join(", ")}">${done.slice(-4).map(s => `<i class="${(s.attendance || {})[p.id] ? "on" : ""}" title="${esc(nice(s.date))}"></i>`).join("")}</span>` : ""}</span>${c ? `<span class="mkmini">${c.stars.length ? `<span class="star">${ico("star")}${c.stars.length}</span>` : ""}${c.moons ? `<span class="moon ${c.need || ""}">${ico("moon")}${c.moons}</span>` : ""}</span>` : ""}<span class="chev">›</span></a></li>`;
       }).join("")}</ul>` : empty("No players yet. Upload a CSV file with each player's full name and gender, or add them one by one.", ed ? `<div class="acts"><button class="btn go" data-act="addPlayer" data-gid="${gid}">${ico("plus")}Add a player</button><button class="btn" data-act="csv" data-gid="${gid}">${ico("upload")}Upload a CSV list</button></div>` : "")}`;
   } else if (tab === "info") {
     const cs = coachesOf(gid), drv = isDriver(g.program_id);
@@ -917,16 +917,20 @@ function groupScreen(gid, tab = "sessions") {
     const dn = ss.filter(s => s.status === "done"), roll = n * dn.length, here = dn.reduce((a, s) => a + present(s), 0);
     if (nx) h += nextCard(nx);
     if (ss.length) h += `<div class="kpis"><a class="kpi" href="${calUrl}"><b>${done}<small>/${all}</small></b><span>sessions done</span></a><div class="kpi"><b>${roll ? Math.round(100 * here / roll) + "%" : "–"}</b><span>attendance</span></div><a class="kpi" href="${calUrl.replace("/month/", "/week/")}"><b>${wk.filter(hasPlan).length}<small>/${wk.length}</small></b><span>plans ready, 7 days</span></a></div>`;
+    // turnout for the last eight finished sessions, one bar each
+    const lastDone = dn.slice(-8);
+    if (lastDone.length >= 2 && n) h += `<div class="turn" aria-label="Players at the last ${lastDone.length} sessions">${lastDone.map(s => { const k = present(s); return `<a href="#/s/${s.id}" title="${esc(nice(s.date))}: ${k} of ${n}"><i style="height:${Math.max(6, Math.round(100 * k / n))}%"></i><small>${k}</small></a>`; }).join("")}</div><p class="turnl mute small">Players at the last ${lastDone.length} sessions</p>`;
+    const needPlan = up.filter(s => s.status === "unplanned");
     h += `<div class="rbar"><a class="lnk" href="${calUrl}">${ico("cal")}See in calendar</a>${add}</div>
       ${!ss.length ? empty(isDriver(g.program_id) ? "No sessions yet. Build the calendar: dates, days, time and number of sessions." : "No sessions yet. Your driver builds the calendar, or add a session yourself.") : ""}
-      ${up.length ? `${hd("cal", "Upcoming", "var(--sky)", "h2", "sh")}${firstFew(up)}` : ""}
+      ${up.length ? `${hd("cal", "Upcoming", "var(--sky)", "h2", "sh")}${ed && needPlan.length && needPlan.length < up.length ? `<div class="calkey gupf">${[["all", "All"], ["plan", `Needs a plan (${needPlan.length})`]].map(([k, l]) => `<button type="button" class="ck${GUP === k ? " on" : ""}" data-act="gUp" data-k="${k}" aria-pressed="${GUP === k}">${l}</button>`).join("")}</div>` : ""}${firstFew(GUP === "plan" && ed && needPlan.length ? needPlan : up)}` : ""}
       ${past.length ? `${hd("clock", "Past", "var(--mute)", "h2", "sh")}${firstFew(past)}` : ""}`;
   }
   view.innerHTML = h;
   const pq = $("#pq");
   if (pq) pq.addEventListener("input", () => { const v = pq.value.trim().toLowerCase(); $$("#plist > li").forEach(li => { li.hidden = !!v && !li.dataset.name.includes(v); }); });
 }
-let PSORT = "az", ATTF = "all", RC = null;
+let PSORT = "az", ATTF = "all", RC = null, GUP = "all";
 function rcDraw() { const s = DB.sessions.find(x => x.id === RC.sid), ps = playersOf(s.group_id), x = ps[RC.i], on = !!(s.attendance || {})[x.id];
   modal(`${dhead("Roll call", `${RC.i + 1} of ${ps.length}`)}<div class="rcbar"><i style="width:${(100 * RC.i / ps.length).toFixed(1)}%"></i></div>
     <p class="rcname">${esc(x.full_name)}</p><p class="mute center small">${on ? "Ticked as here" : "Not ticked yet"}</p>
@@ -2353,6 +2357,7 @@ const PA_ME = {
     const t = `Hi ${who}, a friendly reminder: ${g.name} ${(w => /^(Today|Tomorrow)$/.test(w) ? w.toLowerCase() : "on " + w)(when(s.date))}${s.start_time ? " at " + s.start_time : ""} still needs a plan. Thank you! 🙏`;
     try { localStorage.setItem("hub.cdraft." + ME.id + "." + el.dataset.pid, t); } catch {} go(`#/chat/${el.dataset.pid}`); },
   gView(el) { const v = { ...gridView(), [el.dataset.k]: el.dataset.v }; try { localStorage.setItem("hub.gview." + ME.id, JSON.stringify(v)); } catch {} render(); },
+  gUp(el) { GUP = el.dataset.k; render(); },
   pSort(el) { PSORT = el.dataset.k; render(); },
   homeJump(el) { const t = $("#" + el.dataset.k); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); },
   meSaved() { Object.assign(LQ, { saved: true, mine: false }); libKeep(); go("#/lib"); },
