@@ -930,7 +930,20 @@ function groupScreen(gid, tab = "sessions") {
   const pq = $("#pq");
   if (pq) pq.addEventListener("input", () => { const v = pq.value.trim().toLowerCase(); $$("#plist > li").forEach(li => { li.hidden = !!v && !li.dataset.name.includes(v); }); });
 }
-let PSORT = "az", ATTF = "all", RC = null, GUP = "all";
+let PSORT = "az", ATTF = "all", RC = null, GUP = "all", RUN = null;
+// "Run the session": one activity at a time with a countdown, so the coach can leave the phone on the bench
+function runSegs(p) { return [...(p.warm || []).map(x => ["Warm-up", x.title, x.min]), ...(p.core || []).map(x => ["Core", x.title, x.min]),
+  p.refMin ? ["Reflection", p.topic ? `Talk about ${p.topic}` : "Players reflect", p.refMin] : null, p.closeMin ? ["Takeaway", p.takeaway || "Wrap up", p.closeMin] : null].filter(Boolean); }
+function runDraw() { const R = RUN, sg = R.segs[R.i], nx = R.segs[R.i + 1];
+  modal(`${dhead("Run the session", `${R.i + 1} of ${R.segs.length}`)}<div class="rcbar"><i style="width:${(100 * R.i / R.segs.length).toFixed(1)}%"></i></div>
+    <p class="runk">${esc(sg[0])}</p><p class="rcname">${esc(sg[1])}</p><p class="runt" id="runt" aria-live="off"></p>
+    <p class="mute center small">${nx ? `Next: <b>${esc(nx[1])}</b> · ${nx[2]} min` : "Last one. Well done, coach!"}</p>
+    <div class="rcbtns"><button class="btn" data-act="runMove" data-d="-1" ${R.i ? "" : "disabled"}>${ico("prev")}Back</button><button class="btn go" data-act="runMove" data-d="1">${nx ? `Next${ico("next")}` : `${ico("check")}Finish`}</button></div>`);
+  runTick(); }
+function runTick() { const R = RUN, el = $("#runt"); if (!R || !el) return; const left = R.segs[R.i][2] * 60 - Math.floor((Date.now() - R.at) / 1000);
+  el.textContent = left > 0 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : "Time's up";
+  el.classList.toggle("up", left <= 0); if (left === 0 && navigator.vibrate) navigator.vibrate([200, 100, 200]); }
+function runStop() { if (!RUN) return; clearInterval(RUN.t); if (RUN.lock) RUN.lock.release().catch(() => {}); RUN = null; }
 function rcDraw() { const s = DB.sessions.find(x => x.id === RC.sid), ps = playersOf(s.group_id), x = ps[RC.i], on = !!(s.attendance || {})[x.id];
   modal(`${dhead("Roll call", `${RC.i + 1} of ${ps.length}`)}<div class="rcbar"><i style="width:${(100 * RC.i / ps.length).toFixed(1)}%"></i></div>
     <p class="rcname">${esc(x.full_name)}</p><p class="mute center small">${on ? "Ticked as here" : "Not ticked yet"}</p>
@@ -996,7 +1009,10 @@ function sessionScreen(sid) {
         <label class="tile" style="--c:var(--sky)"><input type="file" class="sr" accept="image/*,application/pdf" multiple data-act="planFiles" data-sid="${sid}"><span class="badge">${ico("camera")}</span><b>Photo</b></label></div>
       ${lastPlan ? `<button class="btn wide reuse" data-act="reusePlan" data-sid="${sid}" data-from="${lastPlan.id}">${ico("refresh")}Use last session's plan <small>(${esc(nice(lastPlan.date))} · ${planMinutes(lastPlan.plan)} min)</small></button>` : ""}` : `<p class="mute">No plan yet.</p>`;
   } else {
-    h += planView(p) + (ed ? `<div class="rbar mt"><button class="btn go" data-act="pEdit" data-sid="${sid}">${ico("edit")}Edit plan</button>${addMenu([[`#/fix/${sid}/area`, "Fix a problem"], [`#/ai/${sid}`, "Ask the helper"]], { sid }, "Other ways to plan", "spark", "More ways", "alt")}</div>` : "");
+    const nextOpen = all.slice(at + 1).find(x => x.status === "unplanned");
+    h += (s.date === today() && s.status !== "cancelled" ? `<button class="btn wide reuse runb" data-act="runStart" data-sid="${sid}">${ico("clock")}Run the session <small>activity by activity, with a timer</small></button>` : "")
+      + planView(p) + (ed && nextOpen ? `<button class="btn wide reuse" data-act="copyNext" data-sid="${sid}" data-to="${nextOpen.id}">${ico("refresh")}Use this plan next time <small>(${esc(when(nextOpen.date))})</small></button>` : "")
+      + (ed ? `<div class="rbar mt"><button class="btn go" data-act="pEdit" data-sid="${sid}">${ico("edit")}Edit plan</button>${addMenu([[`#/fix/${sid}/area`, "Fix a problem"], [`#/ai/${sid}`, "Ask the helper"]], { sid }, "Other ways to plan", "spark", "More ways", "alt")}</div>` : "");
   }
   const files = s.attachments || [];
   if (files.length || (ed && has)) h += `<h3 class="sh3">${ico("camera")} Photos and PDFs</h3><div class="files">${files.map((f, i) => `<div class="fbox">${fileView(f)}${ed ? `<button class="x sm" data-act="rmFile" data-sid="${sid}" data-i="${i}" aria-label="Remove ${esc(f.name)}">${ico("x")}</button>` : ""}</div>`).join("")}
@@ -2357,6 +2373,14 @@ const PA_ME = {
     const t = `Hi ${who}, a friendly reminder: ${g.name} ${(w => /^(Today|Tomorrow)$/.test(w) ? w.toLowerCase() : "on " + w)(when(s.date))}${s.start_time ? " at " + s.start_time : ""} still needs a plan. Thank you! 🙏`;
     try { localStorage.setItem("hub.cdraft." + ME.id + "." + el.dataset.pid, t); } catch {} go(`#/chat/${el.dataset.pid}`); },
   gView(el) { const v = { ...gridView(), [el.dataset.k]: el.dataset.v }; try { localStorage.setItem("hub.gview." + ME.id, JSON.stringify(v)); } catch {} render(); },
+  async runStart(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid); if (!s || !s.plan) return; const segs = runSegs(s.plan); if (!segs.length) return toast("Add activities to the plan first");
+    runStop(); RUN = { sid: s.id, segs, i: 0, at: Date.now(), t: setInterval(runTick, 1000) }; runDraw();
+    $("#dlg").addEventListener("close", runStop, { once: true });
+    try { if (navigator.wakeLock) RUN.lock = await navigator.wakeLock.request("screen"); } catch {} },
+  runMove(el) { if (!RUN) return; const i = RUN.i + +el.dataset.d; if (i >= RUN.segs.length) { closeModal(); return toast("Session finished. Take attendance and mark it done."); } RUN.i = Math.max(0, i); RUN.at = Date.now(); runDraw(); },
+  async copyNext(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid), n = DB.sessions.find(x => x.id === el.dataset.to); if (!s || !n || !s.plan) return;
+    await save("sessions", n.id, { plan: JSON.parse(JSON.stringify(s.plan)), status: "planned" }); render();
+    undoToast(`Plan copied to ${when(n.date)}`, async () => { await save("sessions", n.id, { plan: null, status: "unplanned" }); render(); }); },
   gUp(el) { GUP = el.dataset.k; render(); },
   pSort(el) { PSORT = el.dataset.k; render(); },
   homeJump(el) { const t = $("#" + el.dataset.k); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); },
