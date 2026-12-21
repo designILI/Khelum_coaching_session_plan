@@ -55,7 +55,7 @@ Deno.serve(async (req) => {
     ]);
     to = (mem.data || []).map((m) => m.user_id).filter((u) => u !== from);
     const name = String(who.data?.full_name || "Someone").split(" ")[0];
-    const text = String(r.body || "").replace(/\s+/g, " ").trim();
+    const text = String(r.body || "").replace(/^> .+\n/, "").replace(/\s+/g, " ").trim();
     note = { title: pr.data?.name || "Khelum Huddle", body: `${name}: ${text ? text.slice(0, 140) : "sent a file"}`, url: `#/chat/${pid}`, tag: `chat-${r.id}` };
   } else if (ev.table === "player_marks") {
     if (r.kind !== "moon") return json({ skipped: "only moons can raise an alert" });

@@ -47,6 +47,7 @@ const ICONS = {
   camera: '<path d="M4 8h3l2-3h6l2 3h3v12H4z"/><circle cx="12" cy="13.5" r="3.5"/>',
   swap: '<path d="M4 9h15l-4-4M20 15H5l4 4"/>',
   up: '<path d="M12 19V5M6 11l6-6 6 6"/>', down: '<path d="M12 5v14M6 13l6 6 6-6"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/>',
   prev: '<path d="M19 12H5M11 6l-6 6 6 6"/>', next: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
   shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
@@ -352,13 +353,15 @@ function homeScreen() {
     const all = myPrograms(true), n = k => all.filter(x => progStatus(x) === k).length;
     h += `<a class="pstrip" href="#/progs">${ico("flag")}<b>Programmes</b>${["running", "upcoming", "past", "archived"].filter(n).map(k => `<span style="--c:${PSTAT[k][1]}">${n(k)} ${PSTAT[k][0].toLowerCase()}</span>`).join("") || `<span style="--c:var(--mute)">none yet</span>`}<span class="chev">›</span></a>`;
   }
+  h += glance(homeSessions().filter(s => s.date === t && s.status !== "cancelled").length, toClose.length, careList().length, unreadTotal(), myRoles0().length);
   if (nx) h += nextCard(nx) + `<p class="remind">${ico("bulb")}<span><b>Coach reminder:</b> ${esc(dayPick(CC.coach.during))}</span></p>`;
+  h += weekStrip();
   h += careSection();
-  const myRoles = (DB.program_roles || []).filter(r => r.user_id === ME.id && !r.done).sort((a, b) => (a.due || "9").localeCompare(b.due || "9"));
-  if (myRoles.length) h += `${hd("flag", "My roles", "var(--berry)", "h2", "sh")}<ul class="plist roles card">${myRoles.map(r => roleRow(r, true)).join("")}</ul>`;
+  const myRoles = myRoles0();
+  if (myRoles.length) h += `<div id="h-roles">${hd("flag", "My roles", "var(--berry)", "h2", "sh")}</div><ul class="plist roles card">${myRoles.map(r => roleRow(r, true)).join("")}</ul>`;
   if (myGroups().length || !progs.some(x => isDriver(x.id))) {
     if (todays.length) h += `${hd("sun", "Today", "var(--amber)", "h2", "sh")}${todays.map(s => sessionRow(s)).join("")}`;
-    if (toClose.length) h += `${hd("check", "To finish", "var(--cone)", "h2", "sh")}<p class="mute small">Past sessions not marked done or cancelled.</p>${toClose.map(s => sessionRow(s)).join("")}`;
+    if (toClose.length) h += `<div id="h-fin">${hd("check", "To finish", "var(--cone)", "h2", "sh")}</div><p class="mute small">Past sessions not marked done or cancelled.</p>${toClose.map(s => sessionRow(s)).join("")}`;
     h += `<div class="row shrow">${hd("cal", "Coming up", "var(--sky)", "h2", "sh")}<a class="lnk" href="#/cal">${ico("cal")}Calendar</a></div>${next.length ? next.map(s => sessionRow(s)).join("") : `<p class="mute">Nothing else scheduled.</p>`}`;
     if (!myGroups().length) h += empty("You have no grid yet.", progs.filter(x => roleIn(x.id) === "coach").length ? `<a class="btn go" href="#/groups">${ico("plus")}Create your team</a>` : "");
   }
@@ -367,6 +370,30 @@ function homeScreen() {
   view.innerHTML = h;
 }
 
+const myRoles0 = () => (DB.program_roles || []).filter(r => r.user_id === ME.id && !r.done).sort((a, b) => (a.due || "9").localeCompare(b.due || "9"));
+// one line under "Hello": what needs you today, each a tap away; nothing to show means a calm "All clear"
+function glance(today_, fin, care, unread, roles) {
+  const c = [today_ && [`#/cal/${homeScope()}/day/${today()}`, "sun", "var(--amber)", `${today_} today`],
+    fin && ["homeJump|h-fin", "check", "var(--cone)", `${fin} to finish`],
+    care && ["homeJump|h-care", "heart", "var(--berry)", `${care} to check on`],
+    roles && ["homeJump|h-roles", "flag", "var(--grape)", `${roles} role${roles > 1 ? "s" : ""}`],
+    unread && ["#/chat", "chat", "var(--sky)", `${unread} unread`]].filter(Boolean);
+  return `<nav class="glance" aria-label="At a glance">${c.length ? c.map(([v, i, col, l]) => v[0] === "#" ? `<a class="gl" href="${v}" style="--c:${col}">${ico(i)}${l}</a>` : `<button class="gl" data-act="${v.split("|")[0]}" data-k="${v.split("|")[1]}" style="--c:${col}">${ico(i)}${l}</button>`).join("") : `<span class="gl calm" style="--c:var(--pitch)">${ico("check")}All clear</span>`}</nav>`;
+}
+// whose week to show on Home: your own grids, else the programme you drive, else the organisation
+const homeScope = () => { if (myGroups().length) return "me"; const d = myPrograms().find(p => isDriver(p.id)); return isAdmin() ? "all" : d ? `p-${d.id}` : "me"; };
+const homeSessions = (sc = homeScope()) => { const ok = sc === "me" ? s => iCoach(s.group_id) : sc === "all" ? () => true : s => (group(s.group_id) || {}).program_id === sc.slice(2); return DB.sessions.filter(s => liveGroup(s.group_id) && ok(s)); };
+function weekStrip(sc = homeScope()) {
+  const t = today(), m = monday(t);
+  const ss = homeSessions(sc).filter(s => s.date >= m && s.date <= addDays(m, 6));
+  if (!ss.length && sc === "me" && !myGroups().length) return "";
+  let cells = "";
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(m, i), x = pd(d), list = ss.filter(s => s.date === d);
+    cells += `<a class="wd${d === t ? " today" : ""}${d < t ? " past" : ""}" href="#/cal/${sc}/day/${d}" aria-label="${esc(nice(d))}, ${list.length || "no"} session${list.length === 1 ? "" : "s"}"><small>${DN[x.getDay()][0]}</small><b>${x.getDate()}</b><span class="dots">${list.slice(0, 3).map(s => `<i class="${s.status}"></i>`).join("")}${list.length > 3 ? `<em>+${list.length - 3}</em>` : ""}</span></a>`;
+  }
+  return `<section class="wstrip" aria-label="This week"><div class="row"><h2 class="sh3">This week · ${(n => `${n} session${n === 1 ? "" : "s"}`)(ss.filter(s => s.status !== "cancelled").length)}</h2><a class="lnk" href="#/cal/${sc}/week/${t}">${ico("cal")}Calendar</a></div><div class="wdays">${cells}</div></section>`;
+}
 let RANGE = "week";
 function trackPanel(pr, folded, open) {
   const t = today(), gs = DB.groups.filter(g => g.program_id === pr.id);
@@ -400,13 +427,24 @@ function groupsScreen() {
   let h = `<div class="row">${hd("users", "Grids", "var(--pitch)", "h1")}<span class="hbtns"><a class="btn" href="#/cal">${ico("cal")}Calendar</a>${isAdmin() || myPrograms(true).length > 1 ? `<a class="btn" href="#/progs">${ico("flag")}Programmes</a>` : ""}</span></div>`;
   if (!progs.length) h += empty(isAdmin() ? "Create a programme first." : `You are not in a programme yet. Ask your driver or admin to invite ${esc(ME.email)}.`);
   for (const pr of progs) {
-    const role = roleIn(pr.id), gs = DB.groups.filter(g => g.program_id === pr.id && (isDriver(pr.id) || iCoach(g.id)));
+    const role = roleIn(pr.id), all = calGroups(`p-${pr.id}`).length ? calGroups(`p-${pr.id}`) : DB.groups.filter(g => g.program_id === pr.id);
+    const col = {}; all.forEach(g => { col[g.id] = gridColor(g); });
+    const gs = all.filter(g => isDriver(pr.id) || iCoach(g.id)), kids = gs.reduce((a, g) => a + playersOf(g.id).length, 0), noCoach = gs.filter(g => !coachesOf(g.id).length).length;
     const lg = detailsOf(pr).logo;
     h += `<section class="prog"><div class="row"><div class="hd">${lg ? `<img class="plogo xs" data-file="${esc(lg.path)}" alt="">` : ""}<div><h2>${esc(pr.name)}</h2><p class="mute small">${ROLE[role]}${pr.start_date ? ` · ${esc(niceY(pr.start_date))} – ${esc(niceY(pr.end_date))}` : ""}</p></div></div>
       ${addMenu([["newGroup", "+ New grid"], isDriver(pr.id) && [`#/cal/p-${pr.id}`, "Programme calendar"], [`#/p/${pr.id}`, isDriver(pr.id) ? "✎ Manage programme" : "Programme details"]], { pid: pr.id }, `Add to ${pr.name}`)}</div>
-      <div class="gcards">${gs.map(gcard).join("") || `<p class="mute">No grids yet.</p>`}</div></section>`;
+      ${gs.length ? `<p class="gsum"><b>${gs.length}</b> grid${gs.length > 1 ? "s" : ""} · <b>${kids}</b> players${noCoach ? ` · <span class="warn">${noCoach} without a coach</span>` : ""}</p>` : ""}
+      <div class="gcards">${gs.map(g => gcard(g, col[g.id])).join("") || `<p class="mute">No grids yet.</p>`}</div></section>`;
   }
+  const total = progs.reduce((a, pr) => a + DB.groups.filter(g => g.program_id === pr.id && (isDriver(pr.id) || iCoach(g.id))).length, 0);
+  if (total > 6) h = h.replace('</div>', `</div><input type="search" id="gq" class="lsearch" placeholder="Find a grid or coach" value="${esc(GQ)}" aria-label="Find a grid or coach"><p class="mute" id="gqn" hidden></p>`);
   view.innerHTML = h;
+  const q = $("#gq");
+  if (q) { const f = () => { GQ = q.value; const v = GQ.trim().toLowerCase(); let k = 0;
+      $$(".gcard").forEach(c => { const on = !v || c.textContent.toLowerCase().includes(v); c.hidden = !on; if (on) k++; });
+      $$(".prog").forEach(p => { p.hidden = !!v && !$$(".gcard", p).some(c => !c.hidden); });
+      const nn = $("#gqn"); nn.hidden = !v; nn.textContent = k ? `${k} grid${k > 1 ? "s" : ""} found` : "No grid matches."; };
+    q.addEventListener("input", f); if (GQ) f(); }
 }
 // one small "Add" pill that opens a short list, instead of a row of buttons.
 // Each option is [value, label]; a value starting with # opens that page, otherwise it runs that action with the menu's data-*.
@@ -422,14 +460,22 @@ function moreMenu(opts, data, label) {
   return `<label class="mkmenu more">${ico("more")}<select data-menu${menuData(data)} aria-label="${esc(label)}"><option value="" selected>${esc(label)}</option>${menuOpts(opts)}</select></label>`;
 }
 const callOpts = (name, email, phone) => [phone && [`tel:${phone.replace(/\s+/g, "")}`, `Call ${esc(name)}`], email && [`mailto:${email}`, `Email ${esc(name)}`]];
-function gcard(g) {
-  const n = playersOf(g.id).length, nx = sessionsOf(g.id).find(s => s.date >= today() && s.status !== "cancelled");
-  return `<a class="gcard" href="#/g/${g.id}"><h3>${esc(g.name)}</h3>
+// a grid at a glance: colour (the same as in the calendar), players, coach, attendance, and the next session with Plan and Attendance one tap away
+function gcard(g, col) {
+  const n = playersOf(g.id).length, ss = sessionsOf(g.id), t = today();
+  const nx = ss.find(s => s.date >= t && s.status !== "cancelled"), done = ss.filter(s => s.status === "done");
+  const att = done.length && n ? Math.round(100 * done.reduce((a, s) => a + present(s), 0) / (n * done.length)) : null;
+  const cs = coachesOf(g.id), plan = nx && hasPlan(nx);
+  const warn = !cs.length ? "No coach yet" : !nx ? "No session coming up" : "";
+  return `<div class="gcard g2" style="--gc:${col || "var(--pitch)"}"><a class="gmain" href="#/g/${g.id}"><h3>${esc(g.name)}</h3>
     <p>${gridTags(g)}</p>
-    <p class="mute small">${ico("users")} ${n}/${g.max_players} · ${ico("user")} ${coachesOf(g.id).map(nameOf).map(esc).join(", ") || "no coach yet"}</p>
-    <p class="small">${ico("cal")} ${nx ? `${esc(when(nx.date))} ${esc(nx.start_time)} · ${KINDS[nx.kind]}` : "No upcoming sessions"}</p></a>`;
+    <p class="gstat"><span>${ico("users")}${n}/${g.max_players}</span><span>${ico("user")}${cs.length ? cs.map(nameOf).map(x => esc(x.split(" ")[0])).join(", ") : `<em class="warn">none</em>`}</span>${att != null ? `<span class="gatt" title="Attendance so far">${att}%<i style="--w:${att}%"></i></span>` : ""}</p>
+    <p class="gnext">${nx ? `${ico("cal")}<b>${esc(when(nx.date))}${nx.start_time ? " " + esc(nx.start_time) : ""}</b> · ${KINDS[nx.kind]} <span class="st ${plan ? "planned" : "unplanned"}">${plan ? "Plan ready" : "No plan"}</span>` : `<span class="mute">${ico("cal")}No upcoming sessions</span>`}</p>
+    ${warn ? `<p class="gwarn">${ico("info")}${warn}</p>` : ""}</a>
+    ${nx && canEdit(g.id) ? `<div class="gacts"><a href="#/s/${nx.id}">${ico(plan ? "list" : "edit")}${plan ? "See plan" : "Plan it"}</a><a href="#/s/${nx.id}/att">${ico("present")}Attendance</a></div>` : ""}</div>`;
 }
 
+let GQ = "";
 function groupForm(g, pid) {
   g = g || { name: "", age_group: "", grade: "", gender: "mixed", max_players: 20, level: "beginner", venue: "" };
   return `<form id="gf">${dhead(g.id ? "Edit grid" : "New grid", esc(program(pid || g.program_id)?.name || ""))}
@@ -539,6 +585,25 @@ const contact = (email, phone) => phone || email ? `<span class="ct">${phone ? `
 const PTABS = [["overview", "Overview", "info"], ["grids", "Grids", "users"], ["people", "People", "user"], ["roles", "Roles", "flag"]];
 const mapChip = d => mapQuery(d) ? `<a class="mapchip" href="${esc(mapOpen(d, mapQuery(d)))}" target="_blank" rel="noopener">${ico("pin")}<span><b>${esc(d.venue || "Venue")}</b><small>Open in Google Maps</small></span>${ico("next")}</a>` : "";
 const fold = (icon, title, body, open, c = "var(--pitch)", extra = "") => `<details class="fold" style="--c:${c}" ${open ? "open" : ""}><summary><span class="badge">${ico(icon)}</span><b>${title}</b>${extra}<span class="chev">${ico("down")}</span></summary><div class="fb">${body}</div></details>`;
+// the programme in a few numbers: how far through it is, sessions done, attendance, plans ready, players
+function progGlance(pr, gs) {
+  const t = today(), ids = new Set(gs.map(g => g.id)), ss = DB.sessions.filter(s => ids.has(s.group_id) && s.status !== "cancelled");
+  const due = ss.filter(s => s.date <= t), done = due.filter(s => s.status === "done"), up = ss.filter(s => s.date >= t && s.date <= addDays(t, 7));
+  const roll = done.reduce((a, s) => a + playersOf(s.group_id).length, 0), here = done.reduce((a, s) => a + present(s), 0);
+  const kids = gs.reduce((a, g) => a + playersOf(g.id).length, 0), sc = isDriver(pr.id) ? `p-${pr.id}` : "me";
+  let span = "";
+  if (pr.start_date && pr.end_date) {
+    const days = Math.max(1, Math.round((pd(pr.end_date) - pd(pr.start_date)) / 864e5) + 1), gone = Math.min(days, Math.max(0, Math.round((pd(t) - pd(pr.start_date)) / 864e5) + 1));
+    const wk = Math.max(1, Math.ceil(gone / 7)), wks = Math.ceil(days / 7), left = days - gone;
+    span = t < pr.start_date ? `Starts ${esc(when(pr.start_date))} · ${wks} weeks` : t > pr.end_date ? `Finished ${esc(niceY(pr.end_date))}` : `Week ${wk} of ${wks} · ${left} day${left === 1 ? "" : "s"} left`;
+    span = `<div class="pspan"><p>${ico("flag")}${span}</p><div class="pbar"><i style="width:${Math.round(100 * gone / days)}%"></i></div></div>`;
+  }
+  return `<section class="panel pglance" aria-label="At a glance">${hd("target", "At a glance", "var(--sky)")}${span}
+    <div class="kpis k4"><a class="kpi" href="#/cal/${sc}/month/${t}"><b>${done.length}<small>/${due.length}</small></b><span>sessions done</span></a>
+      <div class="kpi"><b>${roll ? Math.round(100 * here / roll) + "%" : "–"}</b><span>attendance</span></div>
+      <a class="kpi" href="#/cal/${sc}/week/${t}"><b>${up.filter(hasPlan).length}<small>/${up.length}</small></b><span>plans ready, 7 days</span></a>
+      <a class="kpi" href="#/p/${pr.id}/grids"><b>${kids}</b><span>players in ${gs.length} grid${gs.length > 1 ? "s" : ""}</span></a></div></section>`;
+}
 function programScreen(pid, tab = "overview") {
   const pr = program(pid); if (!pr) return notFound();
   if (!PTABS.some(t => t[0] === tab)) tab = "overview";
@@ -549,7 +614,7 @@ function programScreen(pid, tab = "overview") {
   const count = { grids: gs.length, people: members.length + (drv ? inv.length : 0), roles: roles.filter(r => !r.done).length };
   let h = `${back("#/progs", "Programmes")}<div class="phead${accCls(pr)}"${accentVars(pr)}>${d.logo ? `<img class="plogo sm" data-file="${esc(d.logo.path)}" alt="${esc(pr.name)} logo">` : `<span class="plogo sm none">${ico("flag")}</span>`}
     <div class="grow"><p class="badges">${(roleIn(pid) || "none") !== myRole() ? roleBadge(roleIn(pid) || "none", "sm") : ""}${statusTag(pr)}</p><h1>${esc(pr.name)}</h1>
-    <p class="small">${ico("cal")} ${pr.start_date ? `${esc(niceY(pr.start_date))} – ${esc(niceY(pr.end_date))}` : "No dates set"}${drv && !pr.archived ? ` · <a class="calk" href="#/cal/p-${pid}">Calendar</a>` : ""}</p>${d.schedule ? `<p class="small">${ico("clock")} ${esc(d.schedule)}</p>` : ""}</div>
+    <p class="small">${ico("cal")} ${pr.start_date ? `${esc(niceY(pr.start_date))} – ${esc(niceY(pr.end_date))}` : "No dates set"}</p>${d.schedule ? `<p class="small">${ico("clock")} ${esc(d.schedule)}</p>` : ""}</div>
     ${drv ? `<button class="btn ib" data-act="editProgram" data-pid="${pid}" aria-label="Edit programme details">${ico("edit")}</button>` : ""}</div>${mapChip(d)}
     <nav class="seg3 seg4${accCls(pr)}"${accentVars(pr)}>${PTABS.map(([k, l, i]) => `<a href="#/p/${pid}/${k}" aria-current="${tab === k}">${ico(i)}<span>${l}${count[k] ? ` <small>${count[k]}</small>` : ""}${k === "roles" && late ? `<i class="dot" title="${late} late"></i>` : ""}</span></a>`).join("")}</nav>`;
   if (pr.archived) h += `<div class="banner">${ico("file")}<p>This programme is archived: it is hidden from Home, Grids and Chat. Nothing was deleted.</p>${isAdmin() ? `<button class="btn sm" data-act="unarchive" data-pid="${pid}">${ico("refresh")}Restore</button>` : ""}</div>`;
@@ -566,6 +631,7 @@ function programScreen(pid, tab = "overview") {
       if (left) h += `<section class="panel setup"><div class="row">${hd("list", "Set up", "var(--grape)")}<span class="mute small">${5 - left} of 5 done</span></div><div class="pbar"><i style="width:${(5 - left) * 20}%"></i></div>
         <ol class="steps5">${steps.map(([l, ic, ok, a], i) => `<li class="${ok ? "ok" : i === next ? "next" : ""}"><${a.startsWith("href") ? "a" : "button"} ${a}><span class="n">${ok ? ico("check") : i + 1}</span><span class="grow">${l}</span>${i === next ? `<b class="go">Start${ico("next")}</b>` : ""}</${a.startsWith("href") ? "a" : "button"}></li>`).join("")}</ol></section>`;
     }
+    if (!pr.archived && gs.length) h += progGlance(pr, gs) + (drv ? weekStrip(`p-${pid}`) : "");
     const mine = roles.filter(r => r.user_id === ME.id && !r.done);
     if (mine.length) h += `<section class="panel">${hd("flag", "My roles here", "var(--berry)")}<ul class="plist roles">${mine.map(r => roleRow(r, false)).join("")}</ul></section>`;
     if (pr.description) h += `<p class="about">${esc(pr.description)}</p>`;
@@ -576,7 +642,7 @@ function programScreen(pid, tab = "overview") {
     }).join("");
   } else if (tab === "grids") {
     const kids = DB.players.filter(x => gs.some(g => g.id === x.group_id) && x.active !== false).length;
-    h += `<div class="rbar"><p>${gs.length} ${gs.length === 1 ? "grid" : "grids"} · ${kids} players</p><button class="btn sm go" data-act="newGroup" data-pid="${pid}">${ico("plus")}New grid</button></div><div class="gcards">${gs.map(gcard).join("") || empty("No grids yet. A grid is a group of players with their coach, for example U10 girls.")}</div>`;
+    h += `<div class="rbar"><p>${gs.length} ${gs.length === 1 ? "grid" : "grids"} · ${kids} players</p><button class="btn sm go" data-act="newGroup" data-pid="${pid}">${ico("plus")}New grid</button></div><div class="gcards">${gs.map(g => gcard(g, gridColor(g))).join("") || empty("No grids yet. A grid is a group of players with their coach, for example U10 girls.")}</div>`;
   } else if (tab === "people") {
     const nD = members.filter(m => m.role === "driver").length, nC = members.length - nD;
     h += `<div class="rbar"><p>${nD} ${nD === 1 ? "driver" : "drivers"} · ${nC} ${nC === 1 ? "coach" : "coaches"}${drv && inv.length ? ` · ${inv.length} invited` : ""}</p>${drv ? addMenu([["invite", "Invite a person"], ["peopleCsv", "Upload a CSV list"]], { pid }, "Add people") : ""}</div>`;
@@ -779,17 +845,22 @@ function groupScreen(gid, tab = "sessions") {
   const pr = program(g.program_id) || {}, ed = canEdit(gid);
   const n = playersOf(gid).length, drvG = isDriver(g.program_id);
   const gmore = moreMenu([ed && ["editGroup", "Edit grid details"], ["#/p/" + g.program_id, "Open the programme"], ["#/chat/" + g.program_id, "Programme chat"], drvG && ["delGroup", "Delete grid…"]], { gid }, `More for ${g.name}`);
-  let h = `${back("#/groups", pr.name || "Grids")}<div class="ghead"><div class="row0"><h1 class="grow">${esc(g.name)}</h1>${gmore}</div>
-    <p>${gridTags(g)} · ${n}/${g.max_players} players</p></div>
+  const cs0 = coachesOf(gid), calUrl = `#/cal/${iCoach(gid) ? "me" : `p-${g.program_id}`}/month/${today()}/${gid}`;
+  let h = `${back("#/groups", pr.name || "Grids")}<div class="ghead" style="--gc:${gridColor(g)}"><div class="row0"><h1 class="grow">${esc(g.name)}</h1>${gmore}</div>
+    <p>${gridTags(g)} · ${n}/${g.max_players} players</p><p class="gcoach">${ico("user")}${cs0.length ? cs0.map(u => esc(nameOf(u))).join(", ") : "No coach yet"}</p></div>
     <nav class="seg3">${[["sessions", "Sessions", "cal"], ["players", "Players", "users"], ["info", "Info", "info"]].map(([k, l, i]) => `<a href="#/g/${gid}/${k}" aria-current="${tab === k}">${ico(i)}${l}</a>`).join("")}</nav>`;
   if (tab === "players") {
-    const ps = playersOf(gid);
+    const done0 = sessionsOf(gid).filter(s => s.status === "done"), rate = p => done0.length ? done0.filter(s => (s.attendance || {})[p.id]).length / done0.length : 1;
+    const careN = p => { const c = careOf(p.id); return c ? (c.need ? 100 : 0) + c.moons : 0; };
+    const ps = playersOf(gid).slice().sort(PSORT === "att" ? (a, b) => rate(a) - rate(b) || a.full_name.localeCompare(b.full_name) : PSORT === "care" && ed ? (a, b) => careN(b) - careN(a) || a.full_name.localeCompare(b.full_name) : (a, b) => a.full_name.localeCompare(b.full_name));
+    const sorts = { az: "A–Z", att: "Lowest attendance", ...(ed ? { care: "Check on first" } : {}) };
     h += `${ps.length ? `<div class="rbar"><p class="mute small">${n} of ${g.max_players} places filled</p>${ed ? addMenu([["addPlayer", "+ One player"], ["csv", "⇪ A list from a CSV file"]], { gid }, "Add players") : ""}</div>` : ""}
       ${n > g.max_players ? `<p class="warn">${n} players, over the maximum of ${g.max_players}.</p>` : ""}
-      ${ps.length ? `<ul class="plist">${ps.map(p => {
+      ${ps.length > 1 ? `<div class="psbar">${ps.length > 8 ? `<input type="search" id="pq" placeholder="Find a player" aria-label="Find a player">` : ""}<div class="calkey" aria-label="Sort players">${Object.entries(sorts).map(([k, l]) => `<button type="button" class="ck${(PSORT in sorts ? PSORT : "az") === k ? " on" : ""}" data-act="pSort" data-k="${k}" aria-pressed="${(PSORT in sorts ? PSORT : "az") === k}">${l}</button>`).join("")}</div></div>` : ""}
+      ${ps.length ? `<ul class="plist" id="plist">${ps.map(p => {
         const done = sessionsOf(gid).filter(s => s.status === "done"), came = done.filter(s => (s.attendance || {})[p.id]).length;
         const notes = DB.player_notes.filter(x => x.player_id === p.id).length, c = ed ? careOf(p.id) : null;
-        return `<li><a class="grow pl" href="#/pl/${p.id}"><span class="av ${p.gender}">${esc(p.full_name.split(" ").map(w => w[0]).join("").slice(0, 2))}</span><span class="grow"><b>${esc(p.full_name)}</b><small>${PGENDER[p.gender]} · came ${came}/${done.length}${notes ? ` · ${notes} note${notes > 1 ? "s" : ""}` : ""}</small></span>${c ? `<span class="mkmini">${c.stars.length ? `<span class="star">${ico("star")}${c.stars.length}</span>` : ""}${c.moons ? `<span class="moon ${c.need || ""}">${ico("moon")}${c.moons}</span>` : ""}</span>` : ""}<span class="chev">›</span></a></li>`;
+        return `<li data-name="${esc(p.full_name.toLowerCase())}"><a class="grow pl" href="#/pl/${p.id}"><span class="av ${p.gender}">${esc(p.full_name.split(" ").map(w => w[0]).join("").slice(0, 2))}</span><span class="grow"><b>${esc(p.full_name)}</b><small>${PGENDER[p.gender]} · came ${came}/${done.length}${done.length ? ` (${Math.round(100 * came / done.length)}%)` : ""}${notes ? ` · ${notes} note${notes > 1 ? "s" : ""}` : ""}</small></span>${c ? `<span class="mkmini">${c.stars.length ? `<span class="star">${ico("star")}${c.stars.length}</span>` : ""}${c.moons ? `<span class="moon ${c.need || ""}">${ico("moon")}${c.moons}</span>` : ""}</span>` : ""}<span class="chev">›</span></a></li>`;
       }).join("")}</ul>` : empty("No players yet. Upload a CSV file with each player's full name and gender, or add them one by one.", ed ? `<div class="acts"><button class="btn go" data-act="addPlayer" data-gid="${gid}">${ico("plus")}Add a player</button><button class="btn" data-act="csv" data-gid="${gid}">${ico("upload")}Upload a CSV list</button></div>` : "")}`;
   } else if (tab === "info") {
     const cs = coachesOf(gid), drv = isDriver(g.program_id);
@@ -804,14 +875,23 @@ function groupScreen(gid, tab = "sessions") {
     const up = ss.filter(s => s.date >= t), past = ss.filter(s => s.date < t).reverse();
     const done = ss.filter(s => s.status === "done").length, all = ss.filter(s => s.status !== "cancelled").length;
     const add = isDriver(g.program_id) ? addMenu([["calendar", "▦ Build a calendar"], ["addSession", "+ One session"]], { gid }, "Add sessions") : ed ? `<button class="btn" data-act="addSession" data-gid="${gid}">${ico("plus")}One session</button>` : "";
-    h += `<div class="rbar"><p class="mute small">${all ? `${done} of ${all} sessions done` : ""}</p>${add}</div>
-      ${all ? `<div class="prog-bar" role="img" aria-label="${done} of ${all} sessions done"><i style="width:${Math.round(100 * done / all)}%"></i></div>` : ""}
+    const nx = ss.find(s => s.date >= t && !["done", "cancelled"].includes(s.status)), wk = ss.filter(s => s.date >= t && s.date <= addDays(t, 7) && s.status !== "cancelled");
+    const dn = ss.filter(s => s.status === "done"), roll = n * dn.length, here = dn.reduce((a, s) => a + present(s), 0);
+    if (nx) h += nextCard(nx);
+    if (ss.length) h += `<div class="kpis"><a class="kpi" href="${calUrl}"><b>${done}<small>/${all}</small></b><span>sessions done</span></a><div class="kpi"><b>${roll ? Math.round(100 * here / roll) + "%" : "–"}</b><span>attendance</span></div><a class="kpi" href="${calUrl.replace("/month/", "/week/")}"><b>${wk.filter(hasPlan).length}<small>/${wk.length}</small></b><span>plans ready, 7 days</span></a></div>`;
+    h += `<div class="rbar"><a class="lnk" href="${calUrl}">${ico("cal")}See in calendar</a>${add}</div>
       ${!ss.length ? empty(isDriver(g.program_id) ? "No sessions yet. Build the calendar: dates, days, time and number of sessions." : "No sessions yet. Your driver builds the calendar, or add a session yourself.") : ""}
       ${up.length ? `${hd("cal", "Upcoming", "var(--sky)", "h2", "sh")}${firstFew(up)}` : ""}
       ${past.length ? `${hd("clock", "Past", "var(--mute)", "h2", "sh")}${firstFew(past)}` : ""}`;
   }
   view.innerHTML = h;
+  const pq = $("#pq");
+  if (pq) pq.addEventListener("input", () => { const v = pq.value.trim().toLowerCase(); $$("#plist > li").forEach(li => { li.hidden = !!v && !li.dataset.name.includes(v); }); });
 }
+let PSORT = "az", ATTF = "all";
+// show all, only those here, or only those away; plus the name search
+function attFilter() { const v = ($("#aq") || {}).value; const q = (v || "").trim().toLowerCase();
+  $$("#alist > li").forEach(li => { const on = $("input", li).checked; li.hidden = (!!q && !li.dataset.name.includes(q)) || (ATTF === "here" && !on) || (ATTF === "away" && on); }); }
 
 function calendarForm(g) {
   const pr = program(g.program_id) || {}, ss = sessionsOf(g.id);
@@ -841,12 +921,17 @@ function sessionScreen(sid) {
     <div class="shead ${s.status} ${s.kind}${accCls(program(g.program_id))}"${accentVars(program(g.program_id))}><p class="mute small">${s.status === "cancelled" ? "Cancelled" : `Session ${n} of ${of}`} · ${esc(ageText(g))}${g.grade ? " · " + esc(g.grade) : ""} · ${GENDERS[g.gender] || ""}</p>
     <h1>${esc(nice(s.date))}${s.start_time ? ` · ${esc(s.start_time)}${s.end_time ? "–" + esc(s.end_time) : ""}` : ""}</h1>
     <div class="smeta">${ed ? `<label class="kindsel">${ico((KIND_ICO[s.kind] || KIND_ICO.training)[0])}<select data-sess="kind" data-sid="${sid}" aria-label="Type of session">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}" ${k === s.kind ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></label>` : `<span class="kindsel ro">${ico((KIND_ICO[s.kind] || KIND_ICO.training)[0])}${esc(KINDS[s.kind] || "")}</span>`}
-      <span class="st ${s.status}">${ico(STATUS_ICO[s.status])}${STATUS[s.status]}</span></div>
-    ${moreMenu([ed && ["editTime", "Change date or time"], ["sharePlan", "Share the plan"], ["#/g/" + g.id, `Back to ${esc(g.name || "the grid")}`],
+      <span class="st ${s.status}">${ico(STATUS_ICO[s.status])}${STATUS[s.status]}</span>${s.date >= today() && !["done", "cancelled"].includes(s.status) ? (([c, k]) => `<span class="cd ${k}">${esc(c)}</span>`)(countdown(s)) : ""}</div>
+    <p class="swho">${g.venue ? `<a href="${esc(mapDir([g.venue, detailsOf(program(g.program_id) || {}).venue].filter(Boolean).join(", ")))}" target="_blank" rel="noopener">${ico("pin")}${esc(g.venue)}</a>` : ""}<span>${ico("user")}${coachesOf(g.id).map(u => esc(nameOf(u).split(" ")[0])).join(", ") || "No coach yet"}</span></p>
+    ${moreMenu([ed && ["editTime", "Change date or time"], ["sharePlan", "Share the plan"], s.status !== "cancelled" && s.date >= today() && ["sesIcs", "Add to phone calendar"], ["#/g/" + g.id, `Back to ${esc(g.name || "the grid")}`],
       ed && (s.status === "cancelled" ? [`status|${hasPlan(s) ? "planned" : "unplanned"}`, "Bring the session back"] : s.status !== "done" && ["status|cancelled", "Cancel this session"]), ed && ["delSession", "Delete session"]], { sid }, "Session options")}</div>`;
 
+  // earlier and later sessions of this grid, one tap (or a swipe) away
+  const all = sessionsOf(g.id), at = all.findIndex(x => x.id === sid), prv = all[at - 1], nxt = all[at + 1];
+  h += `<nav class="snav" aria-label="Other sessions">${prv ? `<a href="#/s/${prv.id}" data-snav="prev">${ico("prev")}<span><small>Earlier</small>${esc(nice(prv.date))}</span></a>` : "<span></span>"}${nxt ? `<a href="#/s/${nxt.id}" data-snav="next"><span><small>Later</small>${esc(nice(nxt.date))}</span>${ico("next")}</a>` : "<span></span>"}</nav>`;
   // plan: the coach chooses how to build it; the plan itself is edited in the step-by-step planner
   const has = !!(p && hasActs(p));
+  const lastPlan = all.slice(0, Math.max(0, at)).reverse().find(x => x.plan && hasActs(x.plan));
   // where the coach is in this session, and the next thing to do
   if (ed && s.status !== "cancelled") {
     const steps = [["plan", "Plan", "list", hasPlan(s)], ["att", "Attendance", "present", present(s) > 0], ["fin", "Done", "check", s.status === "done"]];
@@ -859,7 +944,8 @@ function sessionScreen(sid) {
       <p class="or">or</p><div class="tiles three mini">
         <a class="tile" style="--c:var(--grape)" href="#/ai/${sid}"><span class="badge">${ico("spark")}</span><b>Helper</b></a>
         <button class="tile" style="--c:var(--pitch)" data-act="pNew" data-sid="${sid}"><span class="badge">${ico("list")}</span><b>Step by step</b></button>
-        <label class="tile" style="--c:var(--sky)"><input type="file" class="sr" accept="image/*,application/pdf" multiple data-act="planFiles" data-sid="${sid}"><span class="badge">${ico("camera")}</span><b>Photo</b></label></div>` : `<p class="mute">No plan yet.</p>`;
+        <label class="tile" style="--c:var(--sky)"><input type="file" class="sr" accept="image/*,application/pdf" multiple data-act="planFiles" data-sid="${sid}"><span class="badge">${ico("camera")}</span><b>Photo</b></label></div>
+      ${lastPlan ? `<button class="btn wide reuse" data-act="reusePlan" data-sid="${sid}" data-from="${lastPlan.id}">${ico("refresh")}Use last session's plan <small>(${esc(nice(lastPlan.date))} · ${planMinutes(lastPlan.plan)} min)</small></button>` : ""}` : `<p class="mute">No plan yet.</p>`;
   } else {
     h += planView(p) + (ed ? `<div class="rbar mt"><button class="btn go" data-act="pEdit" data-sid="${sid}">${ico("edit")}Edit plan</button>${addMenu([[`#/fix/${sid}/area`, "Fix a problem"], [`#/ai/${sid}`, "Ask the helper"]], { sid }, "Other ways to plan", "spark", "More ways", "alt")}</div>` : "");
   }
@@ -870,11 +956,16 @@ function sessionScreen(sid) {
 
   // attendance
   const here = ps.filter(x => att[x.id]).length;
+  // earlier sessions of this grid where attendance was taken: for "same as last time" and "missed the last two"
+  const taken = all.slice(0, Math.max(0, at)).filter(x => present(x) > 0).reverse(), lastAtt = taken[0];
+  const missed = x => ed && taken.length >= 2 && taken.slice(0, 2).every(t => !(t.attendance || {})[x.id]);
   h += `<section class="panel" id="att"><div class="row">${hd("present", "Attendance")}<span class="big">${here}<small>/${ps.length}</small></span></div>
     ${ps.length ? `${ed ? attBar(sid, here, ps.length) : ""}
-    <ul class="att">${ps.map(x => {
+    ${ed && !here && lastAtt ? `<button class="btn wide reuse" data-act="attSame" data-sid="${sid}" data-from="${lastAtt.id}">${ico("refresh")}Same as last time <small>(${present(lastAtt)} on ${esc(nice(lastAtt.date))})</small></button>` : ""}
+    ${ps.length > 6 ? `<div class="psbar">${ps.length > 8 ? `<input type="search" id="aq" placeholder="Find a player" aria-label="Find a player">` : ""}<div class="calkey" aria-label="Show players">${[["all", "All"], ["here", "Here"], ["away", "Away"]].map(([k, l]) => `<button type="button" class="ck${ATTF === k ? " on" : ""}" data-act="attF" data-k="${k}" aria-pressed="${ATTF === k}">${l}</button>`).join("")}</div></div>` : ""}
+    <ul class="att" id="alist">${ps.map(x => {
       const note = DB.player_notes.find(nt => nt.player_id === x.id && nt.date === s.date);
-      return `<li><label><input type="checkbox" data-act="mark" data-sid="${sid}" data-pid="${x.id}" ${att[x.id] ? "checked" : ""} ${ed ? "" : "disabled"}><span>${esc(x.full_name)}</span></label>
+      return `<li data-name="${esc(x.full_name.toLowerCase())}"><label><input type="checkbox" data-act="mark" data-sid="${sid}" data-pid="${x.id}" ${att[x.id] ? "checked" : ""} ${ed ? "" : "disabled"}><span>${esc(x.full_name)}</span>${missed(x) ? `<em class="miss" title="Away the last two times attendance was taken">Missed 2</em>` : ""}</label>
         ${ed ? (() => { const st = markOn(x.id, sid, "star"), mo = markOn(x.id, sid, "moon");
           return `${st || mo || note ? `<span class="mkon">${st ? `<span class="mk1 star" title="Star">${ico("star")}</span>` : ""}${mo ? `<span class="mk1 moon" title="Moon">${ico("moon")}</span>` : ""}${note ? `<span class="mk1 nt" title="${esc(note.note)}">${ico("edit")}</span>` : ""}</span>` : ""}
           <label class="mkmenu" title="Star, moon or note">${ico("more")}<select data-kid="${x.id}" data-sid="${sid}" aria-label="Star, moon or note for ${esc(x.full_name)}"><option value="" selected>${esc(x.full_name)}</option><option value="star">★ ${st ? "Star given: change" : "Give a star"}</option><option value="moon">☾ ${mo ? "Moon noted: change" : "Not their best day"}</option><option value="note">✎ ${note ? "Edit note" : "Add a note"}</option></select></label>`; })() : ""}</li>`;
@@ -890,7 +981,8 @@ function sessionScreen(sid) {
     ${ed ? `<div class="acts">${s.status === "done" || s.status === "cancelled" ? `<button class="btn" data-act="status" data-sid="${sid}" data-v="${hasPlan(s) ? "planned" : "unplanned"}">${ico("refresh")}${s.status === "done" ? "Reopen" : "Bring it back"}</button>` : `<button class="btn go wide" data-act="status" data-sid="${sid}" data-v="done">${ico("check")}Mark session done</button>`}</div>
     <p class="mute small center">Share, cancel or delete from ${ico("more")} at the top.</p>` : ""}</section>`;
   view.innerHTML = h;
-  fillFiles(view);
+  fillFiles(view); attFilter();
+  const aq = $("#aq"); if (aq) aq.addEventListener("input", attFilter);
   const ta = $("#snotes"); if (ta) ta.onchange = () => save("sessions", sid, { notes: ta.value });
 }
 const planOf = s => JSON.parse(JSON.stringify(s.plan || newPlan(s, false)));
@@ -951,7 +1043,8 @@ function timeBar(p) {
   const w = mins(p.warm), c = mins(p.core), tot = w + c + p.refMin + p.closeMin, L = p.length, max = Math.max(L, tot);
   const seg = (k, m) => m ? `<i class="${k}" style="width:${(100 * m / max).toFixed(1)}%"></i>` : "";
   return `<div class="tbar ${tot > L ? "over" : ""}" role="img" aria-label="${tot} of ${L} minutes planned">${seg("w", w)}${seg("c", c)}${seg("r", p.refMin)}${seg("t", p.closeMin)}</div>
-    <div class="row small"><div class="legend"><span style="--k:var(--sky)">Warm-up ${w}′</span><span style="--k:var(--pitch)">Core ${c}′</span><span style="--k:var(--bib)">Reflection ${p.refMin}′</span><span style="--k:var(--cone)">Takeaway ${p.closeMin}′</span></div><b class="${tot > L ? "warn" : ""}">${tot} / ${L} min</b></div>`;
+    <div class="row small"><div class="legend"><span style="--k:var(--sky)">Warm-up ${w}′</span><span style="--k:var(--pitch)">Core ${c}′</span><span style="--k:var(--bib)">Reflection ${p.refMin}′</span><span style="--k:var(--cone)">Takeaway ${p.closeMin}′</span></div><b class="${tot > L ? "warn" : ""}">${tot} / ${L} min</b></div>
+    ${tot !== L && p.core.length ? `<p class="tfit"><span>${tot > L ? `${tot - L} min over` : `${L - tot} min free`}</span><button class="btn sm" data-act="pFit">${ico("clock")}Fit to ${L} min</button></p>` : ""}`;
 }
 // a saved plan, read-only (session screen and the review step)
 function planView(p) {
@@ -975,11 +1068,15 @@ function planScreen(sid, step = "focus") {
   if (!canEdit(s.group_id)) return go(`#/s/${sid}`);
   const g = group(s.group_id) || {}, d = loadDraft(sid), p = d.p;
   const si = Math.max(0, STEPS.findIndex(x => x[0] === step)), ready = [!!(p.focus && p.today), p.points.length > 0, hasActs(p), true, true];
+  const all = sessionsOf(g.id), prior = all.slice(0, Math.max(0, all.findIndex(x => x.id === sid))).reverse().find(x => x.plan && hasActs(x.plan));
+  const upc = s.date >= today() && !["done", "cancelled"].includes(s.status);
   let h = `${back(`#/s/${sid}`, `${g.name} · ${nice(s.date)}`)}
+    <p class="pctx" style="--gc:${gridColor(g)}"><i></i><b>${esc(g.name || "Grid")}</b>${g.age_group ? `<span>${esc(ageText(g))}</span>` : ""}<span>${ico("user")}${playersOf(g.id).length}</span>${upc ? (([c, k]) => `<span class="cd ${k}">${esc(c)}</span>`)(countdown(s)) : ""}<span class="pstep">Step ${si + 1} of 5</span></p>
     <ol class="steps">${STEPS.map(([k, l, ic], i) => `<li class="${i === si ? "now" : ready[i] && i < si ? "done" : ""}"><a href="#/plan/${sid}/${k}" aria-label="Step ${i + 1}: ${l}" ${i === si ? 'aria-current="step"' : ""}>${ico(ic)}</a>${l}</li>`).join("")}</ol>`;
   if (d.ai && si > 0 && si < 4) h += `<div class="banner">${ico("spark")}<p>${d.ai.source === "ai" ? `The helper made a first draft from what you said. Items marked ${ico("spark")} are its suggestions: keep, change or remove anything.` : "This first draft comes from the Khelum library: keep, change or remove anything."} It's your session.</p></div>`;
 
   if (step === "focus") {
+    if (prior && !p.focus && !hasActs(p)) h += `<button class="btn wide reuse" data-act="pCopyLast" data-sid="${sid}" data-from="${prior.id}">${ico("refresh")}Start from last session's plan <small>(${esc(nice(prior.date))}${prior.plan.today ? " · " + esc(prior.plan.today) : ""})</small></button>`;
     h += `<p class="wq">What will players work on?</p><p class="wsub">Moment of the game, then topic.</p>
       <div class="tiles three">${Object.entries(FOC).map(([k, f]) => `<button class="tile" style="--c:${FOCI[k].c}" data-act="pFocus" data-v="${k}" aria-pressed="${p.focus === k}"><span class="badge">${ico(FOCI[k].icon)}</span><b>${esc(f.label)}</b><small>${esc(f.hint)}</small></button>`).join("")}</div>`;
     const ts = p.focus ? topicsFor(p.focus) : []; if (p.today && !ts.some(t => t.name === p.today)) ts.push({ name: p.today });
@@ -1010,7 +1107,7 @@ function planScreen(sid, step = "focus") {
           return `<div class="it"><button class="lnk grow" data-act="${lib ? "showAct" : "pOwnAct"}" data-id="${esc(it.id || "")}" data-slot="${k}" data-i="${i}">${esc(it.title)}${aiTag(it.title)}</button>
           ${minSel(it.min, { slot: k, i })}${piMenu(it.title, itemOpts(k, i, list.length, [lib ? ["showAct", "How to run it"] : ["pOwnAct", "Edit"]]), { k, slot: k, i, id: it.id || "" })}
           ${it.how ? `<p class="how">${esc(it.how)}</p>` : ""}</div>`; }).join("") || `<p class="mute small">Nothing yet.</p>`}
-        <select class="addsel" data-pi data-slot="${k}" data-sid="${sid}" aria-label="Add an activity"><option value="" selected>+ Add an activity</option>${cands.length ? `<optgroup label="Suggested for this session">${cands.map(a => `<option value="pAddAct:${esc(a.id)}">${esc(a.title)} · ${a.minutes || 10} min</option>`).join("")}</optgroup>` : ""}<optgroup label="More"><option value="pBrowse">Browse the library…</option><option value="pOwnAct">Write your own…</option></optgroup></select></div>`;
+        <select class="addsel" data-pi data-slot="${k}" data-sid="${sid}" aria-label="Add an activity"><option value="" selected>+ Add an activity</option>${cands.length ? `<optgroup label="Suggested for this session">${cands.map(a => `<option value="pAddAct:${esc(a.id)}">${esc(a.title)} · ${a.minutes || 10} min</option>`).join("")}</optgroup>` : ""}${(sv => sv.length ? `<optgroup label="Your saved drills">${sv.map(a => `<option value="pAddAct:${esc(a.id)}">★ ${esc(a.title)} · ${a.minutes || 10} min</option>`).join("")}</optgroup>` : "")(savedIds().map(act).filter(a => a && !used.includes(a.id) && !cands.includes(a)).slice(0, 8))}<optgroup label="More"><option value="pBrowse">Browse the library…</option><option value="pOwnAct">Write your own…</option></optgroup></select></div>`;
     }
   } else if (step === "ask") {
     h += `<p class="wq">Questions for players</p><p class="wsub">Ask, don't tell.</p>`;
@@ -1441,6 +1538,15 @@ const PA = {
     if (el.dataset.slot === "refMin") p.refMin = Math.max(0, Math.min(30, p.refMin + d));
     else { const it = p[el.dataset.slot][+el.dataset.i]; it.min = Math.max(5, Math.min(60, it.min + d)); } redraw(); },
   pAddAct(el) { const a = act(el.dataset.id); if (a) DRAFT.p[el.dataset.slot].push({ id: a.id, title: a.title, min: a.minutes || 10, ask: [] }); redraw(); },
+  pCopyLast(el) { const f = DB.sessions.find(x => x.id === el.dataset.from); if (!f || !f.plan) return; const was = JSON.stringify(DRAFT.p), s = DB.sessions.find(x => x.id === el.dataset.sid);
+    DRAFT.p = toV2({ ...s, plan: JSON.parse(JSON.stringify(f.plan)) }); redraw();
+    undoToast("Last plan copied. Change anything for today.", () => { DRAFT.p = JSON.parse(was); redraw(); }); },
+  // one tap to make the plan fit the session: core activities give or take the difference, 5 minutes at a time
+  pFit() { const p = DRAFT.p; let d = p.length - (mins(p.warm) + mins(p.core) + p.refMin + p.closeMin);
+    const order = [...p.core].sort((a, b) => b.min - a.min);
+    for (const it of d > 0 ? order.slice(0, 1) : order) { if (!d) break; const n = Math.max(5, it.min + d); d -= n - it.min; it.min = n; }
+    if (d < 0) for (const it of [...p.warm].sort((a, b) => b.min - a.min)) { if (!d) break; const n = Math.max(5, it.min + d); d -= n - it.min; it.min = n; }
+    redraw(); toast(d ? "Fitted as close as it goes. Remove an activity to save more time." : `Plan now fits ${p.length} min`); },
   pQuick(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid), np = quickActs(s, DRAFT.p); DRAFT.p.warm = np.warm; DRAFT.p.core = np.core; redraw(); },
   pBrowse(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid), slot = el.dataset.slot;
     libPicker(group(s.group_id), slot, a => { DRAFT.p[slot].push({ id: a.id, title: a.title, min: a.minutes || 10, ask: [] }); redraw(); toast(`${a.title} added`); }); },
@@ -1593,14 +1699,41 @@ function playersFromCSV(text) {
 const CSV_TEMPLATE = "full_name,gender\n" + ["Asha Rai,female", "Bibek Gurung,male", "Dawa Lepcha,male", "Pema Bhutia,female", "Sonam Tamang,male", "Karma Sherpa,female", "Nima Limbu,male", "Tshering Lepcha,female", "Anish Pradhan,male", "Diki Bhutia,female", "Rohit Chettri,male", "Sangeeta Subba,female", "Ugyen Namgyal,male", "Mingma Sherpa,female", "Prakash Sharma,male", "Yangchen Dolma,female"].join("\n") + "\n";
 
 // ---------- library ----------
-let LQ = { q: "", age: "", theme: "", mine: false };
+let LQ = { q: "", age: "", theme: "", mine: false, kind: "", saved: false };
+// the library: search, one row of types, age chips, two small menus; a count and "Clear" so nothing stays hidden by accident
+const LKIND = { "": "All", "Warm-up": "Warm-ups", "Fun Game": "Games", Technical: "Skills" };
+const LAGES = { "": "All ages", U8: "U6–U8", U10: "U9–U10", U12: "U11–U12", U13: "U13+" };
+const savedKey = () => "hub.saved." + (ME ? ME.id : "");
+const savedIds = () => { try { return JSON.parse(localStorage.getItem(savedKey()) || "[]"); } catch { return []; } };
+const isSaved = id => savedIds().includes(id);
+const libKey = () => "hub.lib." + (ME ? ME.id : "");
+function libFilters() { if (libFilters.who === (ME && ME.id)) return; libFilters.who = ME && ME.id; try { Object.assign(LQ, JSON.parse(localStorage.getItem(libKey()) || "{}"), { q: "" }); } catch {} }
+const libKeep = () => { try { const { q, ...rest } = LQ; localStorage.setItem(libKey(), JSON.stringify(rest)); } catch {} };
+const libList = () => { const sv = savedIds(); return filterActs(LQ).filter(a => (!LQ.kind || a.kind === LQ.kind) && (!LQ.saved || sv.includes(a.id))); };
+const libBusy = () => !!(LQ.q.trim() || LQ.age || LQ.theme || LQ.mine || LQ.kind || LQ.saved);
 function libraryScreen() {
-  const list = filterActs(LQ);
-  view.innerHTML = `<div class="row">${hd("book", "Library", "var(--sky)", "h1")}<button class="btn go" data-act="newLib">${ico("plus")}Add</button></div>
-    ${libBar(LQ, `<label class="fxrow"><span>${ico("target")}Fix a problem</span><select data-libfix aria-label="What do you want to improve?"><option value="" selected>What to improve…</option>${PB.areas.map(a => `<option value="${a.id}">${esc(a.label)}</option>`).join("")}</select></label>`)}
-    <p class="libguide"><a class="lnk" href="#/guide">${ico("users")}Age guide: what each age needs</a></p>
-    <div class="libgrid" id="lg">${list.map(a => libCard(a)).join("") || empty("Nothing matches.")}</div>`;
-  bindLibBar(LQ, () => { $("#lg").innerHTML = filterActs(LQ).map(a => libCard(a)).join("") || empty("Nothing matches."); });
+  libFilters();
+  const nSaved = savedIds().filter(id => act(id)).length, show = LQ.saved ? "saved" : LQ.mine ? "mine" : "";
+  const fb = (k, v, l, on, extra = "") => `<button type="button" class="ck${on ? " on" : ""}" data-act="libF" data-k="${k}" data-v="${esc(v)}" aria-pressed="${on}"${extra}>${l}</button>`;
+  view.innerHTML = `<div class="row">${hd("book", "Library", "var(--sky)", "h1")}${addMenu([["newLib", "+ Add a drill"], ["#/guide", "Age guide"]], {}, "Add or open")}</div>
+    <input type="search" id="lq" class="lsearch" placeholder="Search drills, e.g. passing" value="${esc(LQ.q)}" aria-label="Search drills">
+    <nav class="seg3 seg4 lkind" aria-label="Type of drill">${Object.entries(LKIND).map(([k, l]) => `<a href="#/lib" data-act="libF" data-k="kind" data-v="${esc(k)}" aria-current="${LQ.kind === k}">${l}</a>`).join("")}</nav>
+    <div class="calkey lages" aria-label="Age">${Object.entries(LAGES).map(([k, l]) => fb("age", k, l, LQ.age === k)).join("")}</div>
+    <div class="rbar lmenus"><label class="kindsel addmenu alt lsel">${ico("book")}<select id="lt" aria-label="Theme">${opts({ "": "Any theme", ...Object.fromEntries(K.themes.map(t => [t, t])) }, LQ.theme)}</select></label>
+      <label class="kindsel addmenu alt lsel">${ico("star")}<select id="lm" aria-label="Show">${opts({ "": "All drills", saved: `Saved (${nSaved})`, mine: "Added by coaches" }, show)}</select></label></div>
+    <label class="lfix">${ico("target")}<span><b>Fix a problem</b><small>Pick what to improve, get drills for it</small></span><select data-libfix aria-label="Fix a problem: what do you want to improve?"><option value="" selected>Choose</option>${PB.areas.map(a => `<option value="${a.id}">${esc(a.label)}</option>`).join("")}</select></label>
+    <div class="lsum"><p id="lcount"></p><span class="lsumbtns"><button class="lnk" data-act="libClear" id="lclear">Clear</button><button class="btn sm" data-act="libLucky">${ico("spark")}Surprise me</button></span></div>
+    <div class="libgrid" id="lg"></div>`;
+  const draw = () => {
+    const list = libList();
+    $("#lg").innerHTML = list.map(a => libCard(a)).join("") || empty(LQ.saved && !nSaved ? "No saved drills yet. Open a drill and tap ☆ Save to keep it here." : "Nothing matches.", libBusy() ? `<button class="btn" data-act="libClear">Clear filters</button>` : "");
+    $("#lcount").innerHTML = `<b>${list.length}</b> drill${list.length === 1 ? "" : "s"}${libBusy() ? " match" + (list.length === 1 ? "es" : "") : ""}`;
+    $("#lclear").hidden = !libBusy();
+  };
+  $("#lq").addEventListener("input", e => { LQ.q = e.target.value; draw(); });
+  $("#lt").addEventListener("change", e => { LQ.theme = e.target.value; libKeep(); draw(); });
+  $("#lm").addEventListener("change", e => { LQ.saved = e.target.value === "saved"; LQ.mine = e.target.value === "mine"; libKeep(); draw(); });
+  draw();
 }
 // search, then one card of dropdowns; `first` is an optional extra row on top (the library's "Fix a problem")
 const libBar = (f, first = "") => `<div class="libbar"><input type="search" id="lq" placeholder="Search drills" value="${esc(f.q)}" aria-label="Search">
@@ -1630,11 +1763,12 @@ function libCard(a, pick) {
   const img = diagram(a);
   return `<button class="lib" data-act="${pick ? "pickAct" : "showAct"}" data-id="${esc(a.id)}">${img}<h3>${esc(a.title)}</h3>
     <p class="lmeta"><span>${ico("users")}${esc(ageSpan(a))}</span>${a.minutes ? `<span>${ico("clock")}${a.minutes}′</span>` : ""}</p>
-    ${a.custom ? `<p>${tag("Coach upload", "k")}</p>` : ""}</button>`;
+    ${a.custom ? `<p>${tag("Coach upload", "k")}</p>` : ""}${!pick && isSaved(a.id) ? `<span class="lstar" aria-label="Saved">★</span>` : ""}</button>`;
 }
 function actDetail(a) {
   const own = a.custom && (a.row.created_by === ME.id || isAdmin());
   return `${dhead(a.title, `${esc(a.kind)} · ${a.minutes || ""} min${a.custom ? ` · added by ${esc(nameOf(a.row.created_by))}` : ""}`)}
+    <div class="dacts"><button class="btn sm lsave${isSaved(a.id) ? " on" : ""}" data-act="libSave" data-id="${esc(a.id)}" aria-pressed="${isSaved(a.id)}">${isSaved(a.id) ? "★ Saved" : "☆ Save"}</button><button class="btn sm" data-act="libShare" data-id="${esc(a.id)}">${ico("share")}Share</button></div>
     ${diagram(a, "big")}${window.KHELUM_DIAGRAM ? window.KHELUM_DIAGRAM.legend() : ""}
     ${a.images.length ? fold("edit", "Original drawing", a.images.map(src => `<img class="dimg" src="${esc(src)}" alt="Hand-drawn set-up for ${esc(a.title)}" loading="lazy">`).join("")) : ""}
     ${(a.files || []).length ? `<div class="files">${a.files.map(f => `<div class="fbox">${fileView(f, true)}</div>`).join("")}</div>` : ""}
@@ -1674,7 +1808,7 @@ const emojiOnly = s => !!s && s.length <= 16 && /\p{Extended_Pictographic}/u.tes
 // one ⋯ menu per message: react, copy, or delete (your own, or any as driver)
 function msgMenu(m, canDel, rx) {
   const had = e => rx.some(r => r.message_id === m.id && r.user_id === ME.id && r.emoji === e);
-  return `<label class="mkmenu msgmenu">${ico("more")}<select data-msg="${m.id}" aria-label="React or more"><option value="" selected>Message</option><optgroup label="React">${Object.entries(RX).map(([e, l]) => `<option value="${e}">${e} ${l}${had(e) ? " ✓" : ""}</option>`).join("")}</optgroup><optgroup label="More">${m.body ? `<option value="copy">Copy text</option>` : ""}${canDel ? `<option value="del">Delete message…</option>` : ""}</optgroup></select></label>`;
+  return `<label class="mkmenu msgmenu">${ico("more")}<select data-msg="${m.id}" aria-label="React or more"><option value="" selected>Message</option><optgroup label="React">${Object.entries(RX).map(([e, l]) => `<option value="${e}">${e} ${l}${had(e) ? " ✓" : ""}</option>`).join("")}</optgroup><optgroup label="More"><option value="reply">Reply</option>${m.body ? `<option value="copy">Copy text</option>` : ""}${canDel ? `<option value="del">Delete message…</option>` : ""}</optgroup></select></label>`;
 }
 // the reactions under one message: a chip per emoji with its count, yours highlighted; tap to add yours or take it back
 function reactRow(m, rx, pop) {
@@ -1691,44 +1825,69 @@ function fitChat() {
   const tabs = $(".tabs"), tb = kb || !tabs ? 0 : tabs.offsetHeight;
   c.style.height = Math.max(280, h - c.getBoundingClientRect().top - tb - 10) + "px";
 }
+const QUICK = [["👍 Got it"], ["🙏 Thanks"], ["🏃 On my way"], ["⏰ Running 10 min late"], ["✅ Done for today"]];
+// the next session to tell the team about: one of mine in this programme, else (for a driver) any in it
+function nextFor(pid) {
+  const t = today(), ok = s => { const g = group(s.group_id); return g && g.program_id === pid && liveGroup(g.id) && s.date >= t && s.status !== "cancelled"; };
+  const by = (a, b) => (a.date + (a.start_time || "")).localeCompare(b.date + (b.start_time || ""));
+  const all = DB.sessions.filter(ok).sort(by);
+  return all.find(s => iCoach(s.group_id)) || (isDriver(pid) ? all[0] : null);
+}
+function chatPeople(pid) {
+  const pr = program(pid), ms = DB.program_members.filter(m => m.program_id === pid), rank = { driver: 0, coach: 1 };
+  ms.sort((a, b) => (rank[a.role] ?? 2) - (rank[b.role] ?? 2) || nameOf(a.user_id).localeCompare(nameOf(b.user_id)));
+  modal(`${dhead("Who is in this chat", `${ms.length} ${ms.length === 1 ? "person" : "people"} in ${esc(pr.name)}`)}<ul class="plist">${ms.map(m => { const P = prof(m.user_id), gs = DB.groups.filter(g => g.program_id === pid && coachesOf(g.id).includes(m.user_id)).map(g => g.name), o = m.user_id === ME.id ? [] : callOpts(nameOf(m.user_id).split(" ")[0], P.email, P.phone).filter(Boolean);
+    return `<li class="prow"><span class="av">${esc(initials(m.user_id))}</span><span class="grow"><b>${esc(nameOf(m.user_id))}${m.user_id === ME.id ? " (you)" : ""}</b><small>${ROLE[m.role] || ""}${gs.length ? " · " + esc(gs.join(", ")) : ""}</small></span>${o.length ? moreMenu(o, {}, `Contact ${nameOf(m.user_id)}`) : ""}</li>`; }).join("")}</ul>`);
+}
 async function chatScreen(pid) {
   const pr = program(pid); if (!pr) return notFound();
   const multi = myPrograms().length > 1, people = DB.program_members.filter(m => m.program_id === pid);
   document.body.classList.add("chatmode"); scrollTo(0, 0);
   view.innerHTML = `<div class="chat">
     <div class="chead">${multi ? `<a class="ib sm cback" href="#/chat" aria-label="All chats">${ico("prev")}</a>` : ""}<div class="ctitle"><h1>${esc(pr.name)}</h1>
-      <p><span class="avs">${people.slice(0, 4).map(m => `<span class="av">${esc(initials(m.user_id))}</span>`).join("")}</span>${people.length} ${people.length === 1 ? "person" : "people"}</p></div></div>
+      <button type="button" class="cppl" data-act="chatPeople" data-pid="${pid}" aria-label="See who is in this chat"><span class="avs">${people.slice(0, 4).map(m => `<span class="av">${esc(initials(m.user_id))}</span>`).join("")}</span>${people.length} ${people.length === 1 ? "person" : "people"} ›</button></div>
+      <button type="button" class="ib sm csearchb" data-act="chatFind" aria-label="Search messages" aria-expanded="false">${ico("search")}</button></div>
+    <div class="cfind" id="cfind" hidden><input type="search" id="cq" placeholder="Search messages" aria-label="Search messages"><span id="cqn"></span><button type="button" class="ib sm" data-act="chatFind" aria-label="Close search">×</button></div>
     ${alertState() === "off" && localStorage.getItem("hub.alerts.ask") !== "no" ? `<div class="alertbar slim">${ico("bell")}<span>Phone alerts for new messages</span><button class="btn sm go" data-act="alertsOn">Turn on</button><button class="ib sm ax" data-act="chatAlertsNo" aria-label="Not now">×</button></div>` : ""}
     <div class="mwrap"><div class="msgs" id="msgs" aria-live="polite"><p class="mute">Loading…</p></div><button class="newpill" id="newpill" hidden>New message ↓</button></div>
     <div class="emokb" id="emokb" hidden role="group" aria-label="Emojis">${EMOJI_KB.map(e => `<button type="button" data-act="emoIns" data-e="${e}" aria-label="${e}">${e}</button>`).join("")}</div>
+    <p class="cpend crep" id="crep" hidden></p>
     <p class="cpend" id="cpend" hidden></p>
+    <div class="qrow" id="qr" aria-label="Quick replies">${nextFor(pid) ? `<button type="button" class="chip" data-act="chatNext">📅 Next session</button>` : ""}${QUICK.map(([t]) => `<button type="button" class="chip" data-act="chatQuick" data-t="${esc(t)}">${esc(t)}</button>`).join("")}</div>
     <form class="composer" id="cmp"><div class="cbar"><label class="att1" title="Attach a photo, PDF or video"><input type="file" id="cfile" accept="image/*,video/*,application/pdf">${ico("clip")}<span class="sr">Attach</span></label>
       <textarea id="ctext" rows="1" placeholder="Message" aria-label="Message"></textarea>
       <button type="button" class="emo" data-act="emoKb" aria-expanded="false" aria-controls="emokb" aria-label="Emojis">😊</button></div>
       <button class="send idle" id="csend" aria-label="Send">${ico("send")}</button></form></div>`;
   fitChat();
-  let msgs = [], rx = [], tray = "", ask = "", pop = "", first = true;
+  let msgs = [], rx = [], tray = "", ask = "", pop = "", first = true, q = "", reply = null;
+  // where "New messages" goes: what was unread when you opened this chat (a refresh of the same chat keeps it)
+  const since = render.last === location.hash && chatScreen.sincePid === pid ? chatScreen.since : lastRead(pid); chatScreen.since = since; chatScreen.sincePid = pid;
   const seen = new Set(), box = $("#msgs"), pill = $("#newpill");
   const nearEnd = () => box.scrollHeight - box.scrollTop - box.clientHeight < 140;
   const toEnd = smooth => { box.scrollTo({ top: box.scrollHeight, behavior: smooth && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "auto" }); pill.hidden = true; };
   const one = m => {
     const mine = m.user_id === ME.id, canDel = mine || isDriver(pid), big = !m.file && emojiOnly(m.body), isNew = !first && !seen.has(m.id);
-    const body = m.body ? `<p>${esc(m.body).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>')}</p>` : "";
+    const qm = /^> (.+)\n/.exec(m.body || ""), text = qm ? m.body.slice(qm[0].length) : m.body || "";
+    const lit = t => { const home = location.href.split("#")[0]; let h = esc(t).replace(/(https?:\/\/[^\s<]+)/g, u => u.startsWith(home + "#/") ? `<a class="inlink" href="${u.slice(home.length)}">${ico("cal")}Open in Huddle</a>` : `<a href="${u}" target="_blank" rel="noopener">${u}</a>`); if (q) { const re = new RegExp("(" + esc(q).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")(?![^<]*>)", "gi"); h = h.replace(re, "<mark>$1</mark>"); } return h; };
+    const body = (qm ? `<span class="quote">${lit(qm[1])}</span>` : "") + (text ? `<p>${lit(text)}</p>` : "");
     const confirm = ask === m.id ? `<div class="delask" role="alertdialog" aria-label="Delete this message?"><span>Delete this message for everyone?</span><div><button class="btn sm" data-act="msgDelNo">Cancel</button><button class="btn sm danger" data-act="msgDelYes" data-id="${m.id}">${ico("trash")}Delete</button></div></div>` : "";
-    const acts = (m.body ? `<button data-act="msgCopy" data-id="${m.id}">${ico("copy")}Copy</button>` : "") + (canDel ? `<button class="del" data-act="msgDelAsk" data-id="${m.id}">${ico("trash")}Delete</button>` : "");
+    const acts = `<button data-act="msgReply" data-id="${m.id}">${ico("chat")}Reply</button>` + (m.body ? `<button data-act="msgCopy" data-id="${m.id}">${ico("copy")}Copy</button>` : "") + (canDel ? `<button class="del" data-act="msgDelAsk" data-id="${m.id}">${ico("trash")}Delete</button>` : "");
     const tr = tray === m.id ? `<div class="rxtray" role="group" aria-label="React to this message"><div class="rxe">${Object.entries(RX).map(([e, l]) => `<button data-act="react" data-mid="${m.id}" data-e="${e}" aria-label="${l}" title="${l}">${e}</button>`).join("")}</div>${acts ? `<div class="rxa">${acts}</div>` : ""}</div>` : "";
     return `<div class="msg${mine ? " me" : ""}${isNew ? " in" : ""}${tray === m.id ? " lift" : ""}" data-mid="${m.id}">${mine ? "" : `<span class="av">${esc(initials(m.user_id))}</span>`}<div class="mcol">
       <div class="bub${big ? " big" : ""}${ask === m.id ? " asking" : ""}" data-bub="${m.id}">${mine ? "" : `<b>${esc(nameOf(m.user_id))}</b>`}
         ${m.file ? fileView(m.file) : ""}${body}${reactRow(m, rx, pop)}<div class="mfoot"><small>${hm(m.created_at)}</small>${msgMenu(m, canDel, rx)}</div>${confirm}</div>${tr}</div></div>`;
   };
   const draw = (stay) => { const top = box.scrollTop, end = nearEnd();
-    let last = "";
-    box.innerHTML = msgs.length ? msgs.map(m => { const day = ds(new Date(m.created_at)); const sep = day !== last ? `<p class="day"><span>${esc(when(day))}</span></p>` : ""; last = day; return sep + one(m); }).join("")
+    let last = "", newAt = q ? "" : (msgs.find(m => m.created_at > since && m.user_id !== ME.id) || {}).id;
+    const ql = q.toLowerCase(), shown = q ? msgs.filter(m => (m.body || "").toLowerCase().includes(ql) || nameOf(m.user_id).toLowerCase().includes(ql) || (m.file && (m.file.name || "").toLowerCase().includes(ql))) : msgs;
+    if (q) $("#cqn").textContent = `${shown.length} found`;
+    box.innerHTML = q && !shown.length ? `<p class="mute cnone">No messages match “${esc(q)}”.</p>` : msgs.length ? shown.map(m => { const day = ds(new Date(m.created_at)); const sep = day !== last ? `<p class="day"><span>${esc(when(day))}</span></p>` : ""; last = day; return sep + (m.id === newAt && m !== msgs[0] ? `<p class="day newline" id="newline"><span>New messages</span></p>` : "") + one(m); }).join("")
       : `<div class="chatempty"><div class="wave" aria-hidden="true">👋</div><h2>Say hello to the team</h2><p>Messages here go to everyone in ${esc(pr.name)}.</p>
         <div class="starters">${STARTERS.map(t => `<button class="chip" data-act="chatStart" data-t="${esc(t)}">${esc(t)}</button>`).join("")}</div></div>`;
     msgs.forEach(m => seen.add(m.id)); pop = "";
     if (stay) { box.scrollTop = top; return; }
-    if (first) { first = false; toEnd(false); } else if (end || stay === false) toEnd(true); else pill.hidden = false;
+    if (q) { box.scrollTop = 0; return; }
+    if (first) { first = false; const nl = $("#newline"); if (nl && box.scrollHeight - nl.offsetTop > box.clientHeight) { box.scrollTop = nl.offsetTop - 12; pill.hidden = false; } else toEnd(false); } else if (end || stay === false) toEnd(true); else pill.hidden = false;
     fillFiles(box).then(() => $$("img,video", box).forEach(m => m.addEventListener(m.tagName === "IMG" ? "load" : "loadedmetadata", () => { if (nearEnd()) box.scrollTop = box.scrollHeight; }, { once: true })));
   };
   pill.onclick = () => toEnd(true);
@@ -1753,7 +1912,7 @@ async function chatScreen(pid) {
   // deleting takes two steps: ask inside the message, then delete (with Undo for a few seconds)
   chatScreen.ask = mid => { ask = mid; tray = ""; draw(true); const b = $(".delask [data-act=msgDelNo]"); if (b) { b.focus({ preventScroll: true }); b.closest(".msg").scrollIntoView({ block: "nearest", behavior: "smooth" }); } };
   chatScreen.unask = () => { ask = ""; draw(true); };
-  chatScreen.copy = mid => { const m = msgs.find(x => x.id === mid); tray = ""; draw(true); if (m && m.body) (navigator.clipboard ? navigator.clipboard.writeText(m.body) : Promise.reject()).then(() => toast("Copied"), () => toast("Could not copy")); };
+  chatScreen.copy = mid => { const m = msgs.find(x => x.id === mid); tray = ""; draw(true); if (m && m.body) (navigator.clipboard ? navigator.clipboard.writeText(m.body.replace(/^> .+\n/, "")) : Promise.reject()).then(() => toast("Copied"), () => toast("Could not copy")); };
   if (reactOff) reactOff();
   reactOff = API.reactSubscribe(pid, async gone => {
     if (gone && !rx.some(r => r.id === gone)) return; // a reaction removed in another programme
@@ -1778,6 +1937,21 @@ async function chatScreen(pid) {
   chatScreen.emo = open => { kb.hidden = !open; $("[data-act=emoKb]").setAttribute("aria-expanded", open); fitChat(); if (open && nearEnd()) toEnd(false); };
   chatScreen.ins = e => { const a = ta.selectionStart ?? ta.value.length, z = ta.selectionEnd ?? a; ta.value = ta.value.slice(0, a) + e + ta.value.slice(z); const c = a + e.length; ta.setSelectionRange(c, c); ready(); };
   chatScreen.start = t => { ta.value = t; ready(); ta.focus(); ta.setSelectionRange(t.length, t.length); };
+  // search: type to filter, matches highlighted; close to go back to the whole chat
+  const cq = $("#cq"), cf = $("#cfind");
+  cq.addEventListener("input", () => { q = cq.value.trim(); if (!q) $("#cqn").textContent = ""; draw(q ? true : false); });
+  chatScreen.find = () => { const open = cf.hidden; cf.hidden = !open; $(".csearchb").setAttribute("aria-expanded", open); fitChat(); if (open) cq.focus(); else { cq.value = ""; q = ""; $("#cqn").textContent = ""; draw(false); } };
+  // reply: quote the message above your answer
+  const rb = $("#crep");
+  chatScreen.reply = mid => { const m = msgs.find(x => x.id === mid); tray = ""; draw(true); if (!m) return;
+    const snip = (m.body ? m.body.replace(/^> .+\n/, "") : m.file ? "📎 " + (m.file.name || "file") : "").replace(/\s+/g, " ").slice(0, 70);
+    reply = `${nameOf(m.user_id).split(" ")[0]}: ${snip}${snip.length >= 70 ? "…" : ""}`;
+    rb.hidden = false; rb.innerHTML = `${ico("chat")}<span>Replying to <b>${esc(reply)}</b></span><button type="button" class="ib sm" id="cunrep" aria-label="Cancel reply">×</button>`;
+    $("#cunrep").onclick = () => { reply = null; rb.hidden = true; fitChat(); }; fitChat(); ta.focus(); };
+  // quick replies sit above the box while it is empty; tap one to put it in the box
+  const qr = $("#qr"), syncQr = () => { qr.hidden = !!ta.value.trim(); fitChat(); };
+  ta.addEventListener("input", syncQr);
+  chatScreen.quick = t => { chatScreen.start(t); syncQr(); };
   const showFile = () => { const f = fileIn.files[0]; pend.hidden = !f; pend.innerHTML = f ? `${ico("clip")}<span>${esc(f.name)} · ${esc(sizeOf(f.size))}</span><button type="button" class="ib sm" id="cunpick" aria-label="Remove attachment">×</button>` : ""; if (f) $("#cunpick").onclick = () => { fileIn.value = ""; showFile(); }; ready(); fitChat(); };
   fileIn.onchange = showFile;
   ta.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !matchMedia("(pointer:coarse)").matches) { e.preventDefault(); $("#cmp").requestSubmit(); } };
@@ -1788,9 +1962,10 @@ async function chatScreen(pid) {
     try {
       let file = null;
       if (fileIn.files.length) { const up = await uploadFiles(fileIn, `programs/${pid}/chat`, RX_MEDIA); if (!up.length) throw new Error(""); file = up[0]; }
-      const m = await API.chatSend({ program_id: pid, body, file });
+      const m = await API.chatSend({ program_id: pid, body: reply ? `> ${reply.replace(/\n/g, " ")}\n${body}` : body, file });
+      reply = null; rb.hidden = true;
       if (!msgs.some(x => x.id === m.id)) msgs.push(m);
-      ta.value = ""; fileIn.value = ""; showFile(); chatScreen.emo(false); draw(false);
+      ta.value = ""; fileIn.value = ""; showFile(); chatScreen.emo(false); syncQr(); draw(false);
     } catch (err) { if (err.message) toast(err.message); }
     send.disabled = false; send.classList.remove("going"); ready();
   };
@@ -1955,7 +2130,7 @@ function marksPanel(p, ed) {
 }
 function careSection() {
   const list = careList(); if (!list.length) return "";
-  return `${hd("heart", "Check on", "var(--berry)", "h2", "sh")}${list.map(({ p, c }) => `<a class="srow carerow ${c.need}" href="#/pl/${p.id}"><span class="mkb">${ico("moon")}</span><span class="what"><b>${esc(p.full_name)}</b><small>${esc((group(p.group_id) || {}).name || "")} · ${c.need === "parents" ? c.moons : c.sinceAny} moons · ${esc(CARE[c.need].short)}</small></span><span class="chev">›</span></a>`).join("")}`;
+  return `<div id="h-care">${hd("heart", "Check on", "var(--berry)", "h2", "sh")}</div>${list.map(({ p, c }) => `<a class="srow carerow ${c.need}" href="#/pl/${p.id}"><span class="mkb">${ico("moon")}</span><span class="what"><b>${esc(p.full_name)}</b><small>${esc((group(p.group_id) || {}).name || "")} · ${c.need === "parents" ? c.moons : c.sinceAny} moons · ${esc(CARE[c.need].short)}</small></span><span class="chev">›</span></a>`).join("")}`;
 }
 // today's stars for the huddle: never moons
 const starsToday = sid => (DB.player_marks || []).filter(m => m.session_id === sid && m.kind === "star").map(m => ({ m, p: DB.players.find(x => x.id === m.player_id) })).filter(x => x.p);
@@ -2033,6 +2208,12 @@ function meScreen() {
       <button class="ib sm meedit" data-act="meEdit" aria-label="Edit name and phone">${ico("edit")}</button>
       <p class="meinfo">${r === "none" ? "Ask your driver or admin to add your email." : esc(ROLE_INFO[r])}</p>
       ${r !== "admin" && progs.length > 1 ? `<ul class="meprogs">${progs.map(pr => `<li>${roleBadge(roleIn(pr.id), "sm")}<a href="#/p/${pr.id}">${esc(pr.name)}</a></li>`).join("")}</ul>` : ""}</section>
+    ${meStats(r)}
+    <nav class="meshort" aria-label="Shortcuts">
+      <a href="#/cal"><i class="sic" style="--c:var(--sky)">${ico("cal")}</i>${r === "coach" || r === "none" ? "My calendar" : "Calendar"}</a>
+      <button data-act="meSaved"><i class="sic" style="--c:var(--amber)">${ico("star")}</i>Saved drills${savedIds().filter(id => act(id)).length ? `<small>${savedIds().filter(id => act(id)).length}</small>` : ""}</button>
+      <a href="#/groups"><i class="sic" style="--c:var(--pitch)">${ico("users")}</i>${r === "coach" ? "My grids" : "Grids"}</a>
+      <a href="#/chat"><i class="sic" style="--c:var(--berry)">${ico("chat")}</i>Chat${unreadTotal() ? `<small class="un">${unreadTotal()}</small>` : ""}</a></nav>
     <h2 class="sh3 seth">Settings</h2>
     <div class="fxsel setlist">
       <label class="fxrow"><span><i class="sic" style="--c:var(--sky)">${ico("moon")}</i>Look</span><select data-look aria-label="Look">${opts(LOOK, look)}</select></label>
@@ -2043,14 +2224,47 @@ function meScreen() {
     <div class="fxsel setlist">
       ${row("meShare", "share", "var(--sky)", "Share Khelum Huddle", "QR and link")}
       ${row("meGuide", "bulb", "var(--pitch)", "Session guide")}
+      ${row("meUpdate", "refresh", "var(--grape)", "Check for update", `<span id="appver">…</span>`)}
       ${API.mode === "demo" ? row("resetDemo", "refresh", "var(--danger)", "Reset demo data", "This device") : ""}
     </div>
     <button class="btn meout" data-act="signOut">${ico("out")}${API.mode === "demo" ? "Switch person" : "Sign out"}</button>
     ${API.mode === "demo" ? `<p class="setnote center">Demo mode: everything is saved on this device only.</p>` : ""}
     <footer class="foot">${partners()}<p>Khelum Huddle</p></footer>`;
+  appVersion().then(v => { const el = $("#appver"); if (el) el.textContent = v ? "Version " + v : "This phone"; });
+}
+// which version this phone runs: the number in sw.js (v55 and so on)
+async function appVersion() { try { const t = await (await fetch("sw.js", { cache: "no-store" })).text(); const m = /khelum-huddle-v(\d+)/.exec(t); return m ? m[1] : ""; } catch { return ""; } }
+// this month in three numbers: your own sessions as a coach, your programmes as a driver or admin
+function meStats(r) {
+  if (r === "none") return "";
+  const t = today(), from = t.slice(0, 8) + "01", wk = addDays(t, 7);
+  const mine = r === "coach" ? s => iCoach(s.group_id) : s => { const g = group(s.group_id); return g && isDriver(g.program_id); };
+  const ss = DB.sessions.filter(s => liveGroup(s.group_id) && mine(s) && s.status !== "cancelled");
+  const due = ss.filter(s => s.date >= from && s.date <= t), done = due.filter(s => s.status === "done");
+  const roll = done.reduce((a, s) => a + playersOf(s.group_id).length, 0), here = done.reduce((a, s) => a + present(s), 0);
+  const up = ss.filter(s => s.date >= t && s.date <= wk), ready = up.filter(hasPlan);
+  return `<section class="mestats" aria-label="This month"><h2 class="sh3 seth">${MONTHS[pd(t).getMonth()]} so far${r === "coach" ? "" : " · your programmes"}</h2><div class="kpis">
+    <a class="kpi" href="#/cal/${r === "coach" ? "me" : ""}"><b>${done.length}<small>/${due.length}</small></b><span>sessions done</span></a>
+    <a class="kpi" href="#/groups"><b>${roll ? Math.round(100 * here / roll) + "%" : "–"}</b><span>attendance</span></a>
+    <a class="kpi" href="#/cal/${r === "coach" ? "me/week" : ""}"><b>${ready.length}<small>/${up.length}</small></b><span>plans ready, next 7 days</span></a></div></section>`;
 }
 // the Me screen's sheets
 const PA_ME = {
+  async reusePlan(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid), f = DB.sessions.find(x => x.id === el.dataset.from); if (!s || !f || !f.plan) return;
+    await save("sessions", s.id, { plan: JSON.parse(JSON.stringify(f.plan)), ...(s.status === "unplanned" ? { status: "planned" } : {}) }); render();
+    undoToast("Plan copied. Edit it to fit today.", async () => { await save("sessions", s.id, { plan: s.plan || null, status: s.status }); render(); }); },
+  pSort(el) { PSORT = el.dataset.k; render(); },
+  homeJump(el) { const t = $("#" + el.dataset.k); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); },
+  meSaved() { Object.assign(LQ, { saved: true, mine: false }); libKeep(); go("#/lib"); },
+  async meUpdate() {
+    const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration().catch(() => null);
+    if (!reg) { toast("This copy updates itself each time it opens."); return; }
+    toast("Checking…");
+    let changed = false; const on = () => { changed = true; location.reload(); };
+    navigator.serviceWorker.addEventListener("controllerchange", on, { once: true });
+    try { await reg.update(); } catch {}
+    setTimeout(() => { if (!changed) { navigator.serviceWorker.removeEventListener("controllerchange", on); appVersion().then(v => toast(`You have the latest version${v ? " (v" + v + ")" : ""}.`)); } }, 4000);
+  },
   meEdit() {
     const p = myProfile();
     modal(`<form id="mf">${dhead("Your details", "Coaches in your programme see your name and phone.")}
@@ -2169,10 +2383,25 @@ const A = {
     if (v === "cancelled" || v === "done") undoToast(msg, async () => { await save("sessions", s.id, { status: was }); render(); }); else toast(msg);
   },
   async delSession(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid); await del("sessions", s.id); go(`#/g/${s.group_id}`); undoToast(`Session on ${nice(s.date)} deleted`, async () => { await add("sessions", s); go(`#/s/${s.id}`); }); },
+  libF(el) { const k = el.dataset.k, v = el.dataset.v; LQ[k] = LQ[k] === v && k === "age" ? "" : v; libKeep(); libraryScreen(); },
+  libClear() { Object.assign(LQ, { q: "", age: "", theme: "", mine: false, kind: "", saved: false }); libKeep(); libraryScreen(); },
+  libLucky() { const l = libList(); if (!l.length) return toast("Nothing matches. Clear the filters first."); const a = l[Math.floor(Math.random() * l.length)]; modal(actDetail(a), fillFiles); },
+  libSave(el) { const id = el.dataset.id, l = savedIds(), on = !l.includes(id), nl = on ? [...l, id] : l.filter(x => x !== id);
+    try { localStorage.setItem(savedKey(), JSON.stringify(nl)); } catch {}
+    el.classList.toggle("on", on); el.setAttribute("aria-pressed", on); el.textContent = on ? "★ Saved" : "☆ Save"; toast(on ? "Saved. Find it under Saved in the Library." : "Removed from saved");
+    if (ROUTE[0] === "lib") { const y = scrollY; libraryScreen(); scrollTo(0, y); } },
+  async libShare(el) { const a = act(el.dataset.id); if (!a) return;
+    const txt = [`⚽ ${a.title} (${a.kind}${a.minutes ? `, ${a.minutes} min` : ""}, ${ageSpan(a)})`, a.equipment.length ? `Kit: ${a.equipment.join(", ")}` : "", ...a.instructions.map((x, i) => `${i + 1}. ${x}`), a.coaching.length ? `Coaching points: ${a.coaching.join("; ")}` : ""].filter(Boolean).join("\n");
+    try { if (navigator.share) { await navigator.share({ title: a.title, text: txt }); return; } await navigator.clipboard.writeText(txt); toast("Drill copied. Paste it into WhatsApp or the chat."); } catch (e) { if (e && e.name !== "AbortError") toast("Could not share. Try again."); } },
   showAct(el) { const a = act(el.dataset.id); if (!a) return toast("This drill is no longer in the library"); modal(actDetail(a), fillFiles); },
   async rmFile(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid), a = (s.attachments || []).slice(); a.splice(+el.dataset.i, 1); await save("sessions", s.id, { attachments: a }); render(); },
   async mark(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid), a = { ...(s.attendance || {}) }; if (el.checked) a[el.dataset.pid] = true; else delete a[el.dataset.pid]; await save("sessions", s.id, { attendance: a }); const n = present(DB.sessions.find(x => x.id === s.id)), all = playersOf(s.group_id).length, big = $(".big"), bar = $("#att .attbar");
     if (big) big.innerHTML = `${n}<small>/${all}</small>`; if (bar) bar.outerHTML = attBar(s.id, n, all); },
+  attF(el) { ATTF = el.dataset.k; $$('[data-act="attF"]').forEach(b => { b.classList.toggle("on", b.dataset.k === ATTF); b.setAttribute("aria-pressed", b.dataset.k === ATTF); }); attFilter(); },
+  async attSame(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid), f = DB.sessions.find(x => x.id === el.dataset.from); if (!s || !f) return;
+    const ids = new Set(playersOf(s.group_id).map(p => p.id)), was = s.attendance || {};
+    await save("sessions", s.id, { attendance: Object.fromEntries(Object.keys(f.attendance || {}).filter(k => ids.has(k) && f.attendance[k]).map(k => [k, true])) }); render();
+    undoToast("Ticked the same players as last time. Change anyone who's different.", async () => { await save("sessions", s.id, { attendance: was }); render(); }); },
   async allHere(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid); await save("sessions", s.id, { attendance: Object.fromEntries(playersOf(s.group_id).map(p => [p.id, true])) }); render(); toast("All marked here. Untick anyone who is missing."); },
   async noneHere(el) { const s = DB.sessions.find(x => x.id === el.dataset.sid), was = s.attendance || {}; await save("sessions", s.id, { attendance: {} }); render(); undoToast("Attendance cleared", async () => { await save("sessions", s.id, { attendance: was }); render(); }); },
   pnote(el) {
@@ -2280,6 +2509,12 @@ const A = {
   msgDelNo() { chatScreen.unask(); },
   msgDelYes(el) { A.delMsg({ dataset: { id: el.dataset.id } }); },
   msgCopy(el) { chatScreen.copy(el.dataset.id); },
+  msgReply(el) { chatScreen.reply(el.dataset.id); },
+  chatFind() { chatScreen.find(); },
+  chatPeople(el) { chatPeople(el.dataset.pid); },
+  chatQuick(el) { chatScreen.quick(el.dataset.t); },
+  chatNext() { const s = nextFor(ROUTE[1]); if (!s) return toast("No session coming up"); const g = group(s.group_id) || {};
+    chatScreen.quick(`📅 ${g.name} · ${KINDS[s.kind]} · ${when(s.date)}${s.start_time ? " " + s.start_time : ""}${g.venue ? " · " + g.venue : ""}\n${location.href.split("#")[0]}#/s/${s.id}`); },
   emoKb() { const k = $("#emokb"); chatScreen.emo(k.hidden); },
   emoIns(el) { chatScreen.ins(el.dataset.e); },
   chatStart(el) { chatScreen.start(el.dataset.t); },
@@ -2309,7 +2544,7 @@ document.addEventListener("change", async e => {
   if (el.hasAttribute("data-look")) { A.theme({ dataset: { v: el.value } }); return; }
   if (el.hasAttribute("data-alerts") && el.value) { const v = el.value; el.value = ""; if (v === "test") A.alertsTest(); else if (v === "off") A.alertsOff(); return; }
   if (el.dataset.msg && el.value) { const v = el.value, id = el.dataset.msg; el.value = "";
-    if (v === "del") chatScreen.ask(id); else if (v === "copy") chatScreen.copy(id); else chatScreen.react(id, v); return; }
+    if (v === "del") chatScreen.ask(id); else if (v === "copy") chatScreen.copy(id); else if (v === "reply") chatScreen.reply(id); else chatScreen.react(id, v); return; }
   if (el.hasAttribute("data-ailang")) { A.aiLang({ dataset: { v: el.value } }); return; }
   if (el.hasAttribute("data-jump") && el.value) { const t = $("#" + el.value); el.value = ""; if (t) { const d = t.querySelector("details"); if (d) d.open = true; t.scrollIntoView({ behavior: "smooth", block: "start" }); } return; }
   if (el.hasAttribute("data-pi") && el.value && DRAFT) { const v = el.value, c = v.indexOf(":"), a = c < 0 ? v : v.slice(0, c), x = c < 0 ? null : v.slice(c + 1); el.value = "";
@@ -2346,6 +2581,8 @@ $("#dlg").addEventListener("click", e => { if (e.target.id === "dlg") closeModal
 // ================= calendar: my sessions, a whole programme or the whole organisation, by day, week, month or year =================
 // Everything lives in the address (#/cal/<whose>/<view>/<date>[/<grid>]) so back, links and refresh all just work.
 const CAL_COL = ["#1e9be0", "#f26b1d", "#16a34a", "#7c5cff", "#e0457b", "#d4900f", "#0f8f86", "#8b5e34"];
+// one colour per grid, the same in every calendar and on the Grids screen: its place among its programme's grids by name
+const gridColor = g => { const l = DB.groups.filter(x => x.program_id === g.program_id).sort((a, b) => (a.name || "").localeCompare(b.name || "") || a.id.localeCompare(b.id)); return CAL_COL[Math.max(0, l.findIndex(x => x.id === g.id)) % CAL_COL.length]; };
 const CAL_V = { day: "Day", week: "Week", month: "Month", year: "Year" };
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 function calScopes() {
@@ -2390,7 +2627,7 @@ function calScreen(sc, vw, dt, gid) {
   vw = CAL_V[vw] ? vw : CAL_V[saved.vw] ? saved.vw : "week";
   dt = /^\d{4}-\d{2}-\d{2}$/.test(dt || "") && !isNaN(pd(dt)) ? dt : today();
   try { localStorage.setItem("hub.cal." + ME.id, JSON.stringify({ sc, vw })); } catch {}
-  const gs = calGroups(sc), col = {}; gs.forEach((g, i) => { col[g.id] = CAL_COL[i % CAL_COL.length]; });
+  const gs = calGroups(sc), col = {}; gs.forEach(g => { col[g.id] = gridColor(g); });
   if (gid && !col[gid]) gid = "";
   const ids = new Set(gid ? [gid] : gs.map(g => g.id)), t = today();
   const [from, to] = calRange(vw, dt);
@@ -2454,12 +2691,18 @@ A.calIcs = el => {
   const sc = el.dataset.sc, gid = el.dataset.g, gs = calGroups(sc).filter(g => !gid || g.id === gid), ids = new Set(gs.map(g => g.id));
   const up = DB.sessions.filter(s => ids.has(s.group_id) && s.date >= today() && s.status !== "cancelled").sort((a, b) => (a.date + (a.start_time || "")).localeCompare(b.date + (b.start_time || "")));
   if (!up.length) { toast("Nothing coming up to add."); return; }
+  const name = sc === "me" ? "My sessions" : sc === "all" ? "Whole organisation" : (program(sc.slice(2)) || {}).name || "Programme";
+  downloadIcs(up, name);
+  toast(`${up.length} session${up.length > 1 ? "s" : ""} ready. Open the file to add them to your phone's calendar.`, 5000);
+};
+// one session, from its ⋯ menu
+A.sesIcs = el => { const s = DB.sessions.find(x => x.id === el.dataset.sid); if (!s) return; const g = group(s.group_id) || {}; downloadIcs([s], `${g.name || "session"} ${s.date}`); toast("Open the file to add this session to your phone's calendar.", 5000); };
+function downloadIcs(up, name) {
   const tx = v => String(v || "").replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/([,;])/g, "\\$1");
   const dtv = (d, tm) => d.replace(/-/g, "") + (tm ? "T" + tm.replace(":", "").padEnd(4, "0").slice(0, 4) + "00" : "");
   const plus1 = tm => { const [hh, mm] = tm.split(":").map(Number); return `${String(Math.min(hh + 1, 23)).padStart(2, "0")}:${String(mm || 0).padStart(2, "0")}`; };
   const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
   const base = location.href.split("#")[0];
-  const name = sc === "me" ? "My sessions" : sc === "all" ? "Whole organisation" : (program(sc.slice(2)) || {}).name || "Programme";
   const L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Khelum Huddle//Calendar//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", `X-WR-CALNAME:${tx("Khelum · " + name)}`];
   up.forEach(s => {
     const g = group(s.group_id) || {}, { n, of } = numberOf(s);
@@ -2475,8 +2718,7 @@ A.calIcs = el => {
   a.href = URL.createObjectURL(new Blob([L.join("\r\n") + "\r\n"], { type: "text/calendar" }));
   a.download = `khelum-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "calendar"}.ics`;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  toast(`${up.length} session${up.length > 1 ? "s" : ""} ready. Open the file to add them to your phone's calendar.`, 5000);
-};
+}
 
 // ================= routing and start =================
 function setNav() {
@@ -2496,10 +2738,18 @@ function render() {
   if (!same && render.last != null) closeModal(); // a sheet never outlives the page it was opened on
   ({ home: homeScreen, groups: groupsScreen, p: () => programScreen(a, b), progs: programsScreen, g: () => groupScreen(a, b), s: () => sessionScreen(a), plan: () => planScreen(a, b), ai: () => aiScreen(a), fix: () => fixScreen(a, b), guide: guideScreen, pl: () => playerScreen(a), lib: libraryScreen, chat: () => a ? chatScreen(a) : chatListScreen(), me: meScreen, cal: () => calScreen(a, b, ROUTE[3], ROUTE[4]) }[r] || homeScreen)();
   fillFiles(view); drawBadges();
+  if (r === "s" && !b) swipeNav();
   if (same) window.scrollTo(0, y); else if (r === "s" && b === "att" && $("#att")) $("#att").scrollIntoView(); else window.scrollTo(0, 0);
   render.last = location.hash;
 }
 
+// on a session, swipe left for the later one and right for the earlier one (on the header, the Earlier/Later bar or the steps)
+function swipeNav() {
+  if (swipeNav.on) return; swipeNav.on = true; let sx = null, sy = 0;
+  view.addEventListener("touchstart", e => { sx = ROUTE[0] === "s" && !ROUTE[2] && e.target.closest(".shead,.snav,.flow") ? e.touches[0].clientX : null; sy = e.touches[0].clientY; }, { passive: true });
+  view.addEventListener("touchend", e => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
+    if (Math.abs(dx) > 70 && Math.abs(dy) < 50) { const a = $(`[data-snav="${dx < 0 ? "next" : "prev"}"]`); if (a) location.hash = a.getAttribute("href"); } }, { passive: true });
+}
 // the person's main role: admin, else driver of any programme, else grid coach
 const myRole = () => isAdmin() ? "admin" : DB.program_members.some(m => m.user_id === ME.id && m.role === "driver") ? "driver" : DB.program_members.some(m => m.user_id === ME.id) ? "coach" : "none";
 const roleBadge = (r, cls = "") => `<span class="rolebadge ${cls}" style="--c:${ROLE_LOOK[r][1]}">${ico(ROLE_LOOK[r][0])}${r === "none" ? "No role yet" : ROLE[r]}</span>`;
