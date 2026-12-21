@@ -14,6 +14,7 @@
     var m = localStorage.getItem("hub.theme") || "evening", h = new Date().getHours();
     var dark = m === "dark" || (m === "evening" && (h >= 18 || h < 6)) || (m === "auto" && mq.matches);
     document.documentElement.dataset.theme = dark ? "dark" : "light";
+    document.documentElement.dataset.size = localStorage.getItem("hub.size") || "";
     var c = document.querySelector('meta[name="theme-color"]'); if (c) c.content = dark ? "#08243a" : "#023852";
   }
   window.applyTheme = apply; apply(); setInterval(apply, 60000);
@@ -788,6 +789,10 @@ select.addsel{margin:8px 0 8px;text-overflow:ellipsis;white-space:nowrap;overflo
 .cfiles{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.cfile{border:2px solid var(--line);border-radius:14px;padding:8px;background:var(--panel);min-width:0}
 .cfile .fbox{margin:0}.cfile img,.cfile video{max-height:130px;width:100%;object-fit:cover;border-radius:10px}.cfile p{margin:6px 0 2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .msg.flash .bub{animation:mflash 1.6s ease}@keyframes mflash{0%,60%{box-shadow:0 0 0 3px var(--amber)}100%{box-shadow:0 0 0 0 transparent}}
+html[data-size="l"] body:not(.chatmode) #view{zoom:1.12}html[data-size="xl"] body:not(.chatmode) #view{zoom:1.25}
+.medrafts{border:2px solid var(--amber);border-radius:16px;padding:10px 12px;margin:0 0 14px;background:color-mix(in srgb,var(--amber) 9%,var(--panel))}
+.medrafts h2{display:flex;align-items:center;gap:6px;font-size:16px;margin:0 0 4px}.medrafts ul{list-style:none;margin:0;padding:0}
+.medrafts li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px dashed var(--line)}.medrafts li:first-child{border-top:0}
 .lrecent{margin:0 0 10px}.lrecent>span{display:flex;align-items:center;gap:4px;margin-bottom:4px}.lrecent .i{width:14px;height:14px}
 .lrecent>div{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}.lrecent .ck{white-space:nowrap;flex:none}
 .used{display:flex;align-items:center;gap:6px;margin:6px 0}.used .i{width:14px;height:14px}.dacts{flex-wrap:wrap}.dacts .addmenu{margin:0;flex:0 0 auto;min-width:0}.lsum{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 8px}.lsum p{margin:0;color:var(--mute)}.lsum b{color:var(--ink)}.lsumbtns{display:inline-flex;gap:12px;align-items:center}

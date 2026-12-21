@@ -2237,6 +2237,11 @@ const PA4 = {
 };
 
 // ---------- me ----------
+// half-made plans kept on this phone, so none is forgotten
+function meDrafts() {
+  const ds0 = Object.keys(localStorage).filter(k => k.startsWith("hub.draft.")).map(k => DB.sessions.find(s => s.id === k.slice(10))).filter(s => s && canEdit(s.group_id) && s.status !== "cancelled").sort((a, b) => a.date.localeCompare(b.date));
+  return ds0.length ? `<section class="medrafts"><h2>${ico("edit")}Unsaved plan${ds0.length === 1 ? "" : "s"}</h2><ul>${ds0.map(s => `<li><span>${esc((group(s.group_id) || {}).name || "")} · ${esc(when(s.date))}</span><a class="btn sm go" href="#/plan/${s.id}/${esc((savedDraft(s.id) || {}).step || "review")}">Continue</a></li>`).join("")}</ul></section>` : "";
+}
 function meScreen() {
   const p = myProfile(), r = myRole(), progs = myPrograms(), st = alertState();
   const name = p.full_name || "Me", look = localStorage.getItem("hub.theme") || "evening";
@@ -2256,7 +2261,7 @@ function meScreen() {
       <button class="ib sm meedit" data-act="meEdit" aria-label="Edit name and phone">${ico("edit")}</button>
       <p class="meinfo">${r === "none" ? "Ask your driver or admin to add your email." : esc(ROLE_INFO[r])}</p>
       ${r !== "admin" && progs.length > 1 ? `<ul class="meprogs">${progs.map(pr => `<li>${roleBadge(roleIn(pr.id), "sm")}<a href="#/p/${pr.id}">${esc(pr.name)}</a></li>`).join("")}</ul>` : ""}</section>
-    ${meStats(r)}
+    ${meStats(r)}${meDrafts()}
     <nav class="meshort" aria-label="Shortcuts">
       <a href="#/cal"><i class="sic" style="--c:var(--sky)">${ico("cal")}</i>${r === "coach" || r === "none" ? "My calendar" : "Calendar"}</a>
       <button data-act="meSaved"><i class="sic" style="--c:var(--amber)">${ico("star")}</i>Saved drills${savedIds().filter(id => act(id)).length ? `<small>${savedIds().filter(id => act(id)).length}</small>` : ""}</button>
@@ -2265,6 +2270,7 @@ function meScreen() {
     <h2 class="sh3 seth">Settings</h2>
     <div class="fxsel setlist">
       <label class="fxrow"><span><i class="sic" style="--c:var(--sky)">${ico("moon")}</i>Look</span><select data-look aria-label="Look">${opts(LOOK, look)}</select></label>
+      <label class="fxrow"><span><i class="sic" style="--c:var(--pitch)">${ico("edit")}</i>Text size</span><select data-size aria-label="Text size">${opts({ "": "Normal", l: "Large", xl: "Extra large" }, localStorage.getItem("hub.size") || "")}</select></label>
       <div class="fxrow" id="alerts"><span><i class="sic" style="--c:var(--berry)">${ico("bell")}</i>Alerts</span>${alertCtl}</div>
       ${API.mode === "live" ? row("mePw", "lock", "var(--amber)", "Password", "Sign in without email") : ""}
     </div>${alertNote ? `<p class="setnote">${esc(alertNote)}</p>` : ""}
@@ -2603,6 +2609,7 @@ document.addEventListener("change", async e => {
   if (el.dataset.plmenu && el.value) { const v = el.value, pl = DB.players.find(x => x.id === el.dataset.plmenu); el.value = "";
     if (v === "note") noteDialog(pl); else if (v === "edit") A.editPlayer({ dataset: { id: pl.id } }); else A.markKid({ dataset: { k: v, sid: el.dataset.sid, pid: pl.id } }); return; }
   if (el.hasAttribute("data-look")) { A.theme({ dataset: { v: el.value } }); return; }
+  if (el.hasAttribute("data-size")) { el.value ? localStorage.setItem("hub.size", el.value) : localStorage.removeItem("hub.size"); window.applyTheme && window.applyTheme(); toast(el.value ? "Text is bigger now" : "Text back to normal"); return; }
   if (el.hasAttribute("data-alerts") && el.value) { const v = el.value; el.value = ""; if (v === "test") A.alertsTest(); else if (v === "off") A.alertsOff(); return; }
   if (el.dataset.msg && el.value) { const v = el.value, id = el.dataset.msg; el.value = "";
     if (v === "del") chatScreen.ask(id); else if (v === "copy") chatScreen.copy(id); else if (v === "reply") chatScreen.reply(id); else chatScreen.react(id, v); return; }
